@@ -23,4 +23,6 @@ public interface ComboRepository extends JpaRepository<Combo, UUID> {
     Page<Combo> findByNameContainingIgnoreCase(String name, Pageable pageable);
 
     Page<Combo> findAllByIsActiveTrueAndNameContainingIgnoreCase(String name, Pageable pageable);
+    boolean existsByItemCodeIgnoreCase(String itemCode);
+    boolean existsByItemCodeIgnoreCaseAndIdNot(String itemCode, java.util.UUID id);
 }

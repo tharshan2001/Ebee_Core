@@ -572,6 +572,18 @@ public class InventoryService {
         }
     }
 
+    /** Stock on hand at the default location for each product (0 when it has no stock row). */
+    @Transactional(readOnly = true)
+    public Map<UUID, BigDecimal> availableByProduct(Collection<UUID> productIds) {
+        Map<UUID, BigDecimal> out = new java.util.HashMap<>();
+        if (productIds.isEmpty()) {
+            return out;
+        }
+        inventoryRepository.findByProductIdInAndLocationId(productIds, loc(null))
+                .forEach(inv -> out.put(inv.getProduct().getId(), inv.getAvailableQuantity()));
+        return out;
+    }
+
     @Transactional(readOnly = true)
     public Map<UUID, BigDecimal> getAverageCosts(List<UUID> productIds) {
         return inventoryRepository.findByProductIdInAndLocationId(productIds, loc(null))

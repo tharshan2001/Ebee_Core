@@ -67,6 +67,9 @@ public class ProductRequest {
     /** Batches must carry an expiry date and are sold earliest-expiry first. */
     private Boolean tracksExpiry;
 
+    /** VARIABLE creates a header whose variations are added afterwards; default SINGLE. */
+    private String productType;
+
     private String tags;
 
     private List<ProductSpecification> specifications;

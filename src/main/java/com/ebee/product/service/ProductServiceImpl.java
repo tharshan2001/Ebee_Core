@@ -77,13 +77,19 @@ public class ProductServiceImpl implements ProductService {
         if (product.getCostPrice() == null) {
             product.setCostPrice(BigDecimal.ZERO);
         }
+        boolean header = "VARIABLE".equalsIgnoreCase(request.getProductType());
+        if (header) {
+            product.setProductType("VARIABLE");
+        }
         Product savedProduct = productRepository.save(product);
         productRepository.flush();
         UUID productId = savedProduct.getId();
         log.info("Product saved with ID: {}", productId);
 
-        inventoryService.createInventory(productId, BigDecimal.ZERO, null);
-        log.info("Inventory created for product: {}", productId);
+        if (!header) {
+            inventoryService.createInventory(productId, BigDecimal.ZERO, null);
+            log.info("Inventory created for product: {}", productId);
+        }
 
         if (request.getImages() != null && !request.getImages().isEmpty()) {
             List<MultipartFile> imageList = request.getImages().stream()

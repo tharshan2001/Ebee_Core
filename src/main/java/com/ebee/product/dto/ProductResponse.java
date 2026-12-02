@@ -28,6 +28,10 @@ public class ProductResponse {
     private Boolean tracksExpiry;
     /** The unit stock is counted in; names come from the units list. */
     private java.util.UUID unitId;
+    /** SINGLE or VARIABLE (a header; its variations are the products sold). */
+    private String productType;
+    private java.util.UUID parentProductId;
+    private String variationName;
     private String tags;
     private List<ProductSpecification> specifications;
     private Boolean featured;

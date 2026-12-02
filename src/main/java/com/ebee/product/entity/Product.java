@@ -93,6 +93,23 @@ public class Product {
         }
     }
 
+    /** SINGLE (sold as is, or a variation) or VARIABLE (a header whose variations are sold). */
+    @Column(name = "product_type", nullable = false, length = 10)
+    @Builder.Default
+    private String productType = "SINGLE";
+
+    /** Set on a variation: the VARIABLE header it belongs to. */
+    @Column(name = "parent_product_id")
+    private UUID parentProductId;
+
+    /** Set on a variation: its name within the header (e.g. "Large / Red"). */
+    @Column(name = "variation_name", length = 100)
+    private String variationName;
+
+    public boolean isVariableHeader() {
+        return "VARIABLE".equals(productType);
+    }
+
     /** The unit stock is counted in (units.id). */
     @Column(name = "unit_id")
     private UUID unitId;

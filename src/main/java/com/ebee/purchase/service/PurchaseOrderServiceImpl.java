@@ -122,6 +122,12 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 throw new ResourceNotFoundException("Product", "id", pid);
             }
         }
+        for (PurchaseOrderItemRequest itemRequest : request.items()) {
+            if (itemRequest.receiveNow() != null && itemRequest.receiveNow().compareTo(itemRequest.quantity()) > 0) {
+                throw new IllegalArgumentException("Cannot receive " + itemRequest.receiveNow() + " of "
+                        + productMap.get(itemRequest.productId()).getName() + ": only " + itemRequest.quantity() + " ordered");
+            }
+        }
 
         User currentUser = userRepository.findById(createdByUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", createdByUserId));
@@ -131,7 +137,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         PurchaseOrder order = new PurchaseOrder();
         order.setPoNumber(poNumber);
         order.setSupplier(supplier);
-        order.setStatus(PurchaseOrderStatus.DRAFT);
+        order.setStatus(PurchaseOrderStatus.ORDERED);
         order.setNotes(request.notes());
         order.setCreatedBy(currentUser);
         order.setLocation(locationService.resolve(request.locationId(), null));
@@ -187,6 +193,19 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             purchaseOrderPaymentService.initPayment(saved, request.paymentMethod(), request.paidAmount());
         }
 
+        // Anything that has already arrived is received now, through the same path as a later receipt.
+        List<ReceiveOrderRequest.ItemReceipt> arrived = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            PurchaseOrderItemRequest itemRequest = request.items().get(i);
+            if (itemRequest.receiveNow() != null && itemRequest.receiveNow().signum() > 0) {
+                arrived.add(new ReceiveOrderRequest.ItemReceipt(items.get(i).getId(), itemRequest.receiveNow(),
+                        itemRequest.lotNumber(), itemRequest.expiryDate(), itemRequest.manufacturedDate()));
+            }
+        }
+        if (!arrived.isEmpty()) {
+            return receiveOrder(saved.getId(), new ReceiveOrderRequest(arrived));
+        }
+
         return purchaseOrderMapper.toFullResponse(saved);
     }
 
@@ -195,7 +214,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         PurchaseOrder order = purchaseOrderRepository.findByIdWithItemsLocked(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PurchaseOrder", "id", id));
 
-        if (order.getStatus() != PurchaseOrderStatus.DRAFT && order.getStatus() != PurchaseOrderStatus.PENDING) {
+        if (order.getStatus() != PurchaseOrderStatus.ORDERED) {
             throw new IllegalStateException("Cannot edit purchase order in status: " + order.getStatus());
         }
 
@@ -299,7 +318,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("PurchaseOrder", "id", id));
 
         PurchaseOrderStatus status = order.getStatus();
-        if (status != PurchaseOrderStatus.APPROVED && status != PurchaseOrderStatus.PARTIALLY_RECEIVED) {
+        if (status != PurchaseOrderStatus.ORDERED && status != PurchaseOrderStatus.PARTIALLY_RECEIVED) {
             throw new IllegalArgumentException("Cannot receive order in status: " + status);
         }
 
@@ -592,8 +611,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         // Stock has arrived once a PO is (partly) received: cancelling would leave that stock and
         // what's owed for it in place. Use return-items (stock back to supplier) or close-short instead.
         if (target == PurchaseOrderStatus.CANCELLED) {
-            if (current == PurchaseOrderStatus.DRAFT || current == PurchaseOrderStatus.PENDING
-                    || current == PurchaseOrderStatus.APPROVED) {
+            if (current == PurchaseOrderStatus.ORDERED) {
                 return;
             }
             throw new IllegalArgumentException("Cannot cancel a " + current + " purchase order: stock has already "
@@ -603,9 +621,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         // RECEIVED/RETURNED/PARTIALLY_RECEIVED are only reached through receive, return-items and close-short,
         // which also move the stock and the supplier balance.
         boolean valid = switch (current) {
-            case DRAFT -> target == PurchaseOrderStatus.PENDING;
-            case PENDING -> target == PurchaseOrderStatus.APPROVED;
-            case APPROVED, PARTIALLY_RECEIVED, RECEIVED, RETURNED, CANCELLED -> false;
+            case ORDERED, PARTIALLY_RECEIVED, RECEIVED, RETURNED, CANCELLED -> false;
         };
 
         if (!valid) {
@@ -624,6 +640,16 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     public PurchaseOrderResponse recoverDuplicatePoNumber(DuplicatePoNumberException ex, PurchaseOrderRequest request, UUID createdByUserId) {
         log.error("Failed to create purchase order after retries: {}", ex.getMessage());
         throw new IllegalStateException("Unable to generate unique PO number. Please try again.", ex);
+    }
+
+    /**
+     * Every other failure in createOrder (unknown supplier, a product with variations, receiving more
+     * than ordered…) is passed through unchanged. Without this, Spring Retry finds no matching @Recover
+     * method and wraps it in ExhaustedRetryException, so the API answered 500 instead of the real 400.
+     */
+    @Recover
+    public PurchaseOrderResponse rethrowCreateFailure(RuntimeException ex, PurchaseOrderRequest request, UUID createdByUserId) {
+        throw ex;
     }
 
 }

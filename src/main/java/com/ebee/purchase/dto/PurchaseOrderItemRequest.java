@@ -17,5 +17,17 @@ public record PurchaseOrderItemRequest(
         @Positive(message = "Unit price must be positive")
         BigDecimal unitPrice,
 
-        BigDecimal sellingPrice
-) {}
+        BigDecimal sellingPrice,
+
+        /** Quantity that has already arrived, received as the order is created; null or 0 = order only. */
+        @jakarta.validation.constraints.PositiveOrZero
+        @jakarta.validation.constraints.Digits(integer = 11, fraction = 3) BigDecimal receiveNow,
+        /** Batch details for what is received now (expiryDate is required for products that track expiry). */
+        String lotNumber,
+        java.time.LocalDate expiryDate,
+        java.time.LocalDate manufacturedDate
+) {
+    public PurchaseOrderItemRequest(UUID productId, BigDecimal quantity, BigDecimal unitPrice, BigDecimal sellingPrice) {
+        this(productId, quantity, unitPrice, sellingPrice, null, null, null, null);
+    }
+}

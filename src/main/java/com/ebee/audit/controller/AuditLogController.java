@@ -2,6 +2,7 @@ package com.ebee.audit.controller;
 
 import com.ebee.audit.entity.AuditLog;
 import com.ebee.audit.enums.AuditAction;
+import com.ebee.audit.enums.AuditCategory;
 import com.ebee.audit.service.AuditLogService;
 import com.ebee.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -30,11 +31,14 @@ public class AuditLogController {
             @RequestParam(required = false) UUID performedBy,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "true") boolean includeGeneric,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
         size = Math.min(size, 200);
         Page<AuditLog> logs = auditLogService.getLogs(entityType, entityId, action,
-                performedBy, startDate, endDate, page, size);
+                performedBy, startDate, endDate, AuditCategory.parse(category), search, includeGeneric, page, size);
         return ResponseEntity.ok(ApiResponse.success("Audit logs retrieved", logs));
     }
 

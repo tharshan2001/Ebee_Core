@@ -16,5 +16,9 @@ public enum StockMovementType {
     /** Expired stock written off. */
     EXPIRED,
     /** Stock on hand when the business started using the system (import). */
-    OPENING
+    OPENING,
+    /** Ingredients used by a production run. */
+    PRODUCTION_OUT,
+    /** Finished goods made by a production run. */
+    PRODUCTION_IN
 }

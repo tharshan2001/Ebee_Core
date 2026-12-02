@@ -395,6 +395,34 @@ public class InventoryService {
                 null, null, Boolean.FALSE);
     }
 
+    /** Ingredients leaving stock for a production run, oldest / earliest-expiry first; returns the cost taken per row. */
+    @Transactional
+    public List<BigDecimal> productionOut(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities, List<String> notes) {
+        List<BigDecimal> costs = new ArrayList<>();
+        applyMovements(locationId, productIds, quantities, StockMovementType.PRODUCTION_OUT, notes, null, null, costs, null, null);
+        return costs;
+    }
+
+    /** Finished goods arriving from a production run as one batch at {@code unitCost}, with its lot and expiry. */
+    @Transactional
+    public void productionIn(UUID locationId, UUID productId, BigDecimal quantity, BigDecimal unitCost,
+                             com.ebee.inventory.dto.LotInfo lot, String note) {
+        applyMovements(locationId, List.of(productId), List.of(quantity), StockMovementType.PRODUCTION_IN, List.of(note),
+                List.of(unitCost), List.of(lot), null, null, null);
+    }
+
+    /** Stock on hand at one location (default when null) for each product; 0 when it has no stock row there. */
+    @Transactional(readOnly = true)
+    public Map<UUID, BigDecimal> availableAt(UUID locationId, Collection<UUID> productIds) {
+        Map<UUID, BigDecimal> out = new java.util.HashMap<>();
+        if (productIds.isEmpty()) {
+            return out;
+        }
+        inventoryRepository.findByProductIdInAndLocationId(productIds, loc(locationId))
+                .forEach(inv -> out.put(inv.getProduct().getId(), inv.getAvailableQuantity()));
+        return out;
+    }
+
     /** Inbound move (RETURN or TRANSFER_IN) at a location, each row at the given unit cost. */
     @Transactional
     public List<StockResponse> addStock(UUID locationId, StockMovementType type, List<UUID> productIds,
@@ -403,7 +431,8 @@ public class InventoryService {
     }
 
     private static boolean isOutbound(StockMovementType t) {
-        return t == StockMovementType.OUT || t == StockMovementType.TRANSFER_OUT || t == StockMovementType.DAMAGE;
+        return t == StockMovementType.OUT || t == StockMovementType.TRANSFER_OUT || t == StockMovementType.DAMAGE
+                || t == StockMovementType.PRODUCTION_OUT;
     }
 
     private List<StockResponse> applyMovements(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
@@ -434,7 +463,8 @@ public class InventoryService {
         if (movementType != StockMovementType.OUT && movementType != StockMovementType.RETURN
                 && movementType != StockMovementType.TRANSFER_OUT && movementType != StockMovementType.TRANSFER_IN
                 && movementType != StockMovementType.OPENING
-                && movementType != StockMovementType.ADJUSTMENT && movementType != StockMovementType.DAMAGE) {
+                && movementType != StockMovementType.ADJUSTMENT && movementType != StockMovementType.DAMAGE
+                && movementType != StockMovementType.PRODUCTION_OUT && movementType != StockMovementType.PRODUCTION_IN) {
             throw new IllegalArgumentException("Unsupported batch movement: " + movementType);
         }
         boolean outbound = outboundOverride != null ? outboundOverride : isOutbound(movementType);

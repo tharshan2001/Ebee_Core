@@ -44,7 +44,7 @@ class VariationIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(made).hasSize(2);
         assertThat(variations.variationsOf(h.getId())).extracting(Product::getVariationName)
-                .containsExactly("Large", "Small");
+                .containsExactly("Small", "Large");  // the order they were added in
         Integer childStock = jdbc.queryForObject("SELECT COUNT(*) FROM inventory WHERE product_id IN (?, ?)",
                 Integer.class, made.get(0).getId(), made.get(1).getId());
         Integer headerStock = jdbc.queryForObject("SELECT COUNT(*) FROM inventory WHERE product_id = ?",

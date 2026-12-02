@@ -32,6 +32,9 @@ public class Unit {
     private Unit baseUnit;
     @Column(name = "base_unit_multiplier", precision = 14, scale = 6)
     private java.math.BigDecimal baseUnitMultiplier;
+    /** A pack name (Box, Dozen) rather than a unit stock is counted in. */
+    @Column(name = "is_pack", nullable = false)
+    private boolean pack;
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -57,6 +60,8 @@ public class Unit {
     public void setName(String name) { this.name = name; }
     public String getShortName() { return shortName; }
     public void setShortName(String shortName) { this.shortName = shortName; }
+    public boolean isPack() { return pack; }
+    public void setPack(boolean pack) { this.pack = pack; }
     public Unit getBaseUnit() { return baseUnit; }
     public java.math.BigDecimal getBaseUnitMultiplier() { return baseUnitMultiplier; }
     public void setBase(Unit baseUnit, java.math.BigDecimal multiplier) {

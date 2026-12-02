@@ -32,15 +32,15 @@ public final class PricingDtos {
     }
 
     /** baseUnitId and baseUnitMultiplier go together: "1 of this unit = multiplier of the base unit". */
-    public record UnitRequest(@NotBlank String name, String shortName, UUID baseUnitId, BigDecimal baseUnitMultiplier) {
+    public record UnitRequest(@NotBlank String name, String shortName, UUID baseUnitId, BigDecimal baseUnitMultiplier, Boolean pack) {
     }
 
     public record UnitResponse(UUID id, String name, String shortName, UUID baseUnitId, String baseUnitName,
-                               BigDecimal baseUnitMultiplier, long productCount) {
+                               BigDecimal baseUnitMultiplier, long productCount, boolean pack) {
         public static UnitResponse of(Unit u, long productCount) {
             Unit b = u.getBaseUnit();
             return new UnitResponse(u.getId(), u.getName(), u.getShortName(), b != null ? b.getId() : null,
-                    b != null ? b.getName() : null, u.getBaseUnitMultiplier(), productCount);
+                    b != null ? b.getName() : null, u.getBaseUnitMultiplier(), productCount, u.isPack());
         }
     }
 

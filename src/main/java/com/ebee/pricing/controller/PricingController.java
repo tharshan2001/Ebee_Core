@@ -103,13 +103,13 @@ public class PricingController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<UnitResponse>> createUnit(@Valid @RequestBody UnitRequest r) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Unit created",
-                unitResponse(pricing.createUnit(r.name(), r.shortName(), r.baseUnitId(), r.baseUnitMultiplier()))));
+                unitResponse(pricing.createUnit(r.name(), r.shortName(), r.baseUnitId(), r.baseUnitMultiplier(), r.pack()))));
     }
 
     @PutMapping("/units/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<UnitResponse>> updateUnit(@PathVariable UUID id, @Valid @RequestBody UnitRequest r) {
-        return ok("Unit saved", unitResponse(pricing.updateUnit(id, r.name(), r.shortName(), r.baseUnitId(), r.baseUnitMultiplier())));
+        return ok("Unit saved", unitResponse(pricing.updateUnit(id, r.name(), r.shortName(), r.baseUnitId(), r.baseUnitMultiplier(), r.pack())));
     }
 
     @DeleteMapping("/units/{id}")

@@ -167,17 +167,30 @@ public class PricingService {
 
     @Transactional
     public Unit createUnit(String name, String shortName, UUID baseUnitId, BigDecimal multiplier) {
+        return createUnit(name, shortName, baseUnitId, multiplier, null);
+    }
+
+    @Transactional
+    public Unit createUnit(String name, String shortName, UUID baseUnitId, BigDecimal multiplier, Boolean pack) {
         String n = name.trim();
         if (unitRepository.existsByNameIgnoreCase(n)) {
             throw new IllegalArgumentException("A unit named '" + n + "' already exists");
         }
         Unit unit = new Unit(n, cleanShortName(n, shortName));
         applyBase(unit, baseUnitId, multiplier);
+        if (pack != null) {
+            unit.setPack(pack);
+        }
         return unitRepository.save(unit);
     }
 
     @Transactional
     public Unit updateUnit(UUID id, String name, String shortName, UUID baseUnitId, BigDecimal multiplier) {
+        return updateUnit(id, name, shortName, baseUnitId, multiplier, null);
+    }
+
+    @Transactional
+    public Unit updateUnit(UUID id, String name, String shortName, UUID baseUnitId, BigDecimal multiplier, Boolean pack) {
         Unit unit = unitRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Unit", "id", id));
         String n = name.trim();
         if (unitRepository.existsByNameIgnoreCaseAndIdNot(n, id)) {
@@ -186,6 +199,9 @@ public class PricingService {
         unit.setName(n);
         unit.setShortName(cleanShortName(n, shortName));
         applyBase(unit, baseUnitId, multiplier);
+        if (pack != null) {
+            unit.setPack(pack);
+        }
         return unitRepository.save(unit);
     }
 

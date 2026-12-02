@@ -51,6 +51,18 @@ class UnitManagementTest {
     }
 
     @Test
+    void aPackFlagIsKept_andLeftAloneWhenNotSent() {
+        when(units.save(any(Unit.class))).thenAnswer(i -> i.getArgument(0));
+        Unit dozen = service.createUnit("Dozen", "dz", null, null, Boolean.TRUE);
+        assertThat(dozen.isPack()).isTrue();
+
+        ReflectionTestUtils.setField(dozen, "id", UUID.randomUUID());
+        when(units.findById(dozen.getId())).thenReturn(Optional.of(dozen));
+        assertThat(service.updateUnit(dozen.getId(), "Dozen", "dz", null, null).isPack()).isTrue();
+        assertThat(service.updateUnit(dozen.getId(), "Dozen", "dz", null, null, Boolean.FALSE).isPack()).isFalse();
+    }
+
+    @Test
     void shortNameDefaultsToTheName() {
         when(units.save(any(Unit.class))).thenAnswer(i -> i.getArgument(0));
         assertThat(service.createUnit("Dozen", " ", null, null).getShortName()).isEqualTo("Dozen");

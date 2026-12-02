@@ -35,14 +35,14 @@ public class VariationService {
     @Transactional(readOnly = true)
     public List<Product> variationsOf(UUID headerId) {
         requireHeader(headerId);
-        return productRepository.findByParentProductIdOrderByVariationNameAsc(headerId);
+        return productRepository.findByParentProductIdOrderByCreatedAtAscVariationNameAsc(headerId);
     }
 
     @Transactional
     public List<Product> addVariations(UUID headerId, List<VariationInput> inputs) {
         Product header = requireHeader(headerId);
         Set<String> taken = new HashSet<>();
-        for (Product existing : productRepository.findByParentProductIdOrderByVariationNameAsc(headerId)) {
+        for (Product existing : productRepository.findByParentProductIdOrderByCreatedAtAscVariationNameAsc(headerId)) {
             taken.add(existing.getVariationName().toLowerCase(Locale.ROOT));
         }
 

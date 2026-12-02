@@ -143,6 +143,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
         for (PurchaseOrderItemRequest itemRequest : request.items()) {
             Product product = productMap.get(itemRequest.productId());
+            if (product != null && product.isVariableHeader()) {
+                throw new IllegalArgumentException("'" + product.getName() + "' has variations. Choose one of them.");
+            }
             BigDecimal subtotal = itemRequest.unitPrice().multiply(itemRequest.quantity());
 
             PurchaseOrderItem item = new PurchaseOrderItem();
@@ -220,6 +223,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
         for (PurchaseOrderItemRequest itemRequest : request.items()) {
             Product product = productMap.get(itemRequest.productId());
+            if (product != null && product.isVariableHeader()) {
+                throw new IllegalArgumentException("'" + product.getName() + "' has variations. Choose one of them.");
+            }
             BigDecimal subtotal = itemRequest.unitPrice().multiply(itemRequest.quantity());
 
             PurchaseOrderItem item = new PurchaseOrderItem();

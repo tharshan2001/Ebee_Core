@@ -63,10 +63,12 @@ public class ProductController {
             @RequestParam(value = "brand", required = false) String brand,
             @RequestParam(value = "taxRateId", required = false) java.util.UUID taxRateId,
             @RequestParam(value = "tracksExpiry", required = false) Boolean tracksExpiry,
+            @RequestParam(value = "productType", required = false) String productType,
             @RequestParam(value = "tags", required = false) String tags,
             @RequestParam(value = "specifications", required = false) String specificationsJson) {
 
         ProductRequest request = new ProductRequest();
+        request.setProductType(productType);
         request.setName(name);
         request.setItemCode(itemCode);
         request.setDescription(description);

@@ -60,6 +60,10 @@ public class ComboServiceImpl implements ComboService {
                 throw new IllegalArgumentException(
                         "Product '" + product.getName() + "' is not active and cannot be added to a combo");
             }
+            if (product.isVariableHeader()) {
+                throw new IllegalArgumentException(
+                        "'" + product.getName() + "' has variations. Add one of its variations to the combo.");
+            }
         }
 
         Combo combo = Combo.builder()
@@ -132,6 +136,10 @@ public class ComboServiceImpl implements ComboService {
             if (!Boolean.TRUE.equals(product.getIsActive())) {
                 throw new IllegalArgumentException(
                         "Product '" + product.getName() + "' is not active and cannot be added to a combo");
+            }
+            if (product.isVariableHeader()) {
+                throw new IllegalArgumentException(
+                        "'" + product.getName() + "' has variations. Add one of its variations to the combo.");
             }
         }
 
@@ -255,6 +263,10 @@ public class ComboServiceImpl implements ComboService {
             if (!Boolean.TRUE.equals(product.getIsActive())) {
                 throw new IllegalArgumentException(
                         "Product '" + product.getName() + "' is not active and cannot be added to a combo");
+            }
+            if (product.isVariableHeader()) {
+                throw new IllegalArgumentException(
+                        "'" + product.getName() + "' has variations. Add one of its variations to the combo.");
             }
         }
 

@@ -346,13 +346,14 @@ public class OrderServiceImpl implements OrderService {
             validateCombo(combo);
 
             ComboRule rule = combo.getRule();
+            int qty = itemRequest.getQuantity();
             List<UUID> comboStockProductIds = new ArrayList<>();
             List<Integer> comboStockQuantities = new ArrayList<>();
             List<String> comboStockNotes = new ArrayList<>();
 
             for (ComboItem ci : combo.getItems()) {
                 comboStockProductIds.add(ci.getProduct().getId());
-                comboStockQuantities.add(ci.getQuantity());
+                comboStockQuantities.add(ci.getQuantity() * qty);
                 comboStockNotes.add("Order " + ctx.orderNumber + " - Combo " + combo.getName()
                         + " - " + ci.getProduct().getName());
             }
@@ -360,7 +361,7 @@ public class OrderServiceImpl implements OrderService {
             if (rule != null && rule.getRuleType() == ComboRuleType.FREE_PRODUCT
                     && !Boolean.TRUE.equals(itemRequest.getApplyFreeProductAsDiscount())) {
                 comboStockProductIds.add(rule.getFreeProduct().getId());
-                comboStockQuantities.add(1);
+                comboStockQuantities.add(qty);
                 comboStockNotes.add("Order " + ctx.orderNumber + " - Combo " + combo.getName()
                         + " - FREE " + rule.getFreeProduct().getName());
             }
@@ -386,17 +387,20 @@ public class OrderServiceImpl implements OrderService {
             BigDecimal comboListGross = com.ebee.tax.service.TaxCalculator.forBundle(
                     comboPrice, shares, ctx.pricesIncludeTax).grossUnitPrice();
 
+            BigDecimal lineSubtotal = unitPrice.multiply(BigDecimal.valueOf(qty));
+            BigDecimal lineTax = comboTax.unitTax().multiply(BigDecimal.valueOf(qty));
+
             OrderItem comboItem = OrderItem.builder()
                     .order(ctx.order)
                     .product(null)
                     .combo(combo)
-                    .quantity(1)
+                    .quantity(qty)
                     .unitPrice(unitPrice)
                     .originalUnitPrice(comboListGross)
-                    .subtotal(unitPrice)
+                    .subtotal(lineSubtotal)
                     .taxRate(comboTax.unitTax().signum() > 0 ? com.ebee.tax.service.TaxCalculator.commonRate(shares) : null)
                     .unitTax(comboTax.unitTax())
-                    .taxAmount(comboTax.unitTax())
+                    .taxAmount(lineTax)
                     .build();
             ctx.order.getItems().add(comboItem);
             List<Integer> comboRows = new ArrayList<>();
@@ -404,15 +408,15 @@ public class OrderServiceImpl implements OrderService {
                 comboRows.add(firstRow + r);
             }
             ctx.lineRows.put(comboItem, comboRows);
-            ctx.totalAmount = ctx.totalAmount.add(unitPrice);
-            ctx.taxTotal = ctx.taxTotal.add(comboTax.unitTax());
+            ctx.totalAmount = ctx.totalAmount.add(lineSubtotal);
+            ctx.taxTotal = ctx.taxTotal.add(lineTax);
 
             if (rule != null && rule.getRuleType() == ComboRuleType.FREE_PRODUCT
                     && !Boolean.TRUE.equals(itemRequest.getApplyFreeProductAsDiscount())) {
                 OrderItem freeItem = OrderItem.builder()
                         .order(ctx.order)
                         .product(rule.getFreeProduct())
-                        .quantity(1)
+                        .quantity(qty)
                         .unitPrice(BigDecimal.ZERO)
                         .originalUnitPrice(rule.getFreeProduct().getPrice())
                         .subtotal(BigDecimal.ZERO)

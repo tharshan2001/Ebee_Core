@@ -150,4 +150,12 @@ public class OrderItem {
         return salesUnits * getUnitsPerSalesUnit();
     }
 
+
+    /** What to call this line: the product's name, or the combo's name for a combo line. */
+    public String displayName() {
+        if (product != null) {
+            return product.getName();
+        }
+        return combo != null ? combo.getName() : "Item";
+    }
 }

@@ -14,7 +14,7 @@ public final class OrderItemSummaryBuilder {
 
     public static String buildItemSummary(Order order) {
         return order.getItems().stream()
-                .map(item -> item.getProduct().getName() + " (x" + item.getQuantity() + ")")
+                .map(item -> item.displayName() + " (x" + item.getQuantity() + ")")
                 .collect(Collectors.joining(", "));
     }
 
@@ -29,7 +29,7 @@ public final class OrderItemSummaryBuilder {
     public static String buildItemSummaryHtml(Order order) {
         return order.getItems().stream()
                 .map(item -> {
-                    String name = item.getProduct().getName();
+                    String name = item.displayName();
                     int qty = item.getQuantity();
                     BigDecimal unitPrice = item.getUnitPrice();
                     BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(qty));
@@ -61,7 +61,7 @@ public final class OrderItemSummaryBuilder {
     public static String buildItemSummaryWithDiscount(Order order) {
         return order.getItems().stream()
                 .map(item -> {
-                    String base = item.getProduct().getName() + " (x" + item.getQuantity() + ")";
+                    String base = item.displayName() + " (x" + item.getQuantity() + ")";
                     BigDecimal discountValue = item.getDiscountValue();
                     if (item.getDiscountType() != null
                             && discountValue != null
@@ -91,7 +91,7 @@ public final class OrderItemSummaryBuilder {
     public static String buildItemSummaryBullet(Order order) {
         return order.getItems().stream()
                 .map(item -> {
-                    String base = item.getProduct().getName() + " (x" + item.getQuantity() + ")";
+                    String base = item.displayName() + " (x" + item.getQuantity() + ")";
                     BigDecimal discountValue = item.getDiscountValue();
                     if (item.getDiscountType() != null
                             && discountValue != null

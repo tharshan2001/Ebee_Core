@@ -277,6 +277,29 @@ class OrderServiceComboTest {
     }
 
     @Test
+    void createOrder_comboQuantityThree_chargesAndDeductsThreeTimes() {
+        mockOrderSave();
+        when(comboRepository.findByIdWithDetails(combo.getId())).thenReturn(Optional.of(combo));
+        when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
+
+        OrderRequest request = buildComboRequest(combo.getId());
+        request.getItems().get(0).setQuantity(3);
+
+        orderService.createOrder(request);
+
+        verify(orderRepository).save(orderCaptor.capture());
+        Order saved = orderCaptor.getValue();
+        assertThat(saved.getItems()).hasSize(1);
+        OrderItem comboItem = saved.getItems().get(0);
+        assertThat(comboItem.getQuantity()).isEqualTo(3);
+        assertThat(comboItem.getUnitPrice()).isEqualByComparingTo(new BigDecimal("1750.00"));
+        assertThat(comboItem.getSubtotal()).isEqualByComparingTo(new BigDecimal("5250.00"));
+        assertThat(saved.getTotalAmount()).isEqualByComparingTo(new BigDecimal("5250.00"));
+        // Components are 2 x product1 and 1 x product2, so three combos take 6 and 3.
+        verify(inventoryService).checkStockAvailability(any(), anyList(), org.mockito.ArgumentMatchers.eq(List.of(6, 3)));
+    }
+
+    @Test
     void createOrder_comboWithNullRule_ordersSuccessfully() {
         mockOrderSave();
         when(comboRepository.findByIdWithDetails(combo.getId())).thenReturn(Optional.of(combo));

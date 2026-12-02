@@ -269,12 +269,14 @@ public class DriverDeliveryService {
 
     private DriverDeliveryResponse.OrderItemInfo toItemInfo(OrderItem item) {
         DriverDeliveryResponse.OrderItemInfo info = new DriverDeliveryResponse.OrderItemInfo();
-        info.setProductId(item.getProduct().getId());
-        info.setProductName(item.getProduct().getName());
-        info.setProductItemCode(item.getProduct().getItemCode());
-        info.setImageUrl(item.getProduct().getImages().isEmpty()
+        // A combo line has no product of its own: show the combo name, with no id, code or picture.
+        var product = item.getProduct();
+        info.setProductId(product != null ? product.getId() : null);
+        info.setProductName(item.displayName());
+        info.setProductItemCode(product != null ? product.getItemCode() : null);
+        info.setImageUrl(product == null || product.getImages().isEmpty()
                 ? null
-                : item.getProduct().getImages().getFirst().getImageUrl());
+                : product.getImages().getFirst().getImageUrl());
         info.setQuantity(item.getQuantity());
         info.setUnitPrice(item.getUnitPrice());
         info.setSubtotal(item.getSubtotal());

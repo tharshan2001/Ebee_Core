@@ -81,7 +81,7 @@ public class ReturnExchangeService {
             }
             if (itemReq.quantity() > orderItem.getReturnableQuantity()) {
                 throw new IllegalArgumentException(
-                        "Cannot return " + itemReq.quantity() + " units of " + orderItem.getProduct().getName()
+                        "Cannot return " + itemReq.quantity() + " units of " + orderItem.displayName()
                                 + ". Returnable: " + orderItem.getReturnableQuantity());
             }
             if (orderItem.getCombo() != null && itemReq.quantity() != orderItem.getQuantity()) {

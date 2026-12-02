@@ -375,6 +375,26 @@ public class InventoryService {
                 .orElse(false);
     }
 
+    /**
+     * Stock leaving for a stock adjustment (ADJUSTMENT, or DAMAGE for a loss), FIFO / earliest-expiry.
+     * Returns the cost of the batches consumed per row.
+     */
+    @Transactional
+    public List<BigDecimal> adjustOut(UUID locationId, StockMovementType type, List<UUID> productIds,
+                                      List<BigDecimal> quantities, List<String> notes) {
+        List<BigDecimal> costs = new ArrayList<>();
+        applyMovements(locationId, productIds, quantities, type, notes, null, null, costs, null, Boolean.TRUE);
+        return costs;
+    }
+
+    /** Stock arriving through a stock adjustment, as batches with the given cost (null = current average) and lot details. */
+    @Transactional
+    public void adjustIn(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
+                         List<BigDecimal> unitCosts, List<com.ebee.inventory.dto.LotInfo> lots, List<String> notes) {
+        applyMovements(locationId, productIds, quantities, StockMovementType.ADJUSTMENT, notes, unitCosts, lots,
+                null, null, Boolean.FALSE);
+    }
+
     /** Inbound move (RETURN or TRANSFER_IN) at a location, each row at the given unit cost. */
     @Transactional
     public List<StockResponse> addStock(UUID locationId, StockMovementType type, List<UUID> productIds,
@@ -383,7 +403,7 @@ public class InventoryService {
     }
 
     private static boolean isOutbound(StockMovementType t) {
-        return t == StockMovementType.OUT || t == StockMovementType.TRANSFER_OUT;
+        return t == StockMovementType.OUT || t == StockMovementType.TRANSFER_OUT || t == StockMovementType.DAMAGE;
     }
 
     private List<StockResponse> applyMovements(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
@@ -399,12 +419,25 @@ public class InventoryService {
                                                List<com.ebee.inventory.dto.LotInfo> inboundLots,
                                                List<BigDecimal> lineCostsOut,
                                                List<List<com.ebee.inventory.dto.LotAllocation>> allocationsOut) {
+        return applyMovements(locationId, productIds, quantities, movementType, notes, returnUnitCosts, inboundLots,
+                lineCostsOut, allocationsOut, null);
+    }
+
+    /** {@code outboundOverride} says which way an ADJUSTMENT goes; other types decide for themselves. */
+    private List<StockResponse> applyMovements(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
+                                               StockMovementType movementType, List<String> notes,
+                                               List<BigDecimal> returnUnitCosts,
+                                               List<com.ebee.inventory.dto.LotInfo> inboundLots,
+                                               List<BigDecimal> lineCostsOut,
+                                               List<List<com.ebee.inventory.dto.LotAllocation>> allocationsOut,
+                                               Boolean outboundOverride) {
         if (movementType != StockMovementType.OUT && movementType != StockMovementType.RETURN
                 && movementType != StockMovementType.TRANSFER_OUT && movementType != StockMovementType.TRANSFER_IN
-                && movementType != StockMovementType.OPENING) {
+                && movementType != StockMovementType.OPENING
+                && movementType != StockMovementType.ADJUSTMENT && movementType != StockMovementType.DAMAGE) {
             throw new IllegalArgumentException("Unsupported batch movement: " + movementType);
         }
-        boolean outbound = isOutbound(movementType);
+        boolean outbound = outboundOverride != null ? outboundOverride : isOutbound(movementType);
         Map<UUID, Inventory> inventoryMap = lockRows(productIds, locationId, !outbound);
 
         // Validate against the combined quantity per product (the same product can appear on several

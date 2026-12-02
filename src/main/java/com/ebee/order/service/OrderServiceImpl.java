@@ -172,7 +172,7 @@ public class OrderServiceImpl implements OrderService {
         Order order;
         String orderNumber;
         List<UUID> stockProductIds = new ArrayList<>();
-        List<Integer> stockQuantities = new ArrayList<>();
+        List<BigDecimal> stockQuantities = new ArrayList<>();
         List<String> stockNotes = new ArrayList<>();
         BigDecimal totalAmount = BigDecimal.ZERO;
         com.ebee.location.entity.Location location;
@@ -215,7 +215,7 @@ public class OrderServiceImpl implements OrderService {
             for (int row : rows) {
                 total = total.add(rowCosts.get(row));
             }
-            item.setCostPrice(total.divide(BigDecimal.valueOf(item.getQuantity()), 4, RoundingMode.HALF_UP));
+            item.setCostPrice(total.divide(item.getQuantity(), 4, RoundingMode.HALF_UP));
         });
     }
 
@@ -307,8 +307,8 @@ public class OrderServiceImpl implements OrderService {
             BigDecimal originalUnitPrice = com.ebee.tax.service.TaxCalculator.forUnit(
                     quote.listPrice(), rate, ctx.pricesIncludeTax).grossUnitPrice();
             BigDecimal unitPrice = tax.grossUnitPrice();
-            BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
-            BigDecimal lineTax = tax.unitTax().multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
+            BigDecimal subtotal = unitPrice.multiply(itemRequest.getQuantity());
+            BigDecimal lineTax = tax.unitTax().multiply(itemRequest.getQuantity());
 
             OrderItem item = OrderItem.builder()
                     .order(ctx.order)
@@ -346,14 +346,14 @@ public class OrderServiceImpl implements OrderService {
             validateCombo(combo);
 
             ComboRule rule = combo.getRule();
-            int qty = itemRequest.getQuantity();
+            BigDecimal qty = itemRequest.getQuantity();
             List<UUID> comboStockProductIds = new ArrayList<>();
-            List<Integer> comboStockQuantities = new ArrayList<>();
+            List<BigDecimal> comboStockQuantities = new ArrayList<>();
             List<String> comboStockNotes = new ArrayList<>();
 
             for (ComboItem ci : combo.getItems()) {
                 comboStockProductIds.add(ci.getProduct().getId());
-                comboStockQuantities.add(ci.getQuantity() * qty);
+                comboStockQuantities.add(ci.getQuantity().multiply(qty));
                 comboStockNotes.add("Order " + ctx.orderNumber + " - Combo " + combo.getName()
                         + " - " + ci.getProduct().getName());
             }
@@ -378,7 +378,7 @@ public class OrderServiceImpl implements OrderService {
             List<com.ebee.tax.service.TaxCalculator.Share> shares = new ArrayList<>();
             for (ComboItem ci : combo.getItems()) {
                 shares.add(new com.ebee.tax.service.TaxCalculator.Share(
-                        ci.getProduct().getPrice().multiply(BigDecimal.valueOf(ci.getQuantity())),
+                        ci.getProduct().getPrice().multiply(ci.getQuantity()),
                         taxRateFor(ctx, ci.getProduct())));
             }
             var comboTax = com.ebee.tax.service.TaxCalculator.forBundle(
@@ -387,8 +387,8 @@ public class OrderServiceImpl implements OrderService {
             BigDecimal comboListGross = com.ebee.tax.service.TaxCalculator.forBundle(
                     comboPrice, shares, ctx.pricesIncludeTax).grossUnitPrice();
 
-            BigDecimal lineSubtotal = unitPrice.multiply(BigDecimal.valueOf(qty));
-            BigDecimal lineTax = comboTax.unitTax().multiply(BigDecimal.valueOf(qty));
+            BigDecimal lineSubtotal = unitPrice.multiply(qty);
+            BigDecimal lineTax = comboTax.unitTax().multiply(qty);
 
             OrderItem comboItem = OrderItem.builder()
                     .order(ctx.order)

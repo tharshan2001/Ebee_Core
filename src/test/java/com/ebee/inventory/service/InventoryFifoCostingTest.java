@@ -71,7 +71,7 @@ class InventoryFifoCostingTest {
         productId = UUID.randomUUID();
         Product product = Product.builder().id(productId).name("Widget").isActive(true).build();
         inventory = Inventory.builder().id(UUID.randomUUID()).product(product)
-                .quantity(0).reservedQuantity(0).build();
+                .quantity(BigDecimal.valueOf(0)).reservedQuantity(BigDecimal.valueOf(0)).build();
 
         when(inventoryRepository.findByProductIdAndLocationId(any(), any())).thenAnswer(inv ->
                 java.util.Optional.ofNullable(productId.equals(inv.getArgument(0)) ? inventory : null));
@@ -79,8 +79,8 @@ class InventoryFifoCostingTest {
             Collection<UUID> ids = inv.getArgument(0);
             return ids.contains(productId) ? List.of(inventory) : List.of();
         });
-        when(inventoryLayerRepository.findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(any(), anyInt()))
-                .thenAnswer(inv -> layers.stream().filter(l -> l.getRemainingQuantity() > 0).toList());
+        when(inventoryLayerRepository.findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(any(), org.mockito.ArgumentMatchers.any(BigDecimal.class)))
+                .thenAnswer(inv -> layers.stream().filter(l -> l.getRemainingQuantity().signum() > 0).toList());
         when(inventoryLayerRepository.save(any())).thenAnswer(inv -> {
             layers.add(inv.getArgument(0));
             return inv.getArgument(0);
@@ -88,8 +88,8 @@ class InventoryFifoCostingTest {
     }
 
     private void receive(int qty, String unitCost, int minutesAgo) {
-        layers.add(new InventoryLayer(inventory, qty, qty, new BigDecimal(unitCost), LocalDateTime.now().minusMinutes(minutesAgo)));
-        inventory.setQuantity(inventory.getQuantity() + qty);
+        layers.add(new InventoryLayer(inventory, BigDecimal.valueOf(qty), BigDecimal.valueOf(qty), new BigDecimal(unitCost), LocalDateTime.now().minusMinutes(minutesAgo)));
+        inventory.setQuantity(inventory.getQuantity().add(BigDecimal.valueOf(qty)));
     }
 
     @Test
@@ -97,13 +97,37 @@ class InventoryFifoCostingTest {
         receive(10, "100.00", 20);
         receive(10, "200.00", 10);
 
-        List<BigDecimal> costs = inventoryService.deductStock(List.of(productId), List.of(15), List.of("order"));
+        List<BigDecimal> costs = inventoryService.deductStock(List.of(productId), List.of(BigDecimal.valueOf(15)), List.of("order"));
 
         // 10 × 100 from the oldest layer + 5 × 200 from the next one.
         assertThat(costs).singleElement().satisfies(c -> assertThat(c).isEqualByComparingTo("2000.00"));
-        assertThat(inventory.getQuantity()).isEqualTo(5);
+        assertThat(inventory.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(5));
         // Only 5 × 200 left on hand → average 200, not the last receipt by accident.
         assertThat(inventory.getAverageCost()).isEqualByComparingTo("200");
+    }
+
+    @Test
+    void decimalQuantities_deductAcrossLayers_atTheRightCost() {
+        receive(10, "100.00", 20);
+        receive(10, "200.00", 10);
+
+        // 12.5 units: 10 from the oldest layer at 100, 2.5 from the next at 200.
+        List<BigDecimal> costs = inventoryService.deductStock(List.of(productId), List.of(new BigDecimal("12.5")), List.of("order"));
+
+        assertThat(costs).singleElement().satisfies(c -> assertThat(c).isEqualByComparingTo("1500.00"));
+        assertThat(inventory.getQuantity()).isEqualByComparingTo("7.5");
+        // 7.5 left, all at 200.
+        assertThat(inventory.getAverageCost()).isEqualByComparingTo("200");
+    }
+
+    @Test
+    void decimalQuantities_cannotTakeMoreThanIsOnHand() {
+        receive(2, "100.00", 5);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                inventoryService.deductStock(List.of(productId), List.of(new BigDecimal("2.001")), List.of("order")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(inventory.getQuantity()).isEqualByComparingTo("2");
     }
 
     @Test
@@ -111,7 +135,7 @@ class InventoryFifoCostingTest {
         receive(10, "100.00", 20);
         receive(10, "200.00", 10);
 
-        inventoryService.deductStock(List.of(productId), List.of(5), List.of("order"));
+        inventoryService.deductStock(List.of(productId), List.of(BigDecimal.valueOf(5)), List.of("order"));
 
         // Left: 5 × 100 + 10 × 200 = 2,500 over 15 units.
         assertThat(inventory.getAverageCost()).isEqualByComparingTo("166.6667");
@@ -122,25 +146,25 @@ class InventoryFifoCostingTest {
         receive(10, "100.00", 10);
 
         assertThatThrownBy(() -> inventoryService.deductStock(
-                List.of(productId, productId), List.of(6, 6), List.of("regular", "inside combo")))
+                List.of(productId, productId), List.of(BigDecimal.valueOf(6), BigDecimal.valueOf(6)), List.of("regular", "inside combo")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Insufficient stock");
         // Rejected before anything was consumed.
-        assertThat(layers.get(0).getRemainingQuantity()).isEqualTo(10);
-        verify(stockMovementRecorder, never()).record(any(), anyInt(), anyInt(), anyInt(), any(), any());
+        assertThat(layers.get(0).getRemainingQuantity()).isEqualByComparingTo(BigDecimal.valueOf(10));
+        verify(stockMovementRecorder, never()).record(any(), org.mockito.ArgumentMatchers.any(BigDecimal.class), org.mockito.ArgumentMatchers.any(BigDecimal.class), org.mockito.ArgumentMatchers.any(BigDecimal.class), any(), any());
     }
 
     @Test
     void returnStock_goesBackAtOriginalCost() {
         receive(10, "100.00", 20);
-        inventoryService.deductStock(List.of(productId), List.of(10), List.of("order"));
+        inventoryService.deductStock(List.of(productId), List.of(BigDecimal.valueOf(10)), List.of("order"));
         receive(10, "300.00", 5); // prices went up since the sale
 
-        inventoryService.returnStock(List.of(productId), List.of(2), List.of(new BigDecimal("100.00")), List.of("return"));
+        inventoryService.returnStock(List.of(productId), List.of(BigDecimal.valueOf(2)), List.of(new BigDecimal("100.00")), List.of("return"));
 
         InventoryLayer returned = layers.get(layers.size() - 1);
         assertThat(returned.getUnitCost()).isEqualByComparingTo("100.00");
-        assertThat(returned.getRemainingQuantity()).isEqualTo(2);
+        assertThat(returned.getRemainingQuantity()).isEqualByComparingTo(BigDecimal.valueOf(2));
         // 10 × 300 + 2 × 100 = 3,200 over 12.
         assertThat(inventory.getAverageCost()).isEqualByComparingTo("266.6667");
     }
@@ -149,9 +173,9 @@ class InventoryFifoCostingTest {
     void returnStock_unknownCost_usesCurrentAverage() {
         receive(10, "100.00", 20);
         receive(10, "200.00", 10);
-        inventoryService.deductStock(List.of(productId), List.of(5), List.of("order")); // avg now 166.6667
+        inventoryService.deductStock(List.of(productId), List.of(BigDecimal.valueOf(5)), List.of("order")); // avg now 166.6667
 
-        inventoryService.returnStock(List.of(productId), List.of(1), Arrays.asList((BigDecimal) null), List.of("combo return"));
+        inventoryService.returnStock(List.of(productId), List.of(BigDecimal.valueOf(1)), Arrays.asList((BigDecimal) null), List.of("combo return"));
 
         assertThat(layers.get(layers.size() - 1).getUnitCost()).isEqualByComparingTo("166.6667");
     }
@@ -160,7 +184,7 @@ class InventoryFifoCostingTest {
     void stockRowsAreLockedForUpdate() {
         receive(5, "100.00", 10);
 
-        inventoryService.deductStock(List.of(productId), List.of(1), List.of("order"));
+        inventoryService.deductStock(List.of(productId), List.of(BigDecimal.valueOf(1)), List.of("order"));
 
         verify(inventoryRepository).findByProductIdInWithLock(any(), eq(MAIN_LOCATION_ID));
         verify(inventoryRepository, never()).findByProductIdInAndLocationId(any(), any());
@@ -169,11 +193,11 @@ class InventoryFifoCostingTest {
     // ── lots & expiry ──────────────────────────────────────────────────
 
     private InventoryLayer receiveLot(int qty, String unitCost, int minutesAgo, String lot, java.time.LocalDate expiry) {
-        InventoryLayer l = new InventoryLayer(inventory, qty, qty, new BigDecimal(unitCost), LocalDateTime.now().minusMinutes(minutesAgo));
+        InventoryLayer l = new InventoryLayer(inventory, BigDecimal.valueOf(qty), BigDecimal.valueOf(qty), new BigDecimal(unitCost), LocalDateTime.now().minusMinutes(minutesAgo));
         l.setLotNumber(lot);
         l.setExpiryDate(expiry);
         layers.add(l);
-        inventory.setQuantity(inventory.getQuantity() + qty);
+        inventory.setQuantity(inventory.getQuantity().add(BigDecimal.valueOf(qty)));
         return l;
     }
 
@@ -185,14 +209,14 @@ class InventoryFifoCostingTest {
         InventoryLayer late = receiveLot(5, "100.00", 20, "LATE", today.plusDays(90));   // received first
         InventoryLayer soon = receiveLot(5, "110.00", 10, "SOON", today.plusDays(10));   // received later, expires sooner
 
-        var rows = inventoryService.deductStockWithLots(null, List.of(productId), List.of(7), List.of("order"));
+        var rows = inventoryService.deductStockWithLots(null, List.of(productId), List.of(BigDecimal.valueOf(7)), List.of("order"));
 
         // 5 from SOON (expires first), then 2 from LATE; the expired lot is untouched.
         assertThat(rows.get(0)).extracting(a -> a.layer().getLotNumber(), com.ebee.inventory.dto.LotAllocation::quantity)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("SOON", 5), org.assertj.core.groups.Tuple.tuple("LATE", 2));
-        assertThat(expired.getRemainingQuantity()).isEqualTo(5);
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("SOON", BigDecimal.valueOf(5)), org.assertj.core.groups.Tuple.tuple("LATE", BigDecimal.valueOf(2)));
+        assertThat(expired.getRemainingQuantity()).isEqualByComparingTo(BigDecimal.valueOf(5));
         assertThat(soon.getRemainingQuantity()).isZero();
-        assertThat(late.getRemainingQuantity()).isEqualTo(3);
+        assertThat(late.getRemainingQuantity()).isEqualByComparingTo(BigDecimal.valueOf(3));
     }
 
     @Test
@@ -200,7 +224,7 @@ class InventoryFifoCostingTest {
         inventory.getProduct().setTracksExpiry(true);
         receiveLot(5, "90.00", 30, "OLD", java.time.LocalDate.now().minusDays(1));
 
-        assertThatThrownBy(() -> inventoryService.deductStock(List.of(productId), List.of(1), List.of("order")))
+        assertThatThrownBy(() -> inventoryService.deductStock(List.of(productId), List.of(BigDecimal.valueOf(1)), List.of("order")))
                 .hasMessageContaining("Not enough unexpired stock");
     }
 
@@ -210,7 +234,7 @@ class InventoryFifoCostingTest {
         receiveLot(5, "100.00", 20, "FIRST", today.plusDays(90));
         receiveLot(5, "110.00", 10, "SECOND", today.plusDays(10));
 
-        var rows = inventoryService.deductStockWithLots(null, List.of(productId), List.of(3), List.of("order"));
+        var rows = inventoryService.deductStockWithLots(null, List.of(productId), List.of(BigDecimal.valueOf(3)), List.of("order"));
 
         assertThat(rows.get(0)).singleElement().satisfies(a -> assertThat(a.layer().getLotNumber()).isEqualTo("FIRST"));
     }
@@ -219,7 +243,7 @@ class InventoryFifoCostingTest {
     void trackedProduct_receiptWithoutExpiry_isRejected() {
         inventory.getProduct().setTracksExpiry(true);
 
-        assertThatThrownBy(() -> inventoryService.recordPurchaseStocks(null, List.of(productId), List.of(10),
+        assertThatThrownBy(() -> inventoryService.recordPurchaseStocks(null, List.of(productId), List.of(BigDecimal.valueOf(10)),
                 List.of(new BigDecimal("50.00")), List.of(new com.ebee.inventory.dto.LotInfo("L1", null, null)), List.of("PO")))
                 .hasMessageContaining("expiry date is required");
     }
@@ -228,7 +252,7 @@ class InventoryFifoCostingTest {
     void returnWithLot_comesBackAsABatchWithTheSameLotExpiryAndCost() {
         java.time.LocalDate expiry = java.time.LocalDate.now().plusDays(60);
 
-        inventoryService.returnStock(null, List.of(productId), List.of(2), List.of(new BigDecimal("123.45")),
+        inventoryService.returnStock(null, List.of(productId), List.of(BigDecimal.valueOf(2)), List.of(new BigDecimal("123.45")),
                 List.of(new com.ebee.inventory.dto.LotInfo("LOT-7", expiry, null)), List.of("return"));
 
         InventoryLayer back = layers.get(layers.size() - 1);
@@ -242,19 +266,19 @@ class InventoryFifoCostingTest {
         java.time.LocalDate today = java.time.LocalDate.now();
         InventoryLayer expired = receiveLot(6, "80.00", 30, "OLD", today.minusDays(2));
         receiveLot(4, "100.00", 10, "GOOD", today.plusDays(30));
-        inventory.setReservedQuantity(6); // 10 on hand, 6 reserved → only 4 can go
+        inventory.setReservedQuantity(BigDecimal.valueOf(6)); // 10 on hand, 6 reserved → only 4 can go
         when(inventoryLayerRepository.findExpiringBy(any())).thenReturn(List.of(expired));
         when(inventoryRepository.findByProductIdWithLock(any(), any())).thenReturn(java.util.Optional.of(inventory));
         org.springframework.test.util.ReflectionTestUtils.setField(inventory, "location", new com.ebee.location.entity.Location("MAIN", "Main", com.ebee.location.entity.Location.Type.WAREHOUSE));
 
         var result = inventoryService.writeOffExpired(null);
 
-        assertThat(result.units()).isEqualTo(4);
+        assertThat(result.units()).isEqualByComparingTo(BigDecimal.valueOf(4));
         assertThat(result.value()).isEqualByComparingTo("320.00");
-        assertThat(result.unitsKeptForReservations()).isEqualTo(2);
-        assertThat(inventory.getQuantity()).isEqualTo(6);
-        assertThat(expired.getRemainingQuantity()).isEqualTo(2);
-        verify(stockMovementRecorder).record(any(), org.mockito.ArgumentMatchers.eq(-4), org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(com.ebee.stock.enums.StockMovementType.EXPIRED), any());
+        assertThat(result.unitsKeptForReservations()).isEqualByComparingTo(BigDecimal.valueOf(2));
+        assertThat(inventory.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(6));
+        assertThat(expired.getRemainingQuantity()).isEqualByComparingTo(BigDecimal.valueOf(2));
+        verify(stockMovementRecorder).record(any(), org.mockito.ArgumentMatchers.eq(BigDecimal.valueOf(-4)), org.mockito.ArgumentMatchers.any(BigDecimal.class),
+                org.mockito.ArgumentMatchers.any(BigDecimal.class), org.mockito.ArgumentMatchers.eq(com.ebee.stock.enums.StockMovementType.EXPIRED), any());
     }
 }

@@ -1,5 +1,6 @@
 package com.ebee.order.dto;
 
+import java.math.BigDecimal;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
@@ -16,7 +17,7 @@ class OrderItemRequestValidationTest {
         OrderItemRequest r = new OrderItemRequest();
         r.setProductItemCode(code);
         r.setComboId(comboId);
-        r.setQuantity(1);
+        r.setQuantity(BigDecimal.valueOf(1));
         return r;
     }
 

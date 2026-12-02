@@ -11,7 +11,7 @@ public record PurchaseOrderItemRequest(
 
         @NotNull(message = "Quantity is required")
         @Positive(message = "Quantity must be positive")
-        Integer quantity,
+        @jakarta.validation.constraints.Digits(integer = 11, fraction = 3) BigDecimal quantity,
 
         @NotNull(message = "Unit price is required")
         @Positive(message = "Unit price must be positive")

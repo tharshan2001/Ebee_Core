@@ -13,7 +13,7 @@ public record StockTransferResponse(UUID id, String transferNumber, UUID fromLoc
                                     LocalDateTime receivedAt, LocalDateTime cancelledAt,
                                     BigDecimal totalCost, List<Item> items) {
 
-    public record Item(UUID productId, String productName, String productItemCode, int quantity,
+    public record Item(UUID productId, String productName, String productItemCode, BigDecimal quantity,
                        BigDecimal unitCost, BigDecimal totalCost) {
     }
 

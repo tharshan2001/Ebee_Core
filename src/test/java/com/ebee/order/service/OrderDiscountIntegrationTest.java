@@ -121,7 +121,7 @@ class OrderDiscountIntegrationTest {
         // FIFO deduction returns one cost per stock row; default each row to 100.00 per unit.
         lenient().when(inventoryService.deductStockWithLots(any(), anyList(), anyList(), anyList())).thenAnswer(inv -> {
             java.util.List<java.util.UUID> ids = inv.getArgument(1);
-            java.util.List<Integer> qtys = inv.getArgument(2);
+            java.util.List<BigDecimal> qtys = inv.getArgument(2);
             java.util.List<java.util.List<com.ebee.inventory.dto.LotAllocation>> rows = new java.util.ArrayList<>();
             for (int r = 0; r < qtys.size(); r++) {
                 rows.add(java.util.List.of(new com.ebee.inventory.dto.LotAllocation(ids.get(r), null, qtys.get(r),
@@ -239,7 +239,7 @@ class OrderDiscountIntegrationTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("E2E-001");
-        item.setQuantity(3);
+        item.setQuantity(BigDecimal.valueOf(3));
         item.setDiscountType(DiscountType.FIXED);
         item.setDiscountValue(new BigDecimal("150"));
 
@@ -266,7 +266,7 @@ class OrderDiscountIntegrationTest {
         OrderItem savedItem = saved.getItems().getFirst();
         assertThat(savedItem.getUnitPrice()).isEqualByComparingTo("850.00");
         assertThat(savedItem.getOriginalUnitPrice()).isEqualByComparingTo("1000.00");
-        assertThat(savedItem.getQuantity()).isEqualTo(3);
+        assertThat(savedItem.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(3));
         assertThat(savedItem.getSubtotal()).isEqualByComparingTo("2550.00");
         assertThat(saved.getTotalAmount()).isEqualByComparingTo("2550.00");
 
@@ -294,7 +294,7 @@ class OrderDiscountIntegrationTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("STACK-001");
-        item.setQuantity(2);
+        item.setQuantity(BigDecimal.valueOf(2));
         item.setDiscountType(DiscountType.PERCENTAGE);
         item.setDiscountValue(new BigDecimal("20"));
 
@@ -342,7 +342,7 @@ class OrderDiscountIntegrationTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("NODISC-001");
-        item.setQuantity(2);
+        item.setQuantity(BigDecimal.valueOf(2));
 
         OrderRequest request = new OrderRequest();
         request.setAgentCode("JF-008");
@@ -383,7 +383,7 @@ class OrderDiscountIntegrationTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("NOTIFY-001");
-        item.setQuantity(2);
+        item.setQuantity(BigDecimal.valueOf(2));
         item.setDiscountType(DiscountType.PERCENTAGE);
         item.setDiscountValue(new BigDecimal("10"));
 
@@ -443,13 +443,13 @@ class OrderDiscountIntegrationTest {
 
         OrderItemRequest item1 = new OrderItemRequest();
         item1.setProductItemCode("MULTI-001");
-        item1.setQuantity(1);
+        item1.setQuantity(BigDecimal.valueOf(1));
         item1.setDiscountType(DiscountType.PERCENTAGE);
         item1.setDiscountValue(new BigDecimal("10"));
 
         OrderItemRequest item2 = new OrderItemRequest();
         item2.setProductItemCode("MULTI-002");
-        item2.setQuantity(4);
+        item2.setQuantity(BigDecimal.valueOf(4));
         item2.setDiscountType(DiscountType.FIXED);
         item2.setDiscountValue(new BigDecimal("50"));
 
@@ -487,14 +487,14 @@ class OrderDiscountIntegrationTest {
         assertThat(firstItem.getProduct().getItemCode()).isEqualTo("MULTI-001");
         assertThat(firstItem.getUnitPrice()).isEqualByComparingTo("900.00");
         assertThat(firstItem.getOriginalUnitPrice()).isEqualByComparingTo("1000.00");
-        assertThat(firstItem.getQuantity()).isEqualTo(1);
+        assertThat(firstItem.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(1));
         assertThat(firstItem.getSubtotal()).isEqualByComparingTo("900.00");
 
         OrderItem secondItem = saved.getItems().get(1);
         assertThat(secondItem.getProduct().getItemCode()).isEqualTo("MULTI-002");
         assertThat(secondItem.getUnitPrice()).isEqualByComparingTo("450.00");
         assertThat(secondItem.getOriginalUnitPrice()).isEqualByComparingTo("500.00");
-        assertThat(secondItem.getQuantity()).isEqualTo(4);
+        assertThat(secondItem.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(4));
         assertThat(secondItem.getSubtotal()).isEqualByComparingTo("1800.00");
 
         assertThat(saved.getTotalAmount()).isEqualByComparingTo("2700.00");

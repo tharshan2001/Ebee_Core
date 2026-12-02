@@ -22,8 +22,8 @@ public class PurchaseOrderItem {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(nullable = false)
-    private Integer quantity;
+    @Column(nullable = false, precision = 14, scale = 3)
+    private BigDecimal quantity;
 
     @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
@@ -31,11 +31,11 @@ public class PurchaseOrderItem {
     @Column(name = "selling_price", precision = 10, scale = 2)
     private BigDecimal sellingPrice;
 
-    @Column(name = "received_quantity")
-    private Integer receivedQuantity;
+    @Column(name = "received_quantity", precision = 14, scale = 3)
+    private BigDecimal receivedQuantity;
 
-    @Column(name = "returned_quantity", nullable = false)
-    private Integer returnedQuantity = 0;
+    @Column(name = "returned_quantity", nullable = false, precision = 14, scale = 3)
+    private BigDecimal returnedQuantity = BigDecimal.ZERO;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal subtotal;
@@ -70,17 +70,17 @@ public class PurchaseOrderItem {
     public void setPurchaseOrder(PurchaseOrder purchaseOrder) { this.purchaseOrder = purchaseOrder; }
     public Product getProduct() { return product; }
     public void setProduct(Product product) { this.product = product; }
-    public Integer getQuantity() { return quantity; }
-    public void setQuantity(Integer quantity) { this.quantity = quantity; }
+    public BigDecimal getQuantity() { return quantity; }
+    public void setQuantity(BigDecimal quantity) { this.quantity = quantity; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
     public BigDecimal getSellingPrice() { return sellingPrice; }
     public void setSellingPrice(BigDecimal sellingPrice) { this.sellingPrice = sellingPrice; }
     public BigDecimal getSubtotal() { return subtotal; }
     public void setSubtotal(BigDecimal subtotal) { this.subtotal = subtotal; }
-    public Integer getReceivedQuantity() { return receivedQuantity; }
-    public void setReceivedQuantity(Integer receivedQuantity) { this.receivedQuantity = receivedQuantity; }
-    public Integer getReturnedQuantity() { return returnedQuantity; }
-    public void setReturnedQuantity(Integer returnedQuantity) { this.returnedQuantity = returnedQuantity; }
+    public BigDecimal getReceivedQuantity() { return receivedQuantity; }
+    public void setReceivedQuantity(BigDecimal receivedQuantity) { this.receivedQuantity = receivedQuantity; }
+    public BigDecimal getReturnedQuantity() { return returnedQuantity; }
+    public void setReturnedQuantity(BigDecimal returnedQuantity) { this.returnedQuantity = returnedQuantity; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

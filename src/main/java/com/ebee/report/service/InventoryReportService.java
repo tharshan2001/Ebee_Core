@@ -22,24 +22,24 @@ public class InventoryReportService {
 
     public InventorySummaryReport getSummary() {
         List<Inventory> all = inventoryRepository.findAll();
-        long totalQty = 0;
+        BigDecimal totalQty = BigDecimal.ZERO;
         BigDecimal totalValue = BigDecimal.ZERO;
         long lowStock = 0;
         long outOfStock = 0;
 
         for (Inventory inv : all) {
-            int qty = inv.getQuantity() != null ? inv.getQuantity() : 0;
-            totalQty += qty;
+            BigDecimal qty = inv.getQuantity() != null ? inv.getQuantity() : BigDecimal.ZERO;
+            totalQty = totalQty.add(qty);
 
             BigDecimal avgCost = inv.getAverageCost();
             if (avgCost != null) {
-                totalValue = totalValue.add(avgCost.multiply(BigDecimal.valueOf(qty)));
+                totalValue = totalValue.add(avgCost.multiply(qty));
             }
 
-            if (inv.getReorderLevel() != null && qty <= inv.getReorderLevel()) {
+            if (inv.getReorderLevel() != null && qty.compareTo(inv.getReorderLevel()) <= 0) {
                 lowStock++;
             }
-            if (qty == 0) outOfStock++;
+            if (qty.signum() == 0) outOfStock++;
         }
 
         return InventorySummaryReport.builder()
@@ -55,9 +55,9 @@ public class InventoryReportService {
         List<LowStockReport> list = new ArrayList<>();
 
         for (Inventory inv : low) {
-            int qty = inv.getQuantity() != null ? inv.getQuantity() : 0;
-            int reorder = inv.getReorderLevel() != null ? inv.getReorderLevel() : 0;
-            int shortfall = Math.max(0, reorder - qty);
+            BigDecimal qty = inv.getQuantity() != null ? inv.getQuantity() : BigDecimal.ZERO;
+            BigDecimal reorder = inv.getReorderLevel() != null ? inv.getReorderLevel() : BigDecimal.ZERO;
+            BigDecimal shortfall = reorder.subtract(qty).max(BigDecimal.ZERO);
             Product product = inv.getProduct();
 
             list.add(LowStockReport.builder()

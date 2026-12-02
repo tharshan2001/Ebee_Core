@@ -25,7 +25,7 @@ public interface ComboMapper {
     @Mapping(target = "productName", source = "product.name")
     @Mapping(target = "productItemCode", source = "product.itemCode")
     @Mapping(target = "productPrice", source = "product.price")
-    @Mapping(target = "lineTotal", expression = "java(item.getProduct().getPrice().multiply(java.math.BigDecimal.valueOf(item.getQuantity())).setScale(2, java.math.RoundingMode.HALF_UP))")
+    @Mapping(target = "lineTotal", expression = "java(item.getProduct().getPrice().multiply(item.getQuantity()).setScale(2, java.math.RoundingMode.HALF_UP))")
     ComboItemResponse toItemResponse(ComboItem item);
 
     @Mapping(target = "freeProductId", source = "freeProduct.id")

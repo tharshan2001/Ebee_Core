@@ -18,7 +18,7 @@ class DriverDeliveryResponseSerializationTest {
         item.setProductId(UUID.randomUUID());
         item.setProductName("Test Product");
         item.setImageUrl("https://example.com/image.jpg");
-        item.setQuantity(2);
+        item.setQuantity(BigDecimal.valueOf(2));
         item.setUnitPrice(new BigDecimal("100.00"));
         item.setSubtotal(new BigDecimal("200.00"));
 
@@ -34,7 +34,7 @@ class DriverDeliveryResponseSerializationTest {
         var item = new DriverDeliveryResponse.OrderItemInfo();
         item.setProductId(UUID.randomUUID());
         item.setProductName("Test Product");
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         item.setUnitPrice(new BigDecimal("50.00"));
         item.setSubtotal(new BigDecimal("50.00"));
 

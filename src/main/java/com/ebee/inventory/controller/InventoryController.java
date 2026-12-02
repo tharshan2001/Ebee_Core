@@ -1,5 +1,6 @@
 package com.ebee.inventory.controller;
 
+import java.math.BigDecimal;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
 import com.ebee.common.util.PaginationUtils;
@@ -83,7 +84,7 @@ public class InventoryController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<InventoryResponse>> reserveStock(
             @RequestParam UUID productId,
-            @RequestParam Integer quantity) {
+            @RequestParam BigDecimal quantity) {
         InventoryResponse response = inventoryService.reserveStock(productId, quantity);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Stock reserved successfully", response));
@@ -93,7 +94,7 @@ public class InventoryController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<InventoryResponse>> releaseReservedStock(
             @RequestParam UUID productId,
-            @RequestParam Integer quantity) {
+            @RequestParam BigDecimal quantity) {
         InventoryResponse response = inventoryService.releaseReservedStock(productId, quantity);
         return ResponseEntity.ok(ApiResponse.success("Reserved stock released successfully", response));
     }
@@ -126,7 +127,7 @@ public class InventoryController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<StockResponse>> recordOrderStock(
             @RequestParam UUID productId,
-            @RequestParam Integer quantity,
+            @RequestParam BigDecimal quantity,
             @RequestParam StockMovementType movementType,
             @RequestParam(required = false) String notes) {
         StockResponse response = inventoryService.recordOrderStock(productId, quantity, movementType, notes);
@@ -138,7 +139,7 @@ public class InventoryController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<InventoryResponse>> confirmOrderStock(
             @RequestParam UUID productId,
-            @RequestParam Integer quantity) {
+            @RequestParam BigDecimal quantity) {
         InventoryResponse response = inventoryService.confirmOrderStock(productId, quantity);
         return ResponseEntity.ok(ApiResponse.success("Order stock confirmed successfully", response));
     }

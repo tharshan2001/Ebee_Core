@@ -45,7 +45,7 @@ class InventoryConcurrencyIntegrationTest extends RealDatabaseTest {
     private Product stocked(int units, String unitCost) {
         Product p = product("150.00");
         productIds.add(p.getId());
-        inventory.recordPurchaseStocks(null, List.of(p.getId()), List.of(units), List.of(new BigDecimal(unitCost)),
+        inventory.recordPurchaseStocks(null, List.of(p.getId()), List.of(BigDecimal.valueOf(units)), List.of(new BigDecimal(unitCost)),
                 List.of("Test stock"));
         return p;
     }
@@ -92,12 +92,12 @@ class InventoryConcurrencyIntegrationTest extends RealDatabaseTest {
     void twoReservationsForTheLastUnit_exactlyOneWins() throws Exception {
         Product p = stocked(1, "80.00");
 
-        int won = race(List.of(() -> inventory.reserveStock(p.getId(), 1), () -> inventory.reserveStock(p.getId(), 1)));
+        int won = race(List.of(() -> inventory.reserveStock(p.getId(), BigDecimal.valueOf(1)), () -> inventory.reserveStock(p.getId(), BigDecimal.valueOf(1))));
 
         assertThat(won).isEqualTo(1);
         Inventory inv = stockOf(p);
-        assertThat(inv.getQuantity()).isEqualTo(1);
-        assertThat(inv.getReservedQuantity()).isEqualTo(1);
+        assertThat(inv.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(1));
+        assertThat(inv.getReservedQuantity()).isEqualByComparingTo(BigDecimal.valueOf(1));
     }
 
     @Test
@@ -105,8 +105,8 @@ class InventoryConcurrencyIntegrationTest extends RealDatabaseTest {
         Product p = stocked(1, "80.00");
 
         int won = race(List.of(
-                () -> inventory.deductStock(List.of(p.getId()), List.of(1), List.of("Order A")),
-                () -> inventory.deductStock(List.of(p.getId()), List.of(1), List.of("Order B"))));
+                () -> inventory.deductStock(List.of(p.getId()), List.of(BigDecimal.valueOf(1)), List.of("Order A")),
+                () -> inventory.deductStock(List.of(p.getId()), List.of(BigDecimal.valueOf(1)), List.of("Order B"))));
 
         assertThat(won).isEqualTo(1);
         Inventory inv = stockOf(p);
@@ -121,7 +121,7 @@ class InventoryConcurrencyIntegrationTest extends RealDatabaseTest {
         List<Callable<?>> sales = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             int n = i;
-            sales.add(() -> inventory.deductStock(List.of(p.getId()), List.of(1), List.of("Order " + n)));
+            sales.add(() -> inventory.deductStock(List.of(p.getId()), List.of(BigDecimal.valueOf(1)), List.of("Order " + n)));
         }
 
         int won = race(sales);
@@ -133,22 +133,22 @@ class InventoryConcurrencyIntegrationTest extends RealDatabaseTest {
     @Test
     void reserveConfirmAndRelease_moveTheRightCounters_atFifoCost() {
         Product p = stocked(3, "80.00");
-        inventory.recordPurchaseStocks(null, List.of(p.getId()), List.of(2), List.of(new BigDecimal("110.00")),
+        inventory.recordPurchaseStocks(null, List.of(p.getId()), List.of(BigDecimal.valueOf(2)), List.of(new BigDecimal("110.00")),
                 List.of("Second batch"));
 
-        inventory.reserveStock(p.getId(), 4);
-        inventory.confirmOrderStock(p.getId(), 4);   // takes 3 @80, then 1 @110
+        inventory.reserveStock(p.getId(), BigDecimal.valueOf(4));
+        inventory.confirmOrderStock(p.getId(), BigDecimal.valueOf(4));   // takes 3 @80, then 1 @110
         Inventory inv = stockOf(p);
-        assertThat(inv.getQuantity()).isEqualTo(1);
+        assertThat(inv.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(1));
         assertThat(inv.getReservedQuantity()).isZero();
         assertThat(inv.getAverageCost()).isEqualByComparingTo("110.00");
 
-        inventory.reserveStock(p.getId(), 1);
-        assertThatThrownBy(() -> inventory.releaseReservedStock(p.getId(), 2))
+        inventory.reserveStock(p.getId(), BigDecimal.valueOf(1));
+        assertThatThrownBy(() -> inventory.releaseReservedStock(p.getId(), BigDecimal.valueOf(2)))
                 .hasMessageContaining("Cannot release more than reserved");
-        inventory.releaseReservedStock(p.getId(), 1);
+        inventory.releaseReservedStock(p.getId(), BigDecimal.valueOf(1));
         assertThat(stockOf(p).getReservedQuantity()).isZero();
-        assertThatThrownBy(() -> inventory.reserveStock(p.getId(), 2)).hasMessageContaining("Available: 1");
+        assertThatThrownBy(() -> inventory.reserveStock(p.getId(), BigDecimal.valueOf(2))).hasMessageContaining("Available: 1");
     }
 
     @AfterEach

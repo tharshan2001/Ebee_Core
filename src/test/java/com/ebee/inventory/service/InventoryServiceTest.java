@@ -43,8 +43,8 @@ class InventoryServiceTest {
     private InventoryResponse dummyResponse() {
         return InventoryResponse.builder()
                 .id(UUID.randomUUID())
-                .quantity(0)
-                .reservedQuantity(0)
+                .quantity(BigDecimal.valueOf(0))
+                .reservedQuantity(BigDecimal.valueOf(0))
                 .build();
     }
 
@@ -78,8 +78,8 @@ class InventoryServiceTest {
         inventory = Inventory.builder()
                 .id(UUID.randomUUID())
                 .product(product)
-                .quantity(100)
-                .reservedQuantity(0)
+                .quantity(BigDecimal.valueOf(100))
+                .reservedQuantity(BigDecimal.valueOf(0))
                 .version(0)
                 .build();
     }
@@ -91,7 +91,7 @@ class InventoryServiceTest {
         when(inventoryRepository.save(any())).thenReturn(inventory);
         when(inventoryMapper.toResponse(any())).thenReturn(dummyResponse());
 
-        var result = inventoryService.createInventory(productId, 50, 10);
+        var result = inventoryService.createInventory(productId, BigDecimal.valueOf(50), BigDecimal.valueOf(10));
 
         assertThat(result).isNotNull();
         verify(inventoryAlertService).checkAndNotify(any());
@@ -102,7 +102,7 @@ class InventoryServiceTest {
         when(productRepository.findById(productId)).thenReturn(Optional.of(product));
         when(inventoryRepository.findByProductIdAndLocationId(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
 
-        assertThatThrownBy(() -> inventoryService.createInventory(productId, 50, 10))
+        assertThatThrownBy(() -> inventoryService.createInventory(productId, BigDecimal.valueOf(50), BigDecimal.valueOf(10)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("already exists");
     }
@@ -111,31 +111,31 @@ class InventoryServiceTest {
     void adjustStock_sufficientStock_succeeds() {
         StockRequest request = new StockRequest();
         request.setProductId(productId);
-        request.setQuantityChange(-10);
+        request.setQuantityChange(BigDecimal.valueOf(-10));
         request.setMovementType(StockMovementType.OUT);
 
-        InventoryLayer layer = new InventoryLayer(inventory, 100, 100, BigDecimal.TEN, java.time.LocalDateTime.now());
+        InventoryLayer layer = new InventoryLayer(inventory, BigDecimal.valueOf(100), BigDecimal.valueOf(100), BigDecimal.TEN, java.time.LocalDateTime.now());
 
         when(inventoryRepository.findByProductIdWithLock(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
         when(inventoryLayerRepository.findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(
-                any(), eq(0))).thenReturn(List.of(layer));
+                any(), eq(BigDecimal.valueOf(0)))).thenReturn(List.of(layer));
         when(inventoryLayerRepository.saveAll(anyList())).thenReturn(List.of(layer));
         when(inventoryRepository.save(any())).thenReturn(inventory);
         when(inventoryMapper.toResponse(any())).thenReturn(dummyResponse());
 
         inventoryService.adjustStock(request);
 
-        assertThat(inventory.getQuantity()).isEqualTo(90);
-        assertThat(layer.getRemainingQuantity()).isEqualTo(90);
+        assertThat(inventory.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(90));
+        assertThat(layer.getRemainingQuantity()).isEqualByComparingTo(BigDecimal.valueOf(90));
         assertThat(inventory.getAverageCost()).isEqualByComparingTo(BigDecimal.TEN);
-        verify(stockMovementRecorder).record(any(), eq(-10), eq(100), eq(90), eq(StockMovementType.OUT), any());
+        verify(stockMovementRecorder).record(any(), eq(BigDecimal.valueOf(-10)), eq(BigDecimal.valueOf(100)), eq(BigDecimal.valueOf(90)), eq(StockMovementType.OUT), any());
     }
 
     @Test
     void adjustStock_insufficientStock_throws() {
         StockRequest request = new StockRequest();
         request.setProductId(productId);
-        request.setQuantityChange(-200);
+        request.setQuantityChange(BigDecimal.valueOf(-200));
         request.setMovementType(StockMovementType.OUT);
 
         when(inventoryRepository.findByProductIdWithLock(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
@@ -147,10 +147,10 @@ class InventoryServiceTest {
 
     @Test
     void adjustStock_exactlyOutOfStock_throws() {
-        inventory.setQuantity(10);
+        inventory.setQuantity(BigDecimal.valueOf(10));
         StockRequest request = new StockRequest();
         request.setProductId(productId);
-        request.setQuantityChange(-20);
+        request.setQuantityChange(BigDecimal.valueOf(-20));
         request.setMovementType(StockMovementType.OUT);
 
         when(inventoryRepository.findByProductIdWithLock(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
@@ -174,55 +174,55 @@ class InventoryServiceTest {
 
     @Test
     void reserveStock_sufficientAvailable_reserves() {
-        inventory.setQuantity(50);
-        inventory.setReservedQuantity(10);
+        inventory.setQuantity(BigDecimal.valueOf(50));
+        inventory.setReservedQuantity(BigDecimal.valueOf(10));
 
         when(inventoryRepository.findByProductIdWithLock(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
         when(inventoryRepository.save(any())).thenReturn(inventory);
         when(inventoryMapper.toResponse(any())).thenReturn(dummyResponse());
 
-        inventoryService.reserveStock(productId, 20);
+        inventoryService.reserveStock(productId, BigDecimal.valueOf(20));
 
-        assertThat(inventory.getReservedQuantity()).isEqualTo(30);
-        verify(stockMovementRecorder).record(inventory, 0, 50, 50,
-                StockMovementType.RESERVE, "Reserved 20 units", 10, 30);
+        assertThat(inventory.getReservedQuantity()).isEqualByComparingTo(BigDecimal.valueOf(30));
+        verify(stockMovementRecorder).record(inventory, BigDecimal.valueOf(0), BigDecimal.valueOf(50), BigDecimal.valueOf(50),
+                StockMovementType.RESERVE, "Reserved 20 units", BigDecimal.valueOf(10), BigDecimal.valueOf(30));
     }
 
     @Test
     void reserveStock_insufficientAvailable_throws() {
-        inventory.setQuantity(50);
-        inventory.setReservedQuantity(45);
+        inventory.setQuantity(BigDecimal.valueOf(50));
+        inventory.setReservedQuantity(BigDecimal.valueOf(45));
 
         when(inventoryRepository.findByProductIdWithLock(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
 
-        assertThatThrownBy(() -> inventoryService.reserveStock(productId, 10))
+        assertThatThrownBy(() -> inventoryService.reserveStock(productId, BigDecimal.valueOf(10)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Insufficient available stock");
     }
 
     @Test
     void releaseReservedStock_success_releases() {
-        inventory.setQuantity(50);
-        inventory.setReservedQuantity(30);
+        inventory.setQuantity(BigDecimal.valueOf(50));
+        inventory.setReservedQuantity(BigDecimal.valueOf(30));
 
         when(inventoryRepository.findByProductIdWithLock(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
         when(inventoryRepository.save(any())).thenReturn(inventory);
         when(inventoryMapper.toResponse(any())).thenReturn(dummyResponse());
 
-        inventoryService.releaseReservedStock(productId, 10);
+        inventoryService.releaseReservedStock(productId, BigDecimal.valueOf(10));
 
-        assertThat(inventory.getReservedQuantity()).isEqualTo(20);
-        verify(stockMovementRecorder).record(inventory, 0, 50, 50,
-                StockMovementType.RELEASE, "Released 10 units", 30, 20);
+        assertThat(inventory.getReservedQuantity()).isEqualByComparingTo(BigDecimal.valueOf(20));
+        verify(stockMovementRecorder).record(inventory, BigDecimal.valueOf(0), BigDecimal.valueOf(50), BigDecimal.valueOf(50),
+                StockMovementType.RELEASE, "Released 10 units", BigDecimal.valueOf(30), BigDecimal.valueOf(20));
     }
 
     @Test
     void releaseReservedStock_moreThanReserved_throws() {
-        inventory.setReservedQuantity(5);
+        inventory.setReservedQuantity(BigDecimal.valueOf(5));
 
         when(inventoryRepository.findByProductIdWithLock(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
 
-        assertThatThrownBy(() -> inventoryService.releaseReservedStock(productId, 10))
+        assertThatThrownBy(() -> inventoryService.releaseReservedStock(productId, BigDecimal.valueOf(10)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Cannot release more than reserved quantity");
     }
@@ -230,20 +230,20 @@ class InventoryServiceTest {
     @Test
     void hasSufficientStock_returnsTrue() {
         when(inventoryRepository.findByProductIdAndLocationId(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
-        assertThat(inventoryService.hasSufficientStock(productId, 50)).isTrue();
+        assertThat(inventoryService.hasSufficientStock(productId, BigDecimal.valueOf(50))).isTrue();
     }
 
     @Test
     void hasSufficientStock_returnsFalse() {
         when(inventoryRepository.findByProductIdAndLocationId(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
-        assertThat(inventoryService.hasSufficientStock(productId, 150)).isFalse();
+        assertThat(inventoryService.hasSufficientStock(productId, BigDecimal.valueOf(150))).isFalse();
     }
 
     @Test
     void getAvailableStock_returnsDifference() {
-        inventory.setQuantity(100);
-        inventory.setReservedQuantity(30);
+        inventory.setQuantity(BigDecimal.valueOf(100));
+        inventory.setReservedQuantity(BigDecimal.valueOf(30));
         when(inventoryRepository.findByProductIdAndLocationId(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
-        assertThat(inventoryService.getAvailableStock(productId)).isEqualTo(70);
+        assertThat(inventoryService.getAvailableStock(productId)).isEqualByComparingTo(BigDecimal.valueOf(70));
     }
 }

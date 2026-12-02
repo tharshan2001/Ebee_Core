@@ -228,7 +228,7 @@ public class OrderLifecycleService {
         List<OrderSettlementService.ReturnLine> lines = new ArrayList<>();
         if (request.items() == null || request.items().isEmpty()) {
             order.getItems().stream()
-                    .filter(oi -> oi.getReturnableQuantity() > 0)
+                    .filter(oi -> oi.getReturnableQuantity().signum() > 0)
                     .forEach(oi -> lines.add(new OrderSettlementService.ReturnLine(oi, oi.getReturnableQuantity())));
         } else {
             for (ReturnItemRequest itemReq : request.items()) {

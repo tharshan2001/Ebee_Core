@@ -136,7 +136,7 @@ class OrderServiceTest {
         // FIFO deduction returns one cost per stock row; default each row to 100.00 per unit.
         lenient().when(inventoryService.deductStockWithLots(any(), anyList(), anyList(), anyList())).thenAnswer(inv -> {
             java.util.List<java.util.UUID> ids = inv.getArgument(1);
-            java.util.List<Integer> qtys = inv.getArgument(2);
+            java.util.List<BigDecimal> qtys = inv.getArgument(2);
             java.util.List<java.util.List<com.ebee.inventory.dto.LotAllocation>> rows = new java.util.ArrayList<>();
             for (int r = 0; r < qtys.size(); r++) {
                 rows.add(java.util.List.of(new com.ebee.inventory.dto.LotAllocation(ids.get(r), null, qtys.get(r),
@@ -207,11 +207,11 @@ class OrderServiceTest {
 
         OrderItemRequest item1 = new OrderItemRequest();
         item1.setProductItemCode("PROD-001");
-        item1.setQuantity(2);
+        item1.setQuantity(BigDecimal.valueOf(2));
 
         OrderItemRequest item2 = new OrderItemRequest();
         item2.setProductItemCode("PROD-002");
-        item2.setQuantity(1);
+        item2.setQuantity(BigDecimal.valueOf(1));
 
         orderRequest = new OrderRequest();
         orderRequest.setAgentCode("JF-008");
@@ -233,14 +233,14 @@ class OrderServiceTest {
                         OrderItem.builder()
                                 .id(UUID.randomUUID())
                                 .product(product1)
-                                .quantity(2)
+                                .quantity(BigDecimal.valueOf(2))
                                 .unitPrice(new BigDecimal("2500.00"))
                                 .subtotal(new BigDecimal("5000.00"))
                                 .build(),
                         OrderItem.builder()
                                 .id(UUID.randomUUID())
                                 .product(product2)
-                                .quantity(1)
+                                .quantity(BigDecimal.valueOf(1))
                                 .unitPrice(new BigDecimal("1500.00"))
                                 .subtotal(new BigDecimal("1500.00"))
                                 .build()
@@ -465,7 +465,7 @@ class OrderServiceTest {
     private OrderRequest createSingleItemRequest(PaymentMethod paymentMethod) {
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("PROD-PAY");
-        item.setQuantity(2);
+        item.setQuantity(BigDecimal.valueOf(2));
         OrderRequest request = new OrderRequest();
         request.setAgentCode("JF-008");
         request.setCustomerPhoneNumber("0771234567");
@@ -573,11 +573,11 @@ class OrderServiceTest {
 
         verify(orderRepository).save(orderCaptor.capture());
         OrderItem line = orderCaptor.getValue().getItems().get(0);
-        assertThat(line.getQuantity()).isEqualTo(2);                 // 2 boxes
+        assertThat(line.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(2));                 // 2 boxes
         assertThat(line.getUnitPrice()).isEqualByComparingTo("11000.00");
         assertThat(line.getSalesUnitName()).isEqualTo("Box of 12");
         assertThat(orderCaptor.getValue().getTotalAmount()).isEqualByComparingTo("22000.00");
-        verify(inventoryService).deductStockWithLots(any(), anyList(), eq(List.of(24)), anyList()); // 24 units
+        verify(inventoryService).deductStockWithLots(any(), anyList(), eq(List.of(BigDecimal.valueOf(24))), anyList()); // 24 units
     }
 
     @Test
@@ -1116,7 +1116,7 @@ class OrderServiceTest {
 
         OrderItemRequest discountedItem = new OrderItemRequest();
         discountedItem.setProductItemCode("DISC-001");
-        discountedItem.setQuantity(3);
+        discountedItem.setQuantity(BigDecimal.valueOf(3));
         discountedItem.setDiscountType(com.ebee.common.enums.DiscountType.PERCENTAGE);
         discountedItem.setDiscountValue(new BigDecimal("20"));
 
@@ -1177,7 +1177,7 @@ class OrderServiceTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("FIX-001");
-        item.setQuantity(2);
+        item.setQuantity(BigDecimal.valueOf(2));
         item.setDiscountType(com.ebee.common.enums.DiscountType.FIXED);
         item.setDiscountValue(new BigDecimal("250"));
 
@@ -1225,7 +1225,7 @@ class OrderServiceTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("CAP-001");
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         item.setDiscountType(com.ebee.common.enums.DiscountType.PERCENTAGE);
         item.setDiscountValue(new BigDecimal("25")); // exceeds 10% cap
 
@@ -1263,7 +1263,7 @@ class OrderServiceTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("UNCAP-001");
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         item.setDiscountType(com.ebee.common.enums.DiscountType.PERCENTAGE);
         item.setDiscountValue(new BigDecimal("10"));
 
@@ -1302,7 +1302,7 @@ class OrderServiceTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("MIXED-001");
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         item.setDiscountValue(new BigDecimal("5"));
 
         OrderRequest req = new OrderRequest();
@@ -1340,7 +1340,7 @@ class OrderServiceTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("MIXED-002");
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         item.setDiscountType(com.ebee.common.enums.DiscountType.PERCENTAGE);
 
         OrderRequest req = new OrderRequest();
@@ -1379,7 +1379,7 @@ class OrderServiceTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode("NODISC-001");
-        item.setQuantity(2);
+        item.setQuantity(BigDecimal.valueOf(2));
         // No discountType / discountValue set
 
         OrderRequest req = new OrderRequest();

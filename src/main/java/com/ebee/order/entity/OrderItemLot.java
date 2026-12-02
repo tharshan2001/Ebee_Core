@@ -41,14 +41,14 @@ public class OrderItemLot {
     @Column(name = "expiry_date")
     private LocalDate expiryDate;
 
-    @Column(nullable = false)
-    private Integer quantity;
+    @Column(nullable = false, precision = 14, scale = 3)
+    private BigDecimal quantity;
 
     @Column(name = "unit_cost", nullable = false, precision = 14, scale = 4)
     private BigDecimal unitCost;
 
-    @Column(name = "returned_quantity", nullable = false)
-    private Integer returnedQuantity = 0;
+    @Column(name = "returned_quantity", nullable = false, precision = 14, scale = 3)
+    private BigDecimal returnedQuantity = BigDecimal.ZERO;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -57,7 +57,7 @@ public class OrderItemLot {
     }
 
     public OrderItemLot(OrderItem orderItem, UUID productId, UUID layerId, String lotNumber, LocalDate expiryDate,
-                        int quantity, BigDecimal unitCost) {
+                        BigDecimal quantity, BigDecimal unitCost) {
         this.orderItem = orderItem;
         this.productId = productId;
         this.layerId = layerId;
@@ -73,8 +73,8 @@ public class OrderItemLot {
     }
 
     /** Units of this lot still with the customer. */
-    public int getReturnable() {
-        return quantity - returnedQuantity;
+    public BigDecimal getReturnable() {
+        return quantity.subtract(returnedQuantity);
     }
 
     public UUID getId() { return id; }
@@ -83,9 +83,9 @@ public class OrderItemLot {
     public UUID getLayerId() { return layerId; }
     public String getLotNumber() { return lotNumber; }
     public LocalDate getExpiryDate() { return expiryDate; }
-    public Integer getQuantity() { return quantity; }
+    public BigDecimal getQuantity() { return quantity; }
     public BigDecimal getUnitCost() { return unitCost; }
-    public Integer getReturnedQuantity() { return returnedQuantity; }
-    public void setReturnedQuantity(Integer returnedQuantity) { this.returnedQuantity = returnedQuantity; }
+    public BigDecimal getReturnedQuantity() { return returnedQuantity; }
+    public void setReturnedQuantity(BigDecimal returnedQuantity) { this.returnedQuantity = returnedQuantity; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

@@ -14,6 +14,6 @@ public class SalesByProductResponse {
     private String productName;
     private String itemCode;
     private String category;
-    private Long totalQuantity;
+    private java.math.BigDecimal totalQuantity;
     private BigDecimal totalRevenue;
 }

@@ -82,7 +82,7 @@ public class ProductServiceImpl implements ProductService {
         UUID productId = savedProduct.getId();
         log.info("Product saved with ID: {}", productId);
 
-        inventoryService.createInventory(productId, 0, null);
+        inventoryService.createInventory(productId, BigDecimal.ZERO, null);
         log.info("Inventory created for product: {}", productId);
 
         if (request.getImages() != null && !request.getImages().isEmpty()) {

@@ -20,10 +20,10 @@ public class InventoryResponse {
     /** Null on a product-level summary across all locations. */
     private java.util.UUID locationId;
     private String locationName;
-    private Integer quantity;
-    private Integer reservedQuantity;
-    private Integer availableQuantity;
-    private Integer reorderLevel;
+    private BigDecimal quantity;
+    private BigDecimal reservedQuantity;
+    private BigDecimal availableQuantity;
+    private BigDecimal reorderLevel;
     private BigDecimal averageCost;
     private Boolean isLowStock;
     private LocalDateTime createdAt;

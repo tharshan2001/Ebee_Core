@@ -8,7 +8,7 @@ public record ReturnRequestItemResponse(
     UUID orderItemId,
     String productName,
     String productItemCode,
-    Integer quantity,
+    BigDecimal quantity,
     BigDecimal unitRefundAmount,
     BigDecimal subtotal
 ) {}

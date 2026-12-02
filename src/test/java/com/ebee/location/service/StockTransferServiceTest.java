@@ -65,13 +65,13 @@ class StockTransferServiceTest {
 
     private StockTransfer draft(int qty) {
         return service.create(new StockTransferRequest(main.getId(), shop.getId(),
-                List.of(new StockTransferRequest.Item(widget.getId(), qty)), "Restock shop"));
+                List.of(new StockTransferRequest.Item(widget.getId(), BigDecimal.valueOf(qty))), "Restock shop"));
     }
 
     @Test
     void sameSourceAndDestination_isRejected() {
         assertThatThrownBy(() -> service.create(new StockTransferRequest(main.getId(), main.getId(),
-                List.of(new StockTransferRequest.Item(widget.getId(), 1)), null)))
+                List.of(new StockTransferRequest.Item(widget.getId(), BigDecimal.valueOf(1))), null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -101,7 +101,7 @@ class StockTransferServiceTest {
 
         assertThat(t.getStatus()).isEqualTo(StockTransfer.Status.RECEIVED);
         verify(inventory).addStock(eq(shop.getId()), eq(StockMovementType.TRANSFER_IN), eq(List.of(widget.getId())),
-                eq(List.of(10)), eq(List.of(new BigDecimal("120.0000"))), anyList());
+                eq(List.of(BigDecimal.valueOf(10))), eq(List.of(new BigDecimal("120.0000"))), anyList());
     }
 
     @Test

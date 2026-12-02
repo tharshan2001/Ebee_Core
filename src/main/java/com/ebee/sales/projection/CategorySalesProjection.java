@@ -4,6 +4,6 @@ import java.math.BigDecimal;
 
 public interface CategorySalesProjection {
     String getCategory();
-    Long getTotalQuantity();
+    java.math.BigDecimal getTotalQuantity();
     BigDecimal getTotalRevenue();
 }

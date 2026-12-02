@@ -113,19 +113,19 @@ class ReturnExchangeServiceTest {
         orderItem1 = OrderItem.builder()
                 .id(UUID.randomUUID())
                 .product(product1)
-                .quantity(3)
+                .quantity(BigDecimal.valueOf(3))
                 .unitPrice(new BigDecimal("2500.00"))
                 .subtotal(new BigDecimal("7500.00"))
-                .returnedQuantity(0)
+                .returnedQuantity(BigDecimal.valueOf(0))
                 .build();
 
         orderItem2 = OrderItem.builder()
                 .id(UUID.randomUUID())
                 .product(product2)
-                .quantity(2)
+                .quantity(BigDecimal.valueOf(2))
                 .unitPrice(new BigDecimal("1500.00"))
                 .subtotal(new BigDecimal("3000.00"))
-                .returnedQuantity(0)
+                .returnedQuantity(BigDecimal.valueOf(0))
                 .build();
 
         order = Order.builder()
@@ -152,7 +152,7 @@ class ReturnExchangeServiceTest {
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
-                List.of(new ReturnItemRequest(orderItem1.getId(), 2)),
+                List.of(new ReturnItemRequest(orderItem1.getId(), BigDecimal.valueOf(2))),
                 "Defective product"
         );
 
@@ -163,7 +163,7 @@ class ReturnExchangeServiceTest {
         assertThat(saved.getStatus()).isEqualTo(ReturnExchangeStatus.PENDING_REVIEW);
         assertThat(saved.getRequestedAmount()).isEqualByComparingTo(new BigDecimal("5000.00"));
         assertThat(saved.getItems()).hasSize(1);
-        assertThat(saved.getItems().get(0).getQuantity()).isEqualTo(2);
+        assertThat(saved.getItems().get(0).getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(2));
     }
 
     @Test
@@ -174,8 +174,8 @@ class ReturnExchangeServiceTest {
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
                 List.of(
-                        new ReturnItemRequest(orderItem1.getId(), 1),
-                        new ReturnItemRequest(orderItem2.getId(), 2)
+                        new ReturnItemRequest(orderItem1.getId(), BigDecimal.valueOf(1)),
+                        new ReturnItemRequest(orderItem2.getId(), BigDecimal.valueOf(2))
                 ),
                 "Wrong items delivered"
         );
@@ -194,7 +194,7 @@ class ReturnExchangeServiceTest {
         when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
-                List.of(new ReturnItemRequest(orderItem1.getId(), 1)),
+                List.of(new ReturnItemRequest(orderItem1.getId(), BigDecimal.valueOf(1))),
                 "Reason"
         );
 
@@ -205,12 +205,12 @@ class ReturnExchangeServiceTest {
 
     @Test
     void initiateReturnExchange_exceedsReturnable_throws() {
-        orderItem1.setReturnedQuantity(2);
+        orderItem1.setReturnedQuantity(BigDecimal.valueOf(2));
         when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(returnExchangeRepository.existsActiveByOrderId(order.getId())).thenReturn(false);
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
-                List.of(new ReturnItemRequest(orderItem1.getId(), 2)),
+                List.of(new ReturnItemRequest(orderItem1.getId(), BigDecimal.valueOf(2))),
                 "Reason"
         );
 
@@ -225,7 +225,7 @@ class ReturnExchangeServiceTest {
         when(returnExchangeRepository.existsActiveByOrderId(order.getId())).thenReturn(true);
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
-                List.of(new ReturnItemRequest(orderItem1.getId(), 1)),
+                List.of(new ReturnItemRequest(orderItem1.getId(), BigDecimal.valueOf(1))),
                 "Reason"
         );
 
@@ -241,7 +241,7 @@ class ReturnExchangeServiceTest {
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
-                List.of(new ReturnItemRequest(orderItem1.getId(), 1)),
+                List.of(new ReturnItemRequest(orderItem1.getId(), BigDecimal.valueOf(1))),
                 "Retry"
         );
 
@@ -321,15 +321,15 @@ class ReturnExchangeServiceTest {
 
         returnExchangeService.reviewReturnExchange(returnRequest.getId(), reviewRequest, adminUserId);
 
-        assertThat(orderItem1.getReturnedQuantity()).isEqualTo(1);
+        assertThat(orderItem1.getReturnedQuantity()).isEqualByComparingTo(BigDecimal.valueOf(1));
         assertThat(order.getStatus()).isEqualTo(OrderStatus.DELIVERED);
     }
 
     @Test
     void reviewReturnExchange_allItemsReturned_statusReturned() {
-        orderItem1.setQuantity(1);
+        orderItem1.setQuantity(BigDecimal.valueOf(1));
         orderItem1.setSubtotal(new BigDecimal("2500.00"));
-        orderItem2.setReturnedQuantity(2);
+        orderItem2.setReturnedQuantity(BigDecimal.valueOf(2));
         ReturnExchangeRequest returnRequest = buildReturnRequest();
         when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
@@ -438,7 +438,7 @@ class ReturnExchangeServiceTest {
 
         assertThat(returnRequest.getStatus()).isEqualTo(ReturnExchangeStatus.REJECTED);
         assertThat(order.getStatus()).isEqualTo(OrderStatus.DELIVERED);
-        assertThat(orderItem1.getReturnedQuantity()).isEqualTo(0);
+        assertThat(orderItem1.getReturnedQuantity()).isEqualByComparingTo(BigDecimal.valueOf(0));
         verify(inventoryService, never()).returnStock(any(), anyList(), anyList(), anyList(), anyList(), anyList());
         verify(commissionLifecycleService, never()).cancelCommissionForOrder(any());
     }
@@ -545,7 +545,7 @@ class ReturnExchangeServiceTest {
         ReturnRequestItem rri = ReturnRequestItem.builder()
                 .id(UUID.randomUUID())
                 .orderItem(orderItem1)
-                .quantity(1)
+                .quantity(BigDecimal.valueOf(1))
                 .unitRefundAmount(new BigDecimal("2500.00"))
                 .subtotal(new BigDecimal("2500.00"))
                 .build();

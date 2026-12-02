@@ -61,7 +61,7 @@ public class OrderSettlementService {
     }
 
     /** A quantity of one order line being taken back. */
-    public record ReturnLine(OrderItem item, int quantity) {}
+    public record ReturnLine(OrderItem item, BigDecimal quantity) {}
 
     /** What a settlement did, for events and responses. */
     public record Settlement(BigDecimal creditNote, BigDecimal refunded, BigDecimal toAdvance) {
@@ -83,7 +83,7 @@ public class OrderSettlementService {
         postCreditNoteVat(order, order.getTotalAmount(), reversedTax);
         if (restoreStock) {
             List<ReturnLine> lines = order.getItems().stream()
-                    .filter(i -> i.getReturnableQuantity() > 0)
+                    .filter(i -> i.getReturnableQuantity().signum() > 0)
                     .map(i -> new ReturnLine(i, i.getReturnableQuantity()))
                     .toList();
             restoreStock(order, lines, reason);
@@ -101,19 +101,19 @@ public class OrderSettlementService {
         BigDecimal returnedValue = BigDecimal.ZERO;
         for (ReturnLine line : lines) {
             OrderItem item = line.item();
-            if (line.quantity() <= 0 || line.quantity() > item.getReturnableQuantity()) {
+            if (line.quantity().signum() <= 0 || line.quantity().compareTo(item.getReturnableQuantity()) > 0) {
                 throw new IllegalArgumentException("Cannot return " + line.quantity() + " of "
                         + lineName(item) + ". Returnable: " + item.getReturnableQuantity());
             }
-            returnedValue = returnedValue.add(item.getUnitPrice().multiply(BigDecimal.valueOf(line.quantity())));
+            returnedValue = returnedValue.add(item.getUnitPrice().multiply(line.quantity()));
         }
         BigDecimal reversedTax = BigDecimal.ZERO;
         for (ReturnLine line : lines) {
-            reversedTax = reversedTax.add(line.item().getUnitTax().multiply(BigDecimal.valueOf(line.quantity())));
+            reversedTax = reversedTax.add(line.item().getUnitTax().multiply(line.quantity()));
         }
         restoreStock(order, lines, reason);
         for (ReturnLine line : lines) {
-            line.item().setReturnedQuantity(line.item().getReturnedQuantity() + line.quantity());
+            line.item().setReturnedQuantity(line.item().getReturnedQuantity().add(line.quantity()));
         }
         order.setTaxTotal(order.getTaxTotal().subtract(reversedTax).max(BigDecimal.ZERO));
         postCreditNoteVat(order, returnedValue, reversedTax);
@@ -209,12 +209,12 @@ public class OrderSettlementService {
             if (item.getCombo() != null) {
                 for (ComboItem ci : item.getCombo().getItems()) {
                     // Per-component cost is only known when the sold lots were recorded.
-                    returnUnits(rows, soldLots, ci.getProduct().getId(), ci.getQuantity() * line.quantity(), null,
+                    returnUnits(rows, soldLots, ci.getProduct().getId(), ci.getQuantity().multiply(line.quantity()), null,
                             note + " (combo " + item.getCombo().getName() + ")");
                 }
             } else if (item.getProduct() != null) {
                 // Lines sold by the pack: quantity is in packs, stock moves in stock units.
-                int stockUnits = item.toStockUnits(line.quantity());
+                BigDecimal stockUnits = item.toStockUnits(line.quantity());
                 BigDecimal unitCost = item.getCostPrice() == null ? null
                         : item.getCostPrice().divide(BigDecimal.valueOf(item.getUnitsPerSalesUnit()), 4, java.math.RoundingMode.HALF_UP);
                 returnUnits(rows, soldLots, item.getProduct().getId(), stockUnits, unitCost, note);
@@ -230,12 +230,12 @@ public class OrderSettlementService {
     /** Stock rows to put back, one per (product, lot). */
     private static final class StockRows {
         final List<UUID> productIds = new ArrayList<>();
-        final List<Integer> quantities = new ArrayList<>();
+        final List<BigDecimal> quantities = new ArrayList<>();
         final List<BigDecimal> unitCosts = new ArrayList<>();
         final List<com.ebee.inventory.dto.LotInfo> lots = new ArrayList<>();
         final List<String> notes = new ArrayList<>();
 
-        void add(UUID productId, int qty, BigDecimal unitCost, com.ebee.inventory.dto.LotInfo lot, String note) {
+        void add(UUID productId, BigDecimal qty, BigDecimal unitCost, com.ebee.inventory.dto.LotInfo lot, String note) {
             productIds.add(productId);
             quantities.add(qty);
             unitCosts.add(unitCost);
@@ -249,22 +249,22 @@ public class OrderSettlementService {
      * (latest taken first) at their exact cost, lot number and expiry; any units without a
      * recorded lot (orders before V128) go back at {@code fallbackUnitCost}.
      */
-    private void returnUnits(StockRows rows, List<com.ebee.order.entity.OrderItemLot> soldLots, UUID productId, int qty,
+    private void returnUnits(StockRows rows, List<com.ebee.order.entity.OrderItemLot> soldLots, UUID productId, BigDecimal qty,
                              BigDecimal fallbackUnitCost, String note) {
-        int remaining = qty;
-        for (int i = soldLots.size() - 1; i >= 0 && remaining > 0; i--) {
+        BigDecimal remaining = qty;
+        for (int i = soldLots.size() - 1; i >= 0 && remaining.signum() > 0; i--) {
             com.ebee.order.entity.OrderItemLot lot = soldLots.get(i);
-            if (!lot.getProductId().equals(productId) || lot.getReturnable() <= 0) {
+            if (!lot.getProductId().equals(productId) || lot.getReturnable().signum() <= 0) {
                 continue;
             }
-            int back = Math.min(remaining, lot.getReturnable());
-            lot.setReturnedQuantity(lot.getReturnedQuantity() + back);
+            BigDecimal back = remaining.min(lot.getReturnable());
+            lot.setReturnedQuantity(lot.getReturnedQuantity().add(back));
             rows.add(productId, back, lot.getUnitCost(),
                     new com.ebee.inventory.dto.LotInfo(lot.getLotNumber(), lot.getExpiryDate(), null),
                     note + (lot.getLotNumber() != null ? " (lot " + lot.getLotNumber() + ")" : ""));
-            remaining -= back;
+            remaining = remaining.subtract(back);
         }
-        if (remaining > 0) {
+        if (remaining.signum() > 0) {
             rows.add(productId, remaining, fallbackUnitCost, null, note);
         }
     }

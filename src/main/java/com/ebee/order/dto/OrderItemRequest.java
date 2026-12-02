@@ -16,7 +16,8 @@ public class OrderItemRequest {
 
     @NotNull(message = "Quantity is required")
     @Positive(message = "Quantity must be positive")
-    private Integer quantity;
+    @jakarta.validation.constraints.Digits(integer = 11, fraction = 3)
+    private BigDecimal quantity;
 
     /**
      * Optional per-item discount applied at order time (admin only). Must be

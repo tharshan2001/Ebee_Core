@@ -79,6 +79,25 @@ public final class ImportRow {
         }
     }
 
+    /** A quantity above 0 with at most 3 decimal places (stock can be counted in kg or litres). */
+    public BigDecimal positiveQuantity(String column, List<RowError> errors) {
+        String v = requiredText(column, errors);
+        if (v == null) {
+            return null;
+        }
+        try {
+            BigDecimal d = new BigDecimal(v.replace(",", ""));
+            if (d.signum() <= 0 || d.stripTrailingZeros().scale() > 3) {
+                errors.add(new RowError(rowNumber, column, "must be above 0, with at most 3 decimal places"));
+                return null;
+            }
+            return d.stripTrailingZeros().scale() < 0 ? d.setScale(0) : d.stripTrailingZeros();
+        } catch (NumberFormatException e) {
+            errors.add(new RowError(rowNumber, column, "'" + v + "' is not a number"));
+            return null;
+        }
+    }
+
     public Integer positiveInt(String column, List<RowError> errors) {
         String v = requiredText(column, errors);
         if (v == null) {

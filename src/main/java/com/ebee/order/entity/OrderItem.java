@@ -40,8 +40,8 @@ public class OrderItem {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(nullable = false)
-    private Integer quantity;
+    @Column(nullable = false, precision = 14, scale = 3)
+    private BigDecimal quantity;
 
     @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
@@ -94,7 +94,7 @@ public class OrderItem {
 
     @Column(name = "returned_quantity", nullable = false)
     @Builder.Default
-    private Integer returnedQuantity = 0;
+    private BigDecimal returnedQuantity = BigDecimal.ZERO;
 
     @Column(name = "is_free_product", nullable = false)
     @Builder.Default
@@ -105,13 +105,13 @@ public class OrderItem {
     private LocalDateTime createdAt;
 
     @Transient
-    public int getReturnableQuantity() {
-        return quantity - returnedQuantity;
+    public BigDecimal getReturnableQuantity() {
+        return quantity.subtract(returnedQuantity);
     }
 
     @Transient
     public boolean isFullyReturned() {
-        return returnedQuantity >= quantity;
+        return returnedQuantity.compareTo(quantity) >= 0;
     }
 
     public BigDecimal getUnitTax() {
@@ -124,7 +124,7 @@ public class OrderItem {
 
     /** VAT on the units still kept by the customer. */
     public BigDecimal getRetainedTax() {
-        return getUnitTax().multiply(BigDecimal.valueOf(getReturnableQuantity()));
+        return getUnitTax().multiply(getReturnableQuantity());
     }
 
     @jakarta.persistence.PrePersist
@@ -146,8 +146,8 @@ public class OrderItem {
     }
 
     /** Stock units for {@code salesUnits} of this line. */
-    public int toStockUnits(int salesUnits) {
-        return salesUnits * getUnitsPerSalesUnit();
+    public BigDecimal toStockUnits(BigDecimal salesUnits) {
+        return salesUnits.multiply(BigDecimal.valueOf(getUnitsPerSalesUnit()));
     }
 
 

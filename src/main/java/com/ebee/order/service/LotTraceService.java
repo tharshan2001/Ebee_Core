@@ -1,5 +1,6 @@
 package com.ebee.order.service;
 
+import java.math.BigDecimal;
 import com.ebee.order.entity.OrderItemLot;
 import com.ebee.order.repository.OrderItemLotRepository;
 import org.springframework.stereotype.Service;
@@ -16,7 +17,7 @@ public class LotTraceService {
 
     public record LotSale(UUID orderId, String orderNumber, LocalDateTime orderDate, UUID customerId,
                           String customerName, String customerPhone, String lotNumber, LocalDate expiryDate,
-                          int quantity, int returnedQuantity) {
+                          BigDecimal quantity, BigDecimal returnedQuantity) {
     }
 
     private final OrderItemLotRepository orderItemLotRepository;

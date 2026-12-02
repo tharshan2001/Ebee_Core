@@ -37,8 +37,8 @@ public class ComboItem {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(nullable = false)
-    private Integer quantity;
+    @Column(nullable = false, precision = 14, scale = 3)
+    private BigDecimal quantity;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

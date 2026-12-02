@@ -79,17 +79,17 @@ public class ReturnExchangeService {
             if (orderItem == null) {
                 throw new IllegalArgumentException("Order item " + itemReq.orderItemId() + " does not belong to this order");
             }
-            if (itemReq.quantity() > orderItem.getReturnableQuantity()) {
+            if (itemReq.quantity().compareTo(orderItem.getReturnableQuantity()) > 0) {
                 throw new IllegalArgumentException(
                         "Cannot return " + itemReq.quantity() + " units of " + orderItem.displayName()
                                 + ". Returnable: " + orderItem.getReturnableQuantity());
             }
-            if (orderItem.getCombo() != null && itemReq.quantity() != orderItem.getQuantity()) {
+            if (orderItem.getCombo() != null && itemReq.quantity().compareTo(orderItem.getQuantity()) != 0) {
                 throw new IllegalArgumentException("Combo items must be returned in full quantity");
             }
 
             BigDecimal unitRefund = orderItem.getUnitPrice();
-            BigDecimal subtotal = unitRefund.multiply(BigDecimal.valueOf(itemReq.quantity()));
+            BigDecimal subtotal = unitRefund.multiply(itemReq.quantity());
 
             ReturnRequestItem rri = ReturnRequestItem.builder()
                     .orderItem(orderItem)

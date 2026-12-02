@@ -30,8 +30,8 @@ public class StockTransferItem {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(nullable = false)
-    private Integer quantity;
+    @Column(nullable = false, precision = 14, scale = 3)
+    private BigDecimal quantity;
 
     /** FIFO cost of the units taken from the source, set on dispatch. */
     @Column(name = "total_cost", precision = 14, scale = 4)
@@ -40,24 +40,24 @@ public class StockTransferItem {
     protected StockTransferItem() {
     }
 
-    public StockTransferItem(Product product, int quantity) {
+    public StockTransferItem(Product product, BigDecimal quantity) {
         this.product = product;
         this.quantity = quantity;
     }
 
     /** Cost per unit carried to the destination (null before dispatch). */
     public BigDecimal getUnitCost() {
-        if (totalCost == null || quantity == null || quantity == 0) {
+        if (totalCost == null || quantity == null || quantity.signum() == 0) {
             return null;
         }
-        return totalCost.divide(BigDecimal.valueOf(quantity), 4, java.math.RoundingMode.HALF_UP);
+        return totalCost.divide(quantity, 4, java.math.RoundingMode.HALF_UP);
     }
 
     public UUID getId() { return id; }
     public StockTransfer getTransfer() { return transfer; }
     void setTransfer(StockTransfer transfer) { this.transfer = transfer; }
     public Product getProduct() { return product; }
-    public Integer getQuantity() { return quantity; }
+    public BigDecimal getQuantity() { return quantity; }
     public BigDecimal getTotalCost() { return totalCost; }
     public void setTotalCost(BigDecimal totalCost) { this.totalCost = totalCost; }
 }

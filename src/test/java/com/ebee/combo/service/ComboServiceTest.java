@@ -95,13 +95,13 @@ class ComboServiceTest {
         comboItem1 = ComboItem.builder()
                 .id(UUID.randomUUID())
                 .product(product1)
-                .quantity(2)
+                .quantity(BigDecimal.valueOf(2))
                 .build();
 
         comboItem2 = ComboItem.builder()
                 .id(UUID.randomUUID())
                 .product(product2)
-                .quantity(1)
+                .quantity(BigDecimal.valueOf(1))
                 .build();
 
         combo = Combo.builder()
@@ -170,7 +170,7 @@ class ComboServiceTest {
         request.setName("Bad Combo");
         ComboItemRequest item = new ComboItemRequest();
         item.setProductId(inactive.getId());
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         request.setItems(List.of(item));
 
         when(productRepository.findAllById(anyCollection())).thenReturn(List.of(inactive));
@@ -186,7 +186,7 @@ class ComboServiceTest {
         request.setName("Bad Combo");
         ComboItemRequest item = new ComboItemRequest();
         item.setProductId(UUID.randomUUID());
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         request.setItems(List.of(item));
 
         when(productRepository.findAllById(anyCollection())).thenReturn(List.of());
@@ -201,7 +201,7 @@ class ComboServiceTest {
         request.setName("Bad Rule");
         ComboItemRequest item = new ComboItemRequest();
         item.setProductId(productId1);
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         request.setItems(List.of(item));
 
         ComboRuleRequest rule = new ComboRuleRequest();
@@ -222,7 +222,7 @@ class ComboServiceTest {
         request.setName("Bad Discount");
         ComboItemRequest item = new ComboItemRequest();
         item.setProductId(productId1);
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         request.setItems(List.of(item));
 
         ComboRuleRequest rule = new ComboRuleRequest();
@@ -244,7 +244,7 @@ class ComboServiceTest {
         request.setName("Over 100");
         ComboItemRequest item = new ComboItemRequest();
         item.setProductId(productId1);
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         request.setItems(List.of(item));
 
         ComboRuleRequest rule = new ComboRuleRequest();
@@ -384,7 +384,7 @@ class ComboServiceTest {
         request.setName("Negative");
         ComboItemRequest item = new ComboItemRequest();
         item.setProductId(productId1);
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         request.setItems(List.of(item));
 
         ComboRuleRequest rule = new ComboRuleRequest();
@@ -406,7 +406,7 @@ class ComboServiceTest {
         request.setName("Ghost Free");
         ComboItemRequest item = new ComboItemRequest();
         item.setProductId(productId1);
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         request.setItems(List.of(item));
 
         ComboRuleRequest rule = new ComboRuleRequest();
@@ -427,11 +427,11 @@ class ComboServiceTest {
 
         ComboItemRequest item1 = new ComboItemRequest();
         item1.setProductId(productId1);
-        item1.setQuantity(2);
+        item1.setQuantity(BigDecimal.valueOf(2));
 
         ComboItemRequest item2 = new ComboItemRequest();
         item2.setProductId(productId2);
-        item2.setQuantity(1);
+        item2.setQuantity(BigDecimal.valueOf(1));
 
         request.setItems(List.of(item1, item2));
 

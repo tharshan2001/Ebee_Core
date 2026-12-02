@@ -1,5 +1,6 @@
 package com.ebee.location.dto;
 
+import java.math.BigDecimal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -14,6 +15,6 @@ public record StockTransferRequest(
         @NotEmpty @Valid List<Item> items,
         String notes) {
 
-    public record Item(@NotNull UUID productId, @NotNull @Positive Integer quantity) {
+    public record Item(@NotNull UUID productId, @NotNull @Positive @jakarta.validation.constraints.Digits(integer = 11, fraction = 3) BigDecimal quantity) {
     }
 }

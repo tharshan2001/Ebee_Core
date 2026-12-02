@@ -70,13 +70,13 @@ class InventoryLocationTest {
         });
         when(inventoryRepository.findByProductIdInWithLock(any(), eq(shop.getId()))).thenAnswer(inv -> saved);
 
-        inventoryService.recordPurchaseStocks(shop.getId(), List.of(widget.getId()), List.of(12),
+        inventoryService.recordPurchaseStocks(shop.getId(), List.of(widget.getId()), List.of(BigDecimal.valueOf(12)),
                 List.of(new BigDecimal("50.00")), List.of("PO-1"));
 
         ArgumentCaptor<Inventory> row = ArgumentCaptor.forClass(Inventory.class);
         verify(inventoryRepository).save(row.capture());
         assertThat(row.getValue().getLocation()).isSameAs(shop);
-        assertThat(row.getValue().getQuantity()).isEqualTo(12);
+        assertThat(row.getValue().getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(12));
     }
 
     @Test
@@ -85,7 +85,7 @@ class InventoryLocationTest {
         UUID productId = UUID.randomUUID();
         when(inventoryRepository.findByProductIdInWithLock(any(), eq(shop.getId()))).thenReturn(List.of());
 
-        assertThatThrownBy(() -> inventoryService.deductStock(shop.getId(), List.of(productId), List.of(1), List.of("order")))
+        assertThatThrownBy(() -> inventoryService.deductStock(shop.getId(), List.of(productId), List.of(BigDecimal.valueOf(1)), List.of("order")))
                 .hasMessageContaining("Inventory");
         verify(inventoryRepository, never()).save(any());
     }

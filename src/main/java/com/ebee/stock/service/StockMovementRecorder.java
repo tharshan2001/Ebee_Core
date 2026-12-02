@@ -1,5 +1,6 @@
 package com.ebee.stock.service;
 
+import java.math.BigDecimal;
 import com.ebee.common.security.SecurityService;
 import com.ebee.inventory.entity.Inventory;
 import com.ebee.stock.entity.Stock;
@@ -20,17 +21,17 @@ public class StockMovementRecorder {
     private final SecurityService securityService;
     private final UserRepository userRepository;
 
-    public Stock record(Inventory inventory, Integer quantityChange,
-                        Integer quantityBefore, Integer quantityAfter,
+    public Stock record(Inventory inventory, BigDecimal quantityChange,
+                        BigDecimal quantityBefore, BigDecimal quantityAfter,
                         StockMovementType movementType, String notes) {
         return record(inventory, quantityChange, quantityBefore, quantityAfter,
                 movementType, notes, null, null);
     }
 
-    public Stock record(Inventory inventory, Integer quantityChange,
-                        Integer quantityBefore, Integer quantityAfter,
+    public Stock record(Inventory inventory, BigDecimal quantityChange,
+                        BigDecimal quantityBefore, BigDecimal quantityAfter,
                         StockMovementType movementType, String notes,
-                        Integer reservedBefore, Integer reservedAfter) {
+                        BigDecimal reservedBefore, BigDecimal reservedAfter) {
         UUID userId = securityService.getCurrentUserId();
         User createdBy = userId != null ? userRepository.findById(userId).orElse(null) : null;
 

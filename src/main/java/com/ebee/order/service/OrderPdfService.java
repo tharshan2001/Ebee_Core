@@ -40,10 +40,10 @@ public class OrderPdfService {
         BigDecimal discountTotal = BigDecimal.ZERO;
         var lineItems = new java.util.ArrayList<InvoiceData.LineItem>();
         for (var item : order.getItems()) {
-            BigDecimal itemSubtotal = item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+            BigDecimal itemSubtotal = item.getUnitPrice().multiply(item.getQuantity());
             BigDecimal discount = BigDecimal.ZERO;
             if (item.getOriginalUnitPrice() != null && item.getOriginalUnitPrice().compareTo(item.getUnitPrice()) > 0) {
-                discount = item.getOriginalUnitPrice().subtract(item.getUnitPrice()).multiply(BigDecimal.valueOf(item.getQuantity()));
+                discount = item.getOriginalUnitPrice().subtract(item.getUnitPrice()).multiply(item.getQuantity());
             }
             subtotal = subtotal.add(itemSubtotal);
             discountTotal = discountTotal.add(discount);
@@ -102,10 +102,10 @@ public class OrderPdfService {
         BigDecimal discountTotal = BigDecimal.ZERO;
         var lineItems = new java.util.ArrayList<InvoiceData.LineItem>();
         for (var item : order.getItems()) {
-            BigDecimal itemSubtotal = item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+            BigDecimal itemSubtotal = item.getUnitPrice().multiply(item.getQuantity());
             BigDecimal discount = BigDecimal.ZERO;
             if (item.getOriginalUnitPrice() != null && item.getOriginalUnitPrice().compareTo(item.getUnitPrice()) > 0) {
-                discount = item.getOriginalUnitPrice().subtract(item.getUnitPrice()).multiply(BigDecimal.valueOf(item.getQuantity()));
+                discount = item.getOriginalUnitPrice().subtract(item.getUnitPrice()).multiply(item.getQuantity());
             }
             subtotal = subtotal.add(itemSubtotal);
             discountTotal = discountTotal.add(discount);

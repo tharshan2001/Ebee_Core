@@ -1,5 +1,6 @@
 package com.ebee.combo.dto;
 
+import java.math.BigDecimal;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.Data;
@@ -14,5 +15,5 @@ public class ComboItemRequest {
 
     @NotNull(message = "Quantity is required")
     @Positive(message = "Quantity must be positive")
-    private Integer quantity;
+    private BigDecimal quantity;
 }

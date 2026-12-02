@@ -12,8 +12,8 @@ public class InventoryMapper {
             return null;
         }
 
-        Integer availableQty = inventory.getQuantity() - inventory.getReservedQuantity();
-        boolean isLowStock = inventory.getReorderLevel() != null && availableQty <= inventory.getReorderLevel();
+        java.math.BigDecimal availableQty = inventory.getQuantity().subtract(inventory.getReservedQuantity());
+        boolean isLowStock = inventory.getReorderLevel() != null && availableQty.compareTo(inventory.getReorderLevel()) <= 0;
 
         return InventoryResponse.builder()
                 .id(inventory.getId())
@@ -46,17 +46,17 @@ public class InventoryMapper {
             return toResponse(rows.iterator().next());
         }
         Inventory any = rows.iterator().next();
-        int qty = 0;
-        int reserved = 0;
+        java.math.BigDecimal qty = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal reserved = java.math.BigDecimal.ZERO;
         boolean low = false;
         java.math.BigDecimal value = java.math.BigDecimal.ZERO;
         java.time.LocalDateTime updated = null;
         for (Inventory i : rows) {
-            qty += i.getQuantity();
-            reserved += i.getReservedQuantity();
-            value = value.add(i.getAverageCost().multiply(java.math.BigDecimal.valueOf(i.getQuantity())));
-            int available = i.getQuantity() - i.getReservedQuantity();
-            low |= i.getReorderLevel() != null && available <= i.getReorderLevel();
+            qty = qty.add(i.getQuantity());
+            reserved = reserved.add(i.getReservedQuantity());
+            value = value.add(i.getAverageCost().multiply(i.getQuantity()));
+            java.math.BigDecimal available = i.getQuantity().subtract(i.getReservedQuantity());
+            low |= i.getReorderLevel() != null && available.compareTo(i.getReorderLevel()) <= 0;
             if (updated == null || (i.getUpdatedAt() != null && i.getUpdatedAt().isAfter(updated))) {
                 updated = i.getUpdatedAt();
             }
@@ -69,8 +69,8 @@ public class InventoryMapper {
                 .locationName("All locations")
                 .quantity(qty)
                 .reservedQuantity(reserved)
-                .availableQuantity(qty - reserved)
-                .averageCost(qty > 0 ? value.divide(java.math.BigDecimal.valueOf(qty), 4, java.math.RoundingMode.HALF_UP)
+                .availableQuantity(qty.subtract(reserved))
+                .averageCost(qty.signum() > 0 ? value.divide(qty, 4, java.math.RoundingMode.HALF_UP)
                         : java.math.BigDecimal.ZERO)
                 .isLowStock(low)
                 .updatedAt(updated)

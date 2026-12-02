@@ -13,7 +13,7 @@ public class TopSellerReport {
     private String productName;
     private String itemCode;
     private String category;
-    private Long quantitySold;
+    private java.math.BigDecimal quantitySold;
     private BigDecimal revenue;
     private int rank;
 }

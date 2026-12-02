@@ -22,7 +22,7 @@ public record InvoiceData(
     public record LineItem(
             String productName,
             String productCode,
-            int quantity,
+            BigDecimal quantity,
             BigDecimal unitPrice,
             BigDecimal subtotal,
             String discount

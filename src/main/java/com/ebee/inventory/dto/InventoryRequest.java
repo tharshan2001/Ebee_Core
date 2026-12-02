@@ -1,6 +1,7 @@
 package com.ebee.inventory.dto;
 
-import jakarta.validation.constraints.Min;
+import java.math.BigDecimal;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -11,9 +12,10 @@ public class InventoryRequest {
     private java.util.UUID productId;
 
     @NotNull(message = "Quantity is required")
-    @Min(value = 0, message = "Quantity cannot be negative")
-    private Integer quantity;
+    @DecimalMin(value = "0", message = "Quantity cannot be negative")
+    @jakarta.validation.constraints.Digits(integer = 11, fraction = 3)
+    private BigDecimal quantity;
 
-    @Min(value = 0, message = "Reorder level cannot be negative")
-    private Integer reorderLevel;
+    @DecimalMin(value = "0", message = "Reorder level cannot be negative")
+    private BigDecimal reorderLevel;
 }

@@ -13,6 +13,6 @@ public class ComboItemResponse {
     private String productName;
     private String productItemCode;
     private BigDecimal productPrice;
-    private Integer quantity;
+    private BigDecimal quantity;
     private BigDecimal lineTotal;
 }

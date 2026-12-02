@@ -107,13 +107,13 @@ public class OpeningStockImporter implements RowImporter {
         }
         byLocation.forEach((locationId, locRows) -> {
             List<UUID> productIds = new ArrayList<>();
-            List<Integer> quantities = new ArrayList<>();
+            List<BigDecimal> quantities = new ArrayList<>();
             List<BigDecimal> costs = new ArrayList<>();
             List<LotInfo> lots = new ArrayList<>();
             List<String> notes = new ArrayList<>();
             for (ImportRow row : locRows) {
                 productIds.add(ItemCodes.find(productRepository, row.text("item_code")).orElseThrow().getId());
-                quantities.add(row.positiveInt("quantity", ignored));
+                quantities.add(row.positiveQuantity("quantity", ignored));
                 costs.add(row.decimal("unit_cost", true, false, ignored));
                 lots.add(new LotInfo(row.text("lot_number"), row.date("expiry_date", ignored), row.date("manufactured_date", ignored)));
                 notes.add("Opening stock (import)");

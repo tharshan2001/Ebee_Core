@@ -7,8 +7,8 @@ import java.util.UUID;
 public record InventoryLayerResponse(
     UUID id,
     UUID inventoryId,
-    Integer quantity,
-    Integer remainingQuantity,
+    BigDecimal quantity,
+    BigDecimal remainingQuantity,
     BigDecimal unitCost,
     LocalDateTime receivedAt
 ) {}

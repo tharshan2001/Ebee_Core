@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 @Data
 @Builder
 public class InventorySummaryReport {
-    private Long totalStockQty;
+    private java.math.BigDecimal totalStockQty;
     private BigDecimal totalStockValue;
     private Long lowStockCount;
     private Long outOfStockCount;

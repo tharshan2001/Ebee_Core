@@ -55,7 +55,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
 
     private PurchaseOrderResponse approvedPo(int qty, String unitCost, PurchasePaymentMethod method, String paid) {
         PurchaseOrderResponse po = purchaseOrders.createOrder(new PurchaseOrderRequest(supplier.getId(), "test",
-                List.of(new PurchaseOrderItemRequest(oil.getId(), qty, new BigDecimal(unitCost), null)),
+                List.of(new PurchaseOrderItemRequest(oil.getId(), BigDecimal.valueOf(qty), new BigDecimal(unitCost), null)),
                 method, paid == null ? null : new BigDecimal(paid)), admin.getId());
         if (po.status() == PurchaseOrderStatus.DRAFT) {
             po = purchaseOrders.updateStatus(po.id(), new PurchaseOrderStatusRequest(PurchaseOrderStatus.PENDING));
@@ -76,25 +76,25 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
         var itemId = po.items().get(0).id();
 
         PurchaseOrderResponse afterFirst = purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
-                new ReceiveOrderRequest.ItemReceipt(itemId, 4, "LOT-A", LocalDate.now().plusMonths(6), null))));
+                new ReceiveOrderRequest.ItemReceipt(itemId, BigDecimal.valueOf(4), "LOT-A", LocalDate.now().plusMonths(6), null))));
 
         assertThat(afterFirst.status()).isEqualTo(PurchaseOrderStatus.PARTIALLY_RECEIVED);
-        assertThat(stock().getQuantity()).isEqualTo(4);
+        assertThat(stock().getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(4));
         assertThat(ledger.getSupplierBalance(supplier.getId())).isEqualByComparingTo("400.00");
 
         PurchaseOrderResponse afterSecond = purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
-                new ReceiveOrderRequest.ItemReceipt(itemId, 6))));
+                new ReceiveOrderRequest.ItemReceipt(itemId, BigDecimal.valueOf(6)))));
 
         assertThat(afterSecond.status()).isEqualTo(PurchaseOrderStatus.RECEIVED);
         assertThat(afterSecond.outstandingBalance()).isEqualByComparingTo("1000.00");
         assertThat(ledger.getSupplierBalance(supplier.getId())).isEqualByComparingTo("1000.00");
 
         Inventory inv = stock();
-        assertThat(inv.getQuantity()).isEqualTo(10);
+        assertThat(inv.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(10));
         assertThat(inv.getAverageCost()).isEqualByComparingTo("100.00");
         List<InventoryLayer> batches = layers.findByInventoryIdOrderByReceivedAtAsc(inv.getId());
         assertThat(batches).hasSize(2);
-        assertThat(batches).extracting(InventoryLayer::getRemainingQuantity).containsExactly(4, 6);
+        assertThat(batches).extracting(InventoryLayer::getRemainingQuantity).usingElementComparator(java.math.BigDecimal::compareTo).containsExactly(BigDecimal.valueOf(4), BigDecimal.valueOf(6));
         assertThat(batches.get(0).getLotNumber()).isEqualTo("LOT-A");
         assertThat(batches).allSatisfy(b -> assertThat(b.getUnitCost()).isEqualByComparingTo("100.00"));
         assertThat(productRepository.findById(oil.getId()).orElseThrow().getCostPrice()).isEqualByComparingTo("100.00");
@@ -104,10 +104,10 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
     void receivingMoreThanOrdered_isRejected_andNothingMoves() {
         PurchaseOrderResponse po = approvedPo(5, "100.00", PurchasePaymentMethod.CREDIT, null);
         assertThatThrownBy(() -> purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
-                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), 6)))))
+                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(6))))))
                 .hasMessageContaining("only 5 remaining");
         assertThat(inventories.findByProductIdAndLocationId(oil.getId(), locations.defaultLocation().getId())
-                .map(Inventory::getQuantity).orElse(0)).isZero();
+                .map(Inventory::getQuantity).orElse(BigDecimal.valueOf(0))).isZero();
         assertThat(ledger.getSupplierBalance(supplier.getId())).isEqualByComparingTo("0");
     }
 
@@ -116,7 +116,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
         PurchaseOrderResponse po = approvedPo(10, "100.00", PurchasePaymentMethod.CASH, null);
 
         PurchaseOrderResponse received = purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
-                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), 10))));
+                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(10)))));
 
         assertThat(received.outstandingBalance()).isEqualByComparingTo("0");
         assertThat(ledger.getSupplierBalance(supplier.getId())).isEqualByComparingTo("0");
@@ -128,7 +128,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
         PurchaseOrderResponse po = approvedPo(10, "100.00", PurchasePaymentMethod.CREDIT, "300.00");
 
         PurchaseOrderResponse received = purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
-                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), 10))));
+                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(10)))));
 
         assertThat(received.outstandingBalance()).isEqualByComparingTo("700.00");
         assertThat(ledger.getSupplierBalance(supplier.getId())).isEqualByComparingTo("700.00");
@@ -138,7 +138,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
     void payingAfterReceipt_settlesThePo_andTheSupplierLedger() {
         PurchaseOrderResponse po = approvedPo(10, "100.00", PurchasePaymentMethod.CREDIT, null);
         purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
-                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), 10))));
+                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(10)))));
 
         PurchaseOrderResponse paid = purchaseOrders.recordPayment(po.id(),
                 new com.ebee.purchase.dto.RecordPaymentRequest(new BigDecimal("1000.00"), PurchasePaymentMethod.BANK_TRANSFER));
@@ -153,7 +153,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
     void closingShort_owesOnlyForWhatArrived() {
         PurchaseOrderResponse po = approvedPo(10, "100.00", PurchasePaymentMethod.CREDIT, "200.00");
         purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
-                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), 6))));
+                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(6)))));
 
         PurchaseOrderResponse closed = purchaseOrders.closeShort(po.id(), "Supplier out of stock");
 

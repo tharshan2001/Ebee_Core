@@ -31,7 +31,7 @@ public class ProductResponse {
     private String tags;
     private List<ProductSpecification> specifications;
     private Boolean featured;
-    private Long totalSold;
+    private java.math.BigDecimal totalSold;
     private BigDecimal effectivePrice;
     private List<String> imageUrls;
     private List<ProductImageResponse> images;

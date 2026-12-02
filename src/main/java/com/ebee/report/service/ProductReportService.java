@@ -75,7 +75,7 @@ public class ProductReportService {
             list.add(ProductByCategoryReport.builder()
                     .category((String) row[0])
                     .productCount(NumberUtils.toLong(row[1]))
-                    .quantitySold(NumberUtils.toLong(row[2]))
+                    .quantitySold(NumberUtils.toBigDecimal(row[2]))
                     .revenue(NumberUtils.toBigDecimal(row[3]))
                     .build());
         }

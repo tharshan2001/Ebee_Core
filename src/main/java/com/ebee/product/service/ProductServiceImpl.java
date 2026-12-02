@@ -65,6 +65,10 @@ public class ProductServiceImpl implements ProductService {
         }
 
         categoryService.findByNameOrThrow(request.getCategory());
+        String sub = request.getSubCategory() == null || request.getSubCategory().isBlank() ? null : request.getSubCategory().trim();
+        if (sub != null) {
+            categoryService.requireSubCategory(request.getCategory(), sub);
+        }
         validateDiscount(request);
 
         Product product = productMapper.toEntity(request);
@@ -77,6 +81,8 @@ public class ProductServiceImpl implements ProductService {
         if (product.getCostPrice() == null) {
             product.setCostPrice(BigDecimal.ZERO);
         }
+        product.setSubCategory(sub);
+        product.setNotForSelling(Boolean.TRUE.equals(request.getNotForSelling()));
         boolean header = "VARIABLE".equalsIgnoreCase(request.getProductType());
         if (header) {
             product.setProductType("VARIABLE");
@@ -87,7 +93,7 @@ public class ProductServiceImpl implements ProductService {
         log.info("Product saved with ID: {}", productId);
 
         if (!header) {
-            inventoryService.createInventory(productId, BigDecimal.ZERO, null);
+            inventoryService.createInventory(productId, BigDecimal.ZERO, savedProduct.getAlertQuantity());
             log.info("Inventory created for product: {}", productId);
         }
 
@@ -329,6 +335,11 @@ public class ProductServiceImpl implements ProductService {
         if (request.getCategory() != null && !request.getCategory().equals(product.getCategory())) {
             categoryService.findByNameOrThrow(request.getCategory());
             product.setCategory(request.getCategory());
+            // A sub-category belongs to one category; moving the product drops one that no longer fits.
+            if (request.getSubCategory() == null && product.getSubCategory() != null
+                    && !subCategoryFits(request.getCategory(), product.getSubCategory())) {
+                product.setSubCategory(null);
+            }
         }
         if (request.getPrice() != null) {
             product.setPrice(request.getPrice());
@@ -354,6 +365,27 @@ public class ProductServiceImpl implements ProductService {
         }
         if (request.getBrand() != null) {
             product.setBrand(request.getBrand());
+        }
+        if (request.getSubCategory() != null) {
+            String sub = request.getSubCategory().isBlank() ? null : request.getSubCategory().trim();
+            if (sub != null) {
+                categoryService.requireSubCategory(product.getCategory(), sub);
+            }
+            product.setSubCategory(sub);
+        }
+        if (request.getShelfLifeDays() != null) {
+            product.setShelfLifeDays(request.getShelfLifeDays() > 0 ? request.getShelfLifeDays() : null);
+        }
+        if (request.getWeight() != null) {
+            product.setWeight(request.getWeight());
+        }
+        if (request.getNotForSelling() != null) {
+            product.setNotForSelling(request.getNotForSelling());
+        }
+        boolean alertChanged = request.getAlertQuantity() != null
+                && (product.getAlertQuantity() == null || product.getAlertQuantity().compareTo(request.getAlertQuantity()) != 0);
+        if (request.getAlertQuantity() != null) {
+            product.setAlertQuantity(request.getAlertQuantity());
         }
         if (request.getTaxRateId() != null) {
             product.setTaxRateId(taxService.requireRate(request.getTaxRateId()).getId());
@@ -402,6 +434,9 @@ public class ProductServiceImpl implements ProductService {
         }
 
         productRepository.save(product);
+        if (alertChanged) {
+            inventoryService.setReorderLevelForProduct(id, product.getAlertQuantity());
+        }
         if (imagesChanged) {
             entityManager.refresh(product);
         }
@@ -533,6 +568,15 @@ public class ProductServiceImpl implements ProductService {
             throw new IllegalStateException("Failed to convert record to map", e);
         }
         return map;
+    }
+
+    private boolean subCategoryFits(String category, String subCategory) {
+        try {
+            categoryService.requireSubCategory(category, subCategory);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private void validateDiscount(ProductRequest request) {

@@ -67,6 +67,11 @@ public class VariationService {
             v.setTaxRateId(header.getTaxRateId());
             v.setUnitId(header.getUnitId());
             v.setTracksExpiry(header.getTracksExpiry());
+            v.setSubCategory(header.getSubCategory());
+            v.setAlertQuantity(header.getAlertQuantity());
+            v.setShelfLifeDays(header.getShelfLifeDays());
+            v.setWeight(header.getWeight());
+            v.setNotForSelling(header.getNotForSelling());
             v.setTags(header.getTags());
             v.setSpecifications(header.getSpecifications());
             v.setIsActive(true);
@@ -76,7 +81,7 @@ public class VariationService {
         }
         productRepository.flush();
         for (Product v : created) {
-            inventoryService.createInventory(v.getId(), BigDecimal.ZERO, null);
+            inventoryService.createInventory(v.getId(), BigDecimal.ZERO, v.getAlertQuantity());
         }
         return created;
     }

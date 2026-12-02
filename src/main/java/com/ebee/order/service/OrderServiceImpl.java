@@ -286,6 +286,9 @@ public class OrderServiceImpl implements OrderService {
             if (product.isVariableHeader()) {
                 throw new IllegalArgumentException("'" + product.getName() + "' has variations. Choose one of them.");
             }
+            if (Boolean.TRUE.equals(product.getNotForSelling())) {
+                throw new IllegalArgumentException("'" + product.getName() + "' is not for selling.");
+            }
         }
 
         for (int i = 0; i < regularItems.size(); i++) {

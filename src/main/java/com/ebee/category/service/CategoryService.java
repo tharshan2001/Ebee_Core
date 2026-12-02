@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final SubCategoryService subCategoryService;
 
     @Transactional
     public CategoryResponse createCategory(CategoryRequest request) {
@@ -29,13 +30,16 @@ public class CategoryService {
                     if (Boolean.FALSE.equals(existing.getIsActive())) {
                         existing.setIsActive(true);
                         existing.setName(name);
-                        return toResponse(categoryRepository.save(existing));
+                        categoryRepository.saveAndFlush(existing);
+                        applySubCategories(existing, request);
+                        return toResponse(existing);
                     }
                     throw new IllegalArgumentException("Category already exists: " + name);
                 })
                 .orElseGet(() -> {
-                    Category category = Category.builder().name(name).build();
-                    return toResponse(categoryRepository.save(category));
+                    Category category = categoryRepository.saveAndFlush(Category.builder().name(name).build());
+                    applySubCategories(category, request);
+                    return toResponse(category);
                 });
     }
 
@@ -68,8 +72,22 @@ public class CategoryService {
 
         category.setName(newName);
         category.setIsActive(true);
-        category = categoryRepository.save(category);
+        category = categoryRepository.saveAndFlush(category);
+        applySubCategories(category, request);
         return toResponse(category);
+    }
+
+    private void applySubCategories(Category category, CategoryRequest request) {
+        if (request.getSubCategories() != null) {
+            subCategoryService.replace(category.getId(), category.getName(), request.getSubCategories());
+        }
+    }
+
+    /** A product's sub-category must be one of its category's. */
+    public void requireSubCategory(String categoryName, String subCategory) {
+        if (!subCategoryService.belongsTo(categoryName, subCategory)) {
+            throw new IllegalArgumentException("'" + subCategory + "' is not a sub-category of " + categoryName);
+        }
     }
 
     @Transactional
@@ -100,6 +118,7 @@ public class CategoryService {
         response.setName(category.getName());
         response.setActive(Boolean.TRUE.equals(category.getIsActive()));
         response.setProductCount(productCount);
+        response.setSubCategories(subCategoryService.namesOf(category.getId()));
         return response;
     }
 }

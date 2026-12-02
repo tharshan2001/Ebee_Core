@@ -78,8 +78,17 @@ public class InventoryService {
                         .location(location)
                         .quantity(BigDecimal.ZERO)
                         .reservedQuantity(BigDecimal.ZERO)
+                        .reorderLevel(product.getAlertQuantity())
                         .averageCost(BigDecimal.ZERO)
                         .build()));
+    }
+
+    /** Set the low-stock threshold on every stock row of a product (null clears it). */
+    @Transactional
+    public void setReorderLevelForProduct(UUID productId, BigDecimal reorderLevel) {
+        List<Inventory> rows = inventoryRepository.findAllByProductId(productId);
+        rows.forEach(r -> r.setReorderLevel(reorderLevel));
+        inventoryRepository.saveAll(rows);
     }
 
     /** Lock (and create if missing, for inbound moves) the rows for these products at one location. */
@@ -785,6 +794,12 @@ public class InventoryService {
             layer.setLotNumber(lot.lotNumber() != null && !lot.lotNumber().isBlank() ? lot.lotNumber().trim() : null);
             layer.setExpiryDate(lot.expiryDate());
             layer.setManufacturedDate(lot.manufacturedDate());
+        }
+        if (inventory.getProduct() != null && inventory.getProduct().tracksExpiry() && layer.getExpiryDate() == null
+                && inventory.getProduct().getShelfLifeDays() != null) {
+            // No date given: shelf life counted from the manufacture date, else from today.
+            java.time.LocalDate from = layer.getManufacturedDate() != null ? layer.getManufacturedDate() : java.time.LocalDate.now();
+            layer.setExpiryDate(from.plusDays(inventory.getProduct().getShelfLifeDays()));
         }
         if (inventory.getProduct() != null && inventory.getProduct().tracksExpiry() && layer.getExpiryDate() == null) {
             throw new IllegalArgumentException("An expiry date is required for " + inventory.getProduct().getName());

@@ -26,6 +26,8 @@ public class ProductResponse {
     private String brand;
     private java.util.UUID taxRateId;
     private Boolean tracksExpiry;
+    /** The unit stock is counted in; names come from the units list. */
+    private java.util.UUID unitId;
     private String tags;
     private List<ProductSpecification> specifications;
     private Boolean featured;

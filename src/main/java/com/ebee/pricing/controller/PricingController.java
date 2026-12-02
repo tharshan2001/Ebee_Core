@@ -1,6 +1,7 @@
 package com.ebee.pricing.controller;
 
 import com.ebee.common.response.ApiResponse;
+import com.ebee.pricing.dto.PricingDtos.BaseUnitRequest;
 import com.ebee.pricing.dto.PricingDtos.GroupPriceResponse;
 import com.ebee.pricing.dto.PricingDtos.PriceGroupRequest;
 import com.ebee.pricing.dto.PricingDtos.PriceGroupResponse;
@@ -95,14 +96,38 @@ public class PricingController {
     @GetMapping("/units")
     @PreAuthorize("hasAnyRole('ADMIN','AGENT')")
     public ResponseEntity<ApiResponse<List<UnitResponse>>> units() {
-        return ok("Units", pricing.listUnits().stream().map(UnitResponse::of).toList());
+        return ok("Units", pricing.listUnits().stream().map(this::unitResponse).toList());
     }
 
     @PostMapping("/units")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<UnitResponse>> createUnit(@Valid @RequestBody UnitRequest r) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Unit created",
-                UnitResponse.of(pricing.createUnit(r.name()))));
+                unitResponse(pricing.createUnit(r.name(), r.shortName(), r.baseUnitId(), r.baseUnitMultiplier()))));
+    }
+
+    @PutMapping("/units/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<UnitResponse>> updateUnit(@PathVariable UUID id, @Valid @RequestBody UnitRequest r) {
+        return ok("Unit saved", unitResponse(pricing.updateUnit(id, r.name(), r.shortName(), r.baseUnitId(), r.baseUnitMultiplier())));
+    }
+
+    @DeleteMapping("/units/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> deleteUnit(@PathVariable UUID id) {
+        pricing.deleteUnit(id);
+        return ResponseEntity.ok(ApiResponse.success("Unit deleted"));
+    }
+
+    @PutMapping("/products/{productId}/base-unit")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> setBaseUnit(@PathVariable UUID productId, @RequestBody BaseUnitRequest r) {
+        pricing.setProductBaseUnit(productId, r.unitId());
+        return ResponseEntity.ok(ApiResponse.success("Unit saved"));
+    }
+
+    private UnitResponse unitResponse(com.ebee.pricing.entity.Unit u) {
+        return UnitResponse.of(u, pricing.productCount(u.getId()));
     }
 
     @GetMapping("/products/{productId}/units")

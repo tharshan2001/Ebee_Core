@@ -93,6 +93,10 @@ public class Product {
         }
     }
 
+    /** The unit stock is counted in (units.id). */
+    @Column(name = "unit_id")
+    private UUID unitId;
+
     /** VAT rate for this product (tax_rates.id); null = exempt. */
     @Column(name = "tax_rate_id")
     private UUID taxRateId;

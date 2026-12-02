@@ -19,16 +19,17 @@ Authorization: Bearer <JWT_TOKEN>
 ## Status Lifecycle
 
 ```
-DRAFT ──► PENDING ──► APPROVED ──► RECEIVED
-  │          │            │
-  └──────────┴────────────┴──► CANCELLED (any state)
+ORDERED ──► PARTIALLY_RECEIVED ──► RECEIVED ──► RETURNED (via return-items)
+   │
+   └──► CANCELLED (only while nothing is received)
 ```
 
-- **DRAFT** — initial state after creation
-- **PENDING** — ready for review
-- **APPROVED** — approved by admin
-- **RECEIVED** — stock received; triggers inventory update via `StockMovementType.PURCHASE`
-- **CANCELLED** — can be set from any state; no inventory changes
+- **ORDERED**: placed with the supplier; nothing received. Can be edited or cancelled.
+- **PARTIALLY_RECEIVED / RECEIVED**: reached through `POST /{id}/receive` (as often as needed) or by sending `receiveNow` per item when creating the order. Each receipt updates stock and the supplier balance.
+- **CANCELLED**: only from ORDERED; no inventory changes.
+- There is no draft, pending or approved step.
+
+Create items accept optional `receiveNow` (quantity already arrived, not above `quantity`), `lotNumber`, `expiryDate` and `manufacturedDate`.
 
 ---
 

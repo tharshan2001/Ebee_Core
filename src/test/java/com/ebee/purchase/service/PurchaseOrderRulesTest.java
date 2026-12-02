@@ -76,7 +76,7 @@ class PurchaseOrderRulesTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = PurchaseOrderStatus.class, names = {"DRAFT", "PENDING", "APPROVED"})
+    @EnumSource(value = PurchaseOrderStatus.class, names = {"ORDERED"})
     void cancellingBeforeAnyStockArrived_isAllowed(PurchaseOrderStatus status) {
         PurchaseOrder po = po(status);
         service.updateStatus(po.getId(), new PurchaseOrderStatusRequest(PurchaseOrderStatus.CANCELLED));
@@ -108,7 +108,7 @@ class PurchaseOrderRulesTest {
 
     @Test
     void closeShort_onlyForPartiallyReceived_andNotWhenOverpaid() {
-        PurchaseOrder approved = po(PurchaseOrderStatus.APPROVED);
+        PurchaseOrder approved = po(PurchaseOrderStatus.ORDERED);
         assertThatThrownBy(() -> service.closeShort(approved.getId(), null)).hasMessageContaining("PARTIALLY_RECEIVED");
 
         PurchaseOrder prepaid = po(PurchaseOrderStatus.PARTIALLY_RECEIVED);

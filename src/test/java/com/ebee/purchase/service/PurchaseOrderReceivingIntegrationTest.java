@@ -53,16 +53,10 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
         oil = product("150.00");
     }
 
-    private PurchaseOrderResponse approvedPo(int qty, String unitCost, PurchasePaymentMethod method, String paid) {
+    private PurchaseOrderResponse orderedPo(int qty, String unitCost, PurchasePaymentMethod method, String paid) {
         PurchaseOrderResponse po = purchaseOrders.createOrder(new PurchaseOrderRequest(supplier.getId(), "test",
                 List.of(new PurchaseOrderItemRequest(oil.getId(), BigDecimal.valueOf(qty), new BigDecimal(unitCost), null)),
                 method, paid == null ? null : new BigDecimal(paid)), admin.getId());
-        if (po.status() == PurchaseOrderStatus.DRAFT) {
-            po = purchaseOrders.updateStatus(po.id(), new PurchaseOrderStatusRequest(PurchaseOrderStatus.PENDING));
-        }
-        if (po.status() == PurchaseOrderStatus.PENDING) {
-            po = purchaseOrders.updateStatus(po.id(), new PurchaseOrderStatusRequest(PurchaseOrderStatus.APPROVED));
-        }
         return po;
     }
 
@@ -72,7 +66,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
 
     @Test
     void partialThenFullReceipt_createsCostBatches_stock_andSupplierDebt() {
-        PurchaseOrderResponse po = approvedPo(10, "100.00", PurchasePaymentMethod.CREDIT, null);
+        PurchaseOrderResponse po = orderedPo(10, "100.00", PurchasePaymentMethod.CREDIT, null);
         var itemId = po.items().get(0).id();
 
         PurchaseOrderResponse afterFirst = purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
@@ -102,7 +96,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
 
     @Test
     void receivingMoreThanOrdered_isRejected_andNothingMoves() {
-        PurchaseOrderResponse po = approvedPo(5, "100.00", PurchasePaymentMethod.CREDIT, null);
+        PurchaseOrderResponse po = orderedPo(5, "100.00", PurchasePaymentMethod.CREDIT, null);
         assertThatThrownBy(() -> purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
                 new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(6))))))
                 .hasMessageContaining("only 5 remaining");
@@ -113,7 +107,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
 
     @Test
     void paidInFullAtOrder_thenReceived_supplierIsOwedNothing() {
-        PurchaseOrderResponse po = approvedPo(10, "100.00", PurchasePaymentMethod.CASH, null);
+        PurchaseOrderResponse po = orderedPo(10, "100.00", PurchasePaymentMethod.CASH, null);
 
         PurchaseOrderResponse received = purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
                 new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(10)))));
@@ -125,7 +119,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
 
     @Test
     void partlyPaidOnCredit_thenReceived_owesOnlyTheRest() {
-        PurchaseOrderResponse po = approvedPo(10, "100.00", PurchasePaymentMethod.CREDIT, "300.00");
+        PurchaseOrderResponse po = orderedPo(10, "100.00", PurchasePaymentMethod.CREDIT, "300.00");
 
         PurchaseOrderResponse received = purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
                 new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(10)))));
@@ -136,7 +130,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
 
     @Test
     void payingAfterReceipt_settlesThePo_andTheSupplierLedger() {
-        PurchaseOrderResponse po = approvedPo(10, "100.00", PurchasePaymentMethod.CREDIT, null);
+        PurchaseOrderResponse po = orderedPo(10, "100.00", PurchasePaymentMethod.CREDIT, null);
         purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
                 new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(10)))));
 
@@ -151,7 +145,7 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
 
     @Test
     void closingShort_owesOnlyForWhatArrived() {
-        PurchaseOrderResponse po = approvedPo(10, "100.00", PurchasePaymentMethod.CREDIT, "200.00");
+        PurchaseOrderResponse po = orderedPo(10, "100.00", PurchasePaymentMethod.CREDIT, "200.00");
         purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
                 new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(6)))));
 
@@ -165,9 +159,57 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
 
     @Test
     void prepaidSupplier_showsNothingOwed_andANegativeLedgerUntilStockArrives() {
-        approvedPo(10, "100.00", PurchasePaymentMethod.CASH, null);
+        orderedPo(10, "100.00", PurchasePaymentMethod.CASH, null);
 
         assertThat(ledger.getSupplierBalance(supplier.getId())).isEqualByComparingTo("-1000.00");
         assertThat(suppliers.findById(supplier.getId()).orElseThrow().getOutstandingBalance()).isEqualByComparingTo("0");
+    }
+
+    private PurchaseOrderResponse createWithReceiveNow(int qty, String receiveNow) {
+        return purchaseOrders.createOrder(new PurchaseOrderRequest(supplier.getId(), "test",
+                List.of(new PurchaseOrderItemRequest(oil.getId(), BigDecimal.valueOf(qty), new BigDecimal("100.00"), null,
+                        receiveNow == null ? null : new BigDecimal(receiveNow), "LOT-N", LocalDate.now().plusMonths(6), null)),
+                PurchasePaymentMethod.CREDIT, null), admin.getId());
+    }
+
+    @Test
+    void createdOrderIsOrdered_andReceivedLater() {
+        PurchaseOrderResponse po = createWithReceiveNow(10, null);
+        assertThat(po.status()).isEqualTo(PurchaseOrderStatus.ORDERED);
+        assertThat(inventories.findByProductIdAndLocationId(oil.getId(), locations.defaultLocation().getId())).isEmpty();
+
+        PurchaseOrderResponse received = purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
+                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.TEN))));
+        assertThat(received.status()).isEqualTo(PurchaseOrderStatus.RECEIVED);
+        assertThat(stock().getQuantity()).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void receiveNowAtCreate_fullReceiptMakesTheOrderReceived() {
+        PurchaseOrderResponse po = createWithReceiveNow(10, "10");
+        assertThat(po.status()).isEqualTo(PurchaseOrderStatus.RECEIVED);
+        assertThat(stock().getQuantity()).isEqualByComparingTo("10");
+        assertThat(ledger.getSupplierBalance(supplier.getId())).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void receiveNowAtCreate_partialLeavesTheRestToReceiveLater() {
+        PurchaseOrderResponse po = createWithReceiveNow(10, "4");
+        assertThat(po.status()).isEqualTo(PurchaseOrderStatus.PARTIALLY_RECEIVED);
+        assertThat(stock().getQuantity()).isEqualByComparingTo("4");
+
+        PurchaseOrderResponse rest = purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(
+                new ReceiveOrderRequest.ItemReceipt(po.items().get(0).id(), BigDecimal.valueOf(6)))));
+        assertThat(rest.status()).isEqualTo(PurchaseOrderStatus.RECEIVED);
+        assertThat(stock().getQuantity()).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void receiveNowAboveOrdered_isRejected_andNothingIsSaved() {
+        long before = purchaseOrders.listOrders(null, org.springframework.data.domain.PageRequest.of(0, 200)).getTotalElements();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> createWithReceiveNow(10, "11"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("only 10 ordered");
+        assertThat(purchaseOrders.listOrders(null, org.springframework.data.domain.PageRequest.of(0, 200)).getTotalElements())
+                .isEqualTo(before);
     }
 }

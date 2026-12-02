@@ -30,6 +30,11 @@ public class ProductResponse {
     private java.util.UUID unitId;
     /** SINGLE or VARIABLE (a header; its variations are the products sold). */
     private String productType;
+    private String subCategory;
+    private java.math.BigDecimal alertQuantity;
+    private Integer shelfLifeDays;
+    private java.math.BigDecimal weight;
+    private Boolean notForSelling;
     private java.util.UUID parentProductId;
     private String variationName;
     private String tags;

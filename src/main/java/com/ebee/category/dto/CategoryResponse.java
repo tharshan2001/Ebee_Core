@@ -11,4 +11,5 @@ public class CategoryResponse {
     private String name;
     private boolean active;
     private long productCount;
+    private java.util.List<String> subCategories = java.util.List.of();
 }

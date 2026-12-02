@@ -20,6 +20,7 @@ public interface ProductMapper {
     @Mapping(target = "parentProductId", ignore = true)
     @Mapping(target = "variationName", ignore = true)
     @Mapping(target = "productType", ignore = true)
+    @Mapping(target = "notForSelling", ignore = true)
     Product toEntity(ProductRequest request);
 
     @Mapping(target = "inventory", ignore = true)

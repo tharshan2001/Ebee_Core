@@ -70,6 +70,12 @@ public class ProductRequest {
     /** VARIABLE creates a header whose variations are added afterwards; default SINGLE. */
     private String productType;
 
+    private String subCategory;
+    private java.math.BigDecimal alertQuantity;
+    private Integer shelfLifeDays;
+    private java.math.BigDecimal weight;
+    private Boolean notForSelling;
+
     private String tags;
 
     private List<ProductSpecification> specifications;

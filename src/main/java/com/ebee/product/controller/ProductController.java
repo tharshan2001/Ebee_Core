@@ -62,6 +62,11 @@ public class ProductController {
             @RequestParam(value = "maxDiscountValue", required = false) BigDecimal maxDiscountValue,
             @RequestParam(value = "brand", required = false) String brand,
             @RequestParam(value = "taxRateId", required = false) java.util.UUID taxRateId,
+            @RequestParam(value = "subCategory", required = false) String subCategory,
+            @RequestParam(value = "alertQuantity", required = false) BigDecimal alertQuantity,
+            @RequestParam(value = "shelfLifeDays", required = false) Integer shelfLifeDays,
+            @RequestParam(value = "weight", required = false) BigDecimal weight,
+            @RequestParam(value = "notForSelling", required = false) Boolean notForSelling,
             @RequestParam(value = "tracksExpiry", required = false) Boolean tracksExpiry,
             @RequestParam(value = "productType", required = false) String productType,
             @RequestParam(value = "tags", required = false) String tags,
@@ -81,6 +86,11 @@ public class ProductController {
         request.setMaxDiscountValue(maxDiscountValue);
         request.setBrand(brand);
         request.setTaxRateId(taxRateId);
+        request.setSubCategory(subCategory);
+        request.setAlertQuantity(alertQuantity);
+        request.setShelfLifeDays(shelfLifeDays);
+        request.setWeight(weight);
+        request.setNotForSelling(notForSelling);
         request.setTracksExpiry(tracksExpiry);
         request.setTags(tags);
         if (specificationsJson != null && !specificationsJson.isBlank()) {
@@ -235,6 +245,11 @@ public class ProductController {
             @RequestParam(value = "maxDiscountValue", required = false) BigDecimal maxDiscountValue,
             @RequestParam(value = "brand", required = false) String brand,
             @RequestParam(value = "taxRateId", required = false) java.util.UUID taxRateId,
+            @RequestParam(value = "subCategory", required = false) String subCategory,
+            @RequestParam(value = "alertQuantity", required = false) BigDecimal alertQuantity,
+            @RequestParam(value = "shelfLifeDays", required = false) Integer shelfLifeDays,
+            @RequestParam(value = "weight", required = false) BigDecimal weight,
+            @RequestParam(value = "notForSelling", required = false) Boolean notForSelling,
             @RequestParam(value = "tracksExpiry", required = false) Boolean tracksExpiry,
             @RequestParam(value = "tags", required = false) String tags,
             @RequestParam(value = "specifications", required = false) String specificationsJson,
@@ -255,6 +270,11 @@ public class ProductController {
         request.setMaxDiscountFieldsSet(maxDiscountType != null || maxDiscountValue != null);
         request.setBrand(brand);
         request.setTaxRateId(taxRateId);
+        request.setSubCategory(subCategory);
+        request.setAlertQuantity(alertQuantity);
+        request.setShelfLifeDays(shelfLifeDays);
+        request.setWeight(weight);
+        request.setNotForSelling(notForSelling);
         request.setTracksExpiry(tracksExpiry);
         request.setTags(tags);
         if (specificationsJson != null && !specificationsJson.isBlank()) {

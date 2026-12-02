@@ -93,6 +93,27 @@ public class Product {
         }
     }
 
+    /** Optional sub-category of {@link #category}. */
+    @Column(name = "sub_category", length = 100)
+    private String subCategory;
+
+    /** Low-stock threshold, applied to every stock row of this product. */
+    @Column(name = "alert_quantity", precision = 14, scale = 3)
+    private BigDecimal alertQuantity;
+
+    /** Days a batch lasts; suggests an expiry date when stock is received without one. */
+    @Column(name = "shelf_life_days")
+    private Integer shelfLifeDays;
+
+    /** Weight of one stock unit, in kg. */
+    @Column(precision = 10, scale = 3)
+    private BigDecimal weight;
+
+    /** Raw materials and ingredients: bought and counted, never offered on orders. */
+    @Column(name = "not_for_selling", nullable = false)
+    @Builder.Default
+    private Boolean notForSelling = false;
+
     /** SINGLE (sold as is, or a variation) or VARIABLE (a header whose variations are sold). */
     @Column(name = "product_type", nullable = false, length = 10)
     @Builder.Default

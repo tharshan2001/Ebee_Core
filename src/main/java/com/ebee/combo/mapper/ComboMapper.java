@@ -15,6 +15,8 @@ import java.util.List;
 public interface ComboMapper {
 
     @Mapping(target = "comboPrice", expression = "java(combo.calculateComboPrice())")
+    @Mapping(target = "costTotal", expression = "java(combo.calculateCostTotal())")
+    @Mapping(target = "availableQuantity", ignore = true)
     @Mapping(target = "items", source = "combo.items")
     @Mapping(target = "rule", source = "combo.rule")
     ComboResponse toResponse(Combo combo);
@@ -25,6 +27,8 @@ public interface ComboMapper {
     @Mapping(target = "productName", source = "product.name")
     @Mapping(target = "productItemCode", source = "product.itemCode")
     @Mapping(target = "productPrice", source = "product.price")
+    @Mapping(target = "productCostPrice", source = "product.costPrice")
+    @Mapping(target = "availableStock", ignore = true)
     @Mapping(target = "lineTotal", expression = "java(item.getProduct().getPrice().multiply(item.getQuantity()).setScale(2, java.math.RoundingMode.HALF_UP))")
     ComboItemResponse toItemResponse(ComboItem item);
 

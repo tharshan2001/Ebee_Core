@@ -14,6 +14,13 @@ public class ComboResponse {
     private String name;
     private String description;
     private BigDecimal comboPrice;
+    private String itemCode;
+    /** The fixed price, or null when the price is the sum of the products' prices. */
+    private BigDecimal sellingPrice;
+    private BigDecimal profitPercent;
+    private BigDecimal costTotal;
+    /** How many of this combo current stock allows (default location), before any other orders. */
+    private BigDecimal availableQuantity;
     private Boolean isActive;
     private List<ComboItemResponse> items;
     private ComboRuleResponse rule;

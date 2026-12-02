@@ -39,6 +39,17 @@ public class Combo {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "item_code", length = 50)
+    private String itemCode;
+
+    /** Fixed price of the combo; null = the sum of its products' prices. */
+    @Column(name = "selling_price", precision = 10, scale = 2)
+    private BigDecimal sellingPrice;
+
+    /** The margin over cost the selling price was set from (informational). */
+    @Column(name = "profit_percent", precision = 7, scale = 2)
+    private BigDecimal profitPercent;
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;
@@ -66,12 +77,28 @@ public class Combo {
 
     @Transient
     public BigDecimal calculateComboPrice() {
+        if (sellingPrice != null) {
+            return sellingPrice.setScale(2, RoundingMode.HALF_UP);
+        }
         if (items == null || items.isEmpty()) {
             return BigDecimal.ZERO;
         }
         return items.stream()
                 .filter(ci -> ci.getProduct() != null)
                 .map(ci -> ci.getProduct().getPrice().multiply(ci.getQuantity()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** What the products in it cost us: Σ cost price × quantity. */
+    @Transient
+    public BigDecimal calculateCostTotal() {
+        if (items == null) {
+            return BigDecimal.ZERO;
+        }
+        return items.stream()
+                .filter(ci -> ci.getProduct() != null && ci.getProduct().getCostPrice() != null)
+                .map(ci -> ci.getProduct().getCostPrice().multiply(ci.getQuantity()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
     }

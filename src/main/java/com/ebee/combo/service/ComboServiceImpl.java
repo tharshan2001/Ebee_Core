@@ -35,6 +35,7 @@ public class ComboServiceImpl implements ComboService {
     private final ComboRepository comboRepository;
     private final ProductRepository productRepository;
     private final OrderItemRepository orderItemRepository;
+    private final com.ebee.inventory.service.InventoryService inventoryService;
     private final ComboMapper comboMapper;
 
     @Transactional
@@ -72,6 +73,7 @@ public class ComboServiceImpl implements ComboService {
                 .isActive(true)
                 .items(new ArrayList<>())
                 .build();
+        applyPricing(combo, request, null, null);
 
         for (ComboItemRequest itemReq : request.getItems()) {
             Product product = productMap.get(itemReq.getProductId());
@@ -104,7 +106,7 @@ public class ComboServiceImpl implements ComboService {
 
         Combo saved = comboRepository.save(combo);
         log.info("Created combo '{}' with {} items", saved.getName(), saved.getItems().size());
-        return comboMapper.toResponse(saved);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -145,6 +147,7 @@ public class ComboServiceImpl implements ComboService {
 
         existing.setName(request.getName());
         existing.setDescription(request.getDescription());
+        applyPricing(existing, request, existing.getId(), existing.getItemCode());
         existing.getItems().clear();
         comboRepository.flush();
 
@@ -183,7 +186,7 @@ public class ComboServiceImpl implements ComboService {
 
         Combo saved = comboRepository.save(existing);
         log.info("Updated combo '{}' (id={})", saved.getName(), saved.getId());
-        return comboMapper.toResponse(saved);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -207,40 +210,38 @@ public class ComboServiceImpl implements ComboService {
     @Override
     public Result<ComboResponse> getComboById(UUID id) {
         return comboRepository.findByIdWithDetails(id)
-                .map(combo -> Result.<ComboResponse>ok(comboMapper.toResponse(combo)))
+                .map(combo -> Result.<ComboResponse>ok(toResponse(combo)))
                 .orElseGet(() -> Result.<ComboResponse>notFound("Combo", "id", id));
     }
 
     @Transactional(readOnly = true)
     @Override
     public Page<ComboResponse> listActiveCombos(Pageable pageable) {
-        return comboRepository.findAllByIsActiveTrue(pageable).map(comboMapper::toResponse);
+        return toResponses(comboRepository.findAllByIsActiveTrue(pageable));
     }
 
     @Transactional(readOnly = true)
     @Override
     public Page<ComboResponse> listActiveCombos(String search, Pageable pageable) {
         if (search == null || search.isBlank()) {
-            return comboRepository.findAllByIsActiveTrue(pageable).map(comboMapper::toResponse);
+            return toResponses(comboRepository.findAllByIsActiveTrue(pageable));
         }
-        return comboRepository.findAllByIsActiveTrueAndNameContainingIgnoreCase(search.trim(), pageable)
-                .map(comboMapper::toResponse);
+        return toResponses(comboRepository.findAllByIsActiveTrueAndNameContainingIgnoreCase(search.trim(), pageable));
     }
 
     @Transactional(readOnly = true)
     @Override
     public Page<ComboResponse> listAllCombos(Pageable pageable) {
-        return comboRepository.findAll(pageable).map(comboMapper::toResponse);
+        return toResponses(comboRepository.findAll(pageable));
     }
 
     @Transactional(readOnly = true)
     @Override
     public Page<ComboResponse> listAllCombos(String search, Pageable pageable) {
         if (search == null || search.isBlank()) {
-            return comboRepository.findAll(pageable).map(comboMapper::toResponse);
+            return toResponses(comboRepository.findAll(pageable));
         }
-        return comboRepository.findByNameContainingIgnoreCase(search.trim(), pageable)
-                .map(comboMapper::toResponse);
+        return toResponses(comboRepository.findByNameContainingIgnoreCase(search.trim(), pageable));
     }
 
     private ComboResponse cloneCombo(Combo existing, ComboRequest request) {
@@ -270,8 +271,15 @@ public class ComboServiceImpl implements ComboService {
             }
         }
 
+        // The edited combo keeps its code; the retired one lets go of it.
+        String keptCode = request.getItemCode() == null || request.getItemCode().isBlank()
+                ? existing.getItemCode() : request.getItemCode().trim();
         existing.setIsActive(false);
+        if (keptCode != null && keptCode.equalsIgnoreCase(existing.getItemCode())) {
+            existing.setItemCode(null);
+        }
         comboRepository.save(existing);
+        comboRepository.flush();
 
         Combo clone = Combo.builder()
                 .name(request.getName())
@@ -279,6 +287,7 @@ public class ComboServiceImpl implements ComboService {
                 .isActive(true)
                 .items(new ArrayList<>())
                 .build();
+        applyPricing(clone, request, null, keptCode);
 
         for (ComboItemRequest itemReq : request.getItems()) {
             Product product = productMap.get(itemReq.getProductId());
@@ -312,7 +321,7 @@ public class ComboServiceImpl implements ComboService {
         Combo saved = comboRepository.save(clone);
         log.info("Cloned combo '{}' (id={}) → new combo '{}' (id={})",
                 existing.getName(), existing.getId(), saved.getName(), saved.getId());
-        return comboMapper.toResponse(saved);
+        return toResponse(saved);
     }
 
     private void validateRuleRequest(ComboRuleRequest ruleReq, Map<UUID, Product> productMap) {
@@ -340,5 +349,70 @@ public class ComboServiceImpl implements ComboService {
                 throw new IllegalArgumentException("PERCENTAGE discount cannot exceed 100");
             }
         }
+    }
+
+    /** Item code (own or generated), fixed selling price and margin from the request. */
+    private void applyPricing(Combo combo, ComboRequest request, UUID selfId, String currentCode) {
+        String code = request.getItemCode() == null || request.getItemCode().isBlank() ? currentCode : request.getItemCode().trim();
+        if (code == null || code.isBlank()) {
+            do {
+                code = String.format("ITM-%05d", productRepository.nextItemCodeNumber());
+            } while (codeTaken(code, selfId));
+        } else if (codeTaken(code, selfId)) {
+            throw new IllegalArgumentException("Item code already exists: " + code);
+        }
+        combo.setItemCode(code);
+        combo.setSellingPrice(request.getSellingPrice());
+        combo.setProfitPercent(request.getSellingPrice() == null ? null : request.getProfitPercent());
+    }
+
+    private boolean codeTaken(String code, UUID selfId) {
+        boolean combo = selfId == null
+                ? comboRepository.existsByItemCodeIgnoreCase(code)
+                : comboRepository.existsByItemCodeIgnoreCaseAndIdNot(code, selfId);
+        return combo || productRepository.existsByItemCodeIgnoreCase(code);
+    }
+
+    private ComboResponse toResponse(Combo combo) {
+        return toResponses(List.of(combo)).get(0);
+    }
+
+    private Page<ComboResponse> toResponses(Page<Combo> page) {
+        List<ComboResponse> out = toResponses(page.getContent());
+        return new org.springframework.data.domain.PageImpl<>(out, page.getPageable(), page.getTotalElements());
+    }
+
+    /** Responses with stock: one stock lookup for all the products involved. */
+    private List<ComboResponse> toResponses(List<Combo> combos) {
+        Set<UUID> ids = new java.util.HashSet<>();
+        for (Combo c : combos) {
+            c.getItems().forEach(i -> ids.add(i.getProduct().getId()));
+            if (c.getRule() != null && c.getRule().getFreeProduct() != null) {
+                ids.add(c.getRule().getFreeProduct().getId());
+            }
+        }
+        Map<UUID, java.math.BigDecimal> stock = inventoryService.availableByProduct(ids);
+        List<ComboResponse> out = new ArrayList<>();
+        for (Combo c : combos) {
+            ComboResponse r = comboMapper.toResponse(c);
+            java.math.BigDecimal canMake = null;
+            for (int i = 0; i < c.getItems().size(); i++) {
+                ComboItem ci = c.getItems().get(i);
+                java.math.BigDecimal have = stock.getOrDefault(ci.getProduct().getId(), java.math.BigDecimal.ZERO);
+                if (r.getItems() != null && i < r.getItems().size()) {
+                    r.getItems().get(i).setAvailableStock(have);
+                }
+                java.math.BigDecimal sets = have.divide(ci.getQuantity(), 0, java.math.RoundingMode.FLOOR);
+                canMake = canMake == null ? sets : canMake.min(sets);
+            }
+            if (c.getRule() != null && c.getRule().getFreeProduct() != null
+                    && c.getRule().getRuleType() == ComboRuleType.FREE_PRODUCT && canMake != null) {
+                canMake = canMake.min(stock.getOrDefault(c.getRule().getFreeProduct().getId(), java.math.BigDecimal.ZERO)
+                        .setScale(0, java.math.RoundingMode.FLOOR));
+            }
+            r.setAvailableQuantity(canMake == null ? java.math.BigDecimal.ZERO : canMake.max(java.math.BigDecimal.ZERO));
+            out.add(r);
+        }
+        return out;
     }
 }

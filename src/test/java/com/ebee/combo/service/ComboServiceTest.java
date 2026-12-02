@@ -47,6 +47,7 @@ class ComboServiceTest {
     @Mock private ProductRepository productRepository;
     @Mock private OrderItemRepository orderItemRepository;
     @Mock private ComboMapper comboMapper;
+    @Mock private com.ebee.inventory.service.InventoryService inventoryService;
 
     @InjectMocks private ComboServiceImpl comboService;
 

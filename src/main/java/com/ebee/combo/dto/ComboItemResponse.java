@@ -14,5 +14,8 @@ public class ComboItemResponse {
     private String productItemCode;
     private BigDecimal productPrice;
     private BigDecimal quantity;
+    private BigDecimal productCostPrice;
+    /** Stock of this product at the default location. */
+    private BigDecimal availableStock;
     private BigDecimal lineTotal;
 }

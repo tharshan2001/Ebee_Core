@@ -15,6 +15,15 @@ public class ComboRequest {
 
     private String description;
 
+    @jakarta.validation.constraints.Size(max = 50, message = "Item code must not exceed 50 characters")
+    private String itemCode;
+
+    /** Fixed selling price; omit for the sum of the products' prices. */
+    @jakarta.validation.constraints.DecimalMin(value = "0", message = "Selling price cannot be negative")
+    private java.math.BigDecimal sellingPrice;
+
+    private java.math.BigDecimal profitPercent;
+
     @NotEmpty(message = "Combo must contain at least one item")
     @Valid
     private List<ComboItemRequest> items;

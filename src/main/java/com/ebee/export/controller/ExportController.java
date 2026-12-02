@@ -81,6 +81,17 @@ public class ExportController {
         return file(format, () -> exports.orders(from, to, status));
     }
 
+    @GetMapping("/activity")
+    public ResponseEntity<byte[]> activity(
+            @RequestParam(required = false) String format,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "false") boolean includeGeneric) {
+        return file(format, () -> exports.activity(from, to, category, search, includeGeneric));
+    }
+
     private ResponseEntity<byte[]> file(String rawFormat, Supplier<TableFile> table) {
         Format format = Format.parse(rawFormat);
         TableFile t = table.get();

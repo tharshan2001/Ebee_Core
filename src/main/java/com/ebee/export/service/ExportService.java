@@ -1,5 +1,6 @@
 package com.ebee.export.service;
 
+import com.ebee.audit.enums.AuditCategory;
 import com.ebee.export.dto.TableFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -115,6 +116,47 @@ public class ExportService {
                         + "WHERE 1=1 " + f.sql + "ORDER BY o.created_at DESC, o.order_number LIMIT " + MAX_ROWS, f.args.toArray());
     }
 
+    public TableFile activity(LocalDate from, LocalDate to, String category, String search, boolean includeGeneric) {
+        Filter f = new Filter();
+        f.dateRange("CAST(a.created_at AS date)", from, to);
+        AuditCategory cat = AuditCategory.parse(category);
+        if (cat != null) {
+            List<String> actions = cat.actions().stream().map(Enum::name).toList();
+            List<String> types = List.copyOf(cat.entityTypes());
+            List<String> security = AuditCategory.securityActions().stream().map(Enum::name).toList();
+            StringBuilder cond = new StringBuilder("AND (");
+            List<Object> args = new ArrayList<>();
+            if (!actions.isEmpty()) {
+                cond.append("a.action IN (").append(marks(actions.size())).append(") OR ");
+                args.addAll(actions);
+            }
+            cond.append("a.entity_type IN (").append(marks(types.size())).append(")");
+            args.addAll(types);
+            if (cat != AuditCategory.SECURITY) {
+                cond.append(" AND a.action NOT IN (").append(marks(security.size())).append(")");
+                args.addAll(security);
+            }
+            cond.append(") ");
+            f.raw(cond.toString(), args);
+        }
+        if (search != null && !search.isBlank()) {
+            String like = "%" + search.trim().toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            f.raw("AND (LOWER(a.summary) LIKE ? OR LOWER(a.performed_by_email) LIKE ?) ", List.of(like, like));
+        }
+        if (!includeGeneric) {
+            f.raw("AND a.generic = FALSE ", List.of());
+        }
+        return table("activity",
+                List.of("Time", "Who", "Role", "Action", "What happened", "Record type", "Record id", "IP address"),
+                "SELECT a.created_at, COALESCE(a.performed_by_email, 'system'), a.performed_by_role, a.action, a.summary, "
+                        + "a.entity_type, a.entity_id, a.ip_address FROM audit_logs a WHERE 1=1 " + f.sql
+                        + "ORDER BY a.created_at DESC LIMIT " + MAX_ROWS, f.args.toArray());
+    }
+
+    private static String marks(int n) {
+        return String.join(", ", java.util.Collections.nCopies(n, "?"));
+    }
+
     private TableFile table(String name, List<String> headers, String sql, Object... args) {
         int columns = headers.size();
         List<List<Object>> rows = jdbc.query(sql, (ResultSet rs, int n) -> row(rs, columns), args);
@@ -160,6 +202,12 @@ public class ExportService {
             if (value != null && !value.isBlank()) {
                 add("AND " + column + " = ? ", value.trim());
             }
+        }
+
+        void raw(String part, List<Object> partArgs) {
+            sqlBuilder.append(part);
+            args.addAll(partArgs);
+            sql = sqlBuilder.toString();
         }
 
         private void add(String part, Object arg) {

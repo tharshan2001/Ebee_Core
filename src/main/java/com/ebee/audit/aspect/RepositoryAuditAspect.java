@@ -39,7 +39,7 @@ public class RepositoryAuditAspect {
             String summary = (isNew ? "Created " : "Updated ") + entityType + " " + entityId;
             auditing.set(true);
             try {
-                auditLogService.record(isNew ? AuditAction.CREATE : AuditAction.UPDATE,
+                auditLogService.recordGeneric(isNew ? AuditAction.CREATE : AuditAction.UPDATE,
                         entityType, entityId, summary);
             } catch (Exception e) {
                 log.warn("Failed to record audit log for {} {}: {}", entityType, entityId, e.getMessage());
@@ -63,7 +63,7 @@ public class RepositoryAuditAspect {
             String entityType = entity.getClass().getSimpleName();
             auditing.set(true);
             try {
-                auditLogService.record(AuditAction.DELETE, entityType, entityId,
+                auditLogService.recordGeneric(AuditAction.DELETE, entityType, entityId,
                         "Deleted " + entityType + " " + entityId);
             } catch (Exception e) {
                 log.warn("Failed to record audit log for {} {}: {}", entityType, entityId, e.getMessage());

@@ -47,6 +47,11 @@ public class AuditLog {
     @Column(name = "ip_address", length = 45)
     private String ipAddress;
 
+    /** True for rows written by the catch-all repository hook rather than by a service with a readable summary. */
+    @Builder.Default
+    @Column(name = "generic", nullable = false)
+    private boolean generic = false;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

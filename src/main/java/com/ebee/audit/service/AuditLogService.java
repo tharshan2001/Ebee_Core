@@ -2,6 +2,11 @@ package com.ebee.audit.service;
 
 import com.ebee.audit.entity.AuditLog;
 import com.ebee.audit.enums.AuditAction;
+import com.ebee.audit.enums.AuditCategory;
+import com.ebee.common.util.RequestUtils;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import com.ebee.audit.repository.AuditLogRepository;
 import com.ebee.common.security.SecurityService;
 import jakarta.persistence.criteria.Predicate;
@@ -29,6 +34,16 @@ public class AuditLogService {
 
     @Transactional
     public AuditLog record(AuditAction action, String entityType, UUID entityId, String summary) {
+        return write(action, entityType, entityId, summary, false);
+    }
+
+    /** Written by the repository hook: kept for completeness, hidden from the Activity page by default. */
+    @Transactional
+    public AuditLog recordGeneric(AuditAction action, String entityType, UUID entityId, String summary) {
+        return write(action, entityType, entityId, summary, true);
+    }
+
+    private AuditLog write(AuditAction action, String entityType, UUID entityId, String summary, boolean generic) {
         UUID performedBy;
         String performedByEmail;
         String performedByRole;
@@ -51,12 +66,33 @@ public class AuditLogService {
                 .performedBy(performedBy)
                 .performedByEmail(performedByEmail)
                 .performedByRole(performedByRole)
+                .ipAddress(currentClientIp())
+                .generic(generic)
                 .build();
         return auditLogRepository.save(log);
     }
 
+    private static String currentClientIp() {
+        try {
+            if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+                HttpServletRequest request = attrs.getRequest();
+                return RequestUtils.getClientIp(request);
+            }
+        } catch (RuntimeException e) {
+            // no request in scope (scheduled job, async listener)
+        }
+        return null;
+    }
+
     public Page<AuditLog> getLogs(String entityType, UUID entityId, AuditAction action,
                                    UUID performedBy, LocalDateTime startDate, LocalDateTime endDate,
+                                   int page, int size) {
+        return getLogs(entityType, entityId, action, performedBy, startDate, endDate, null, null, true, page, size);
+    }
+
+    public Page<AuditLog> getLogs(String entityType, UUID entityId, AuditAction action,
+                                   UUID performedBy, LocalDateTime startDate, LocalDateTime endDate,
+                                   AuditCategory category, String search, boolean includeGeneric,
                                    int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         Specification<AuditLog> spec = (root, query, cb) -> {
@@ -79,10 +115,34 @@ public class AuditLogService {
             if (endDate != null) {
                 predicates.add(cb.lessThanOrEqualTo(root.get("createdAt"), endDate));
             }
+            if (!includeGeneric) {
+                predicates.add(cb.isFalse(root.get("generic")));
+            }
+            if (category != null) {
+                predicates.add(categoryPredicate(category, root, cb));
+            }
+            if (search != null && !search.isBlank()) {
+                String like = "%" + search.trim().toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("summary")), like, '\\'),
+                        cb.like(cb.lower(root.get("performedByEmail")), like, '\\')));
+            }
             query.orderBy(cb.desc(root.get("createdAt")));
             return cb.and(predicates.toArray(new Predicate[0]));
         };
         return auditLogRepository.findAll(spec, pageable);
+    }
+
+    private static Predicate categoryPredicate(AuditCategory category, jakarta.persistence.criteria.Root<AuditLog> root,
+                                               jakarta.persistence.criteria.CriteriaBuilder cb) {
+        Predicate byAction = category.actions().isEmpty() ? cb.disjunction() : root.get("action").in(category.actions());
+        Predicate byType = root.get("entityType").in(category.entityTypes());
+        if (category == AuditCategory.SECURITY) {
+            return cb.or(byAction, byType);
+        }
+        // A sign-in is logged against a User but belongs to Security, not People.
+        Predicate notSecurity = cb.not(root.get("action").in(AuditCategory.securityActions()));
+        return cb.or(byAction, cb.and(byType, notSecurity));
     }
 
     public AuditLog getLog(UUID id) {

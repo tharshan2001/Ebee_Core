@@ -191,6 +191,10 @@ public class ProductServiceImpl implements ProductService {
         BigDecimal maxPrice = productRepository.findMaxActivePrice();
         stats.put("minPrice", minPrice != null ? minPrice : BigDecimal.ZERO);
         stats.put("maxPrice", maxPrice != null ? maxPrice : BigDecimal.ZERO);
+        // The admin product list's summary cards read these counts; the catalog reads the price range above.
+        stats.put("total", productRepository.count());
+        stats.put("active", productRepository.countByIsActiveTrue());
+        stats.put("lowStock", productRepository.countLowStockProducts());
         return stats;
     }
 

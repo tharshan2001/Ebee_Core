@@ -106,4 +106,18 @@ class ProductFieldsIntegrationTest extends AbstractIntegrationTest {
     private BigDecimal reorderLevel(UUID productId) {
         return jdbc.queryForObject("SELECT reorder_level FROM inventory WHERE product_id = ?", BigDecimal.class, productId);
     }
+
+    @Test
+    void productStats_countsProductsAndKeepsThePriceRange() {
+        var before = products.getProductStats();
+        ProductRequest r = request(category());
+        r.setPrice(new BigDecimal("999999.00"));
+        products.createProduct(r);
+
+        var after = products.getProductStats();
+        assertThat(((Number) after.get("total")).longValue()).isEqualTo(((Number) before.get("total")).longValue() + 1);
+        assertThat(((Number) after.get("active")).longValue()).isEqualTo(((Number) before.get("active")).longValue() + 1);
+        assertThat(after).containsKeys("lowStock", "minPrice", "maxPrice");
+        assertThat((BigDecimal) after.get("maxPrice")).isGreaterThanOrEqualTo(new BigDecimal("999999.00"));
+    }
 }

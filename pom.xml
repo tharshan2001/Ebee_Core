@@ -26,7 +26,7 @@
 		<spring-cloud.version>2026.0.0</spring-cloud.version>
 		<mapstruct.version>1.6.3</mapstruct.version>
 		<archunit.version>1.5.1</archunit.version>
-		<jjwt.version>0.12.6</jjwt.version>
+		<jjwt.version>0.13.0</jjwt.version>
 		<lombok.version>1.18.30</lombok.version>
 		<mockito.version>5.5.0</mockito.version>
 		<awssdk.version>2.20.0</awssdk.version>

@@ -159,12 +159,89 @@ public class PricingService {
         return unitRepository.findAllByOrderByNameAsc();
     }
 
+    /** How many products are counted in this unit. */
+    @Transactional(readOnly = true)
+    public long productCount(UUID unitId) {
+        return productRepository.countByUnitId(unitId);
+    }
+
     @Transactional
-    public Unit createUnit(String name) {
-        if (unitRepository.existsByNameIgnoreCase(name.trim())) {
-            throw new IllegalArgumentException("A unit named '" + name + "' already exists");
+    public Unit createUnit(String name, String shortName, UUID baseUnitId, BigDecimal multiplier) {
+        String n = name.trim();
+        if (unitRepository.existsByNameIgnoreCase(n)) {
+            throw new IllegalArgumentException("A unit named '" + n + "' already exists");
         }
-        return unitRepository.save(new Unit(name.trim()));
+        Unit unit = new Unit(n, cleanShortName(n, shortName));
+        applyBase(unit, baseUnitId, multiplier);
+        return unitRepository.save(unit);
+    }
+
+    @Transactional
+    public Unit updateUnit(UUID id, String name, String shortName, UUID baseUnitId, BigDecimal multiplier) {
+        Unit unit = unitRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Unit", "id", id));
+        String n = name.trim();
+        if (unitRepository.existsByNameIgnoreCaseAndIdNot(n, id)) {
+            throw new IllegalArgumentException("A unit named '" + n + "' already exists");
+        }
+        unit.setName(n);
+        unit.setShortName(cleanShortName(n, shortName));
+        applyBase(unit, baseUnitId, multiplier);
+        return unitRepository.save(unit);
+    }
+
+    /** A unit nobody uses can go; one on a product, a pack or as another unit's base cannot. */
+    @Transactional
+    public void deleteUnit(UUID id) {
+        Unit unit = unitRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Unit", "id", id));
+        if (productRepository.countByUnitId(id) > 0) {
+            throw new IllegalStateException("'" + unit.getName() + "' is used by products. Change those products first.");
+        }
+        if (productUnitRepository.existsByUnitId(id)) {
+            throw new IllegalStateException("'" + unit.getName() + "' is used as a pack on products. Remove those packs first.");
+        }
+        if (unitRepository.existsByBaseUnitId(id)) {
+            throw new IllegalStateException("'" + unit.getName() + "' is the base of another unit.");
+        }
+        unitRepository.delete(unit);
+    }
+
+    /** Set the unit a product's stock is counted in. */
+    @Transactional
+    public void setProductBaseUnit(UUID productId, UUID unitId) {
+        var product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product", "id", productId));
+        if (unitId != null) {
+            unitRepository.findById(unitId).orElseThrow(() -> new ResourceNotFoundException("Unit", "id", unitId));
+        }
+        product.setUnitId(unitId);
+        productRepository.save(product);
+    }
+
+    private static String cleanShortName(String name, String shortName) {
+        String s = shortName == null || shortName.isBlank() ? name : shortName.trim();
+        if (s.length() > 20) {
+            throw new IllegalArgumentException("Short name must be 20 characters or fewer");
+        }
+        return s;
+    }
+
+    private void applyBase(Unit unit, UUID baseUnitId, BigDecimal multiplier) {
+        if (baseUnitId == null && multiplier == null) {
+            unit.setBase(null, null);
+            return;
+        }
+        if (baseUnitId == null || multiplier == null || multiplier.signum() <= 0) {
+            throw new IllegalArgumentException("Choose the base unit and a multiplier above 0, or leave both empty");
+        }
+        if (unit.getId() != null && unit.getId().equals(baseUnitId)) {
+            throw new IllegalArgumentException("A unit cannot be its own base");
+        }
+        Unit base = unitRepository.findById(baseUnitId)
+                .orElseThrow(() -> new ResourceNotFoundException("Unit", "id", baseUnitId));
+        if (base.getBaseUnit() != null) {
+            throw new IllegalArgumentException("'" + base.getName() + "' is itself a multiple of another unit. Use that one as the base.");
+        }
+        unit.setBase(base, multiplier);
     }
 
     @Transactional(readOnly = true)

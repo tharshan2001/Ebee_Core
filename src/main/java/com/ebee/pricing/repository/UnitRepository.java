@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface UnitRepository extends JpaRepository<Unit, UUID> {
     List<Unit> findAllByOrderByNameAsc();
     boolean existsByNameIgnoreCase(String name);
+    boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);
+    boolean existsByBaseUnitId(UUID baseUnitId);
 }

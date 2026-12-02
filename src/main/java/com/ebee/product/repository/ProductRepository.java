@@ -17,6 +17,8 @@ import java.util.UUID;
 
 @Repository
 public interface ProductRepository extends JpaRepository<Product, UUID> {
+    long countByUnitId(UUID unitId);
+
 
     Optional<Product> findByItemCode(String itemCode);
 

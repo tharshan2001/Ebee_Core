@@ -17,7 +17,7 @@ import java.util.UUID;
 
 @Repository
 public interface ProductRepository extends JpaRepository<Product, UUID> {
-    List<Product> findByParentProductIdOrderByVariationNameAsc(UUID parentProductId);
+    List<Product> findByParentProductIdOrderByCreatedAtAscVariationNameAsc(UUID parentProductId);
 
     long countByUnitId(UUID unitId);
 

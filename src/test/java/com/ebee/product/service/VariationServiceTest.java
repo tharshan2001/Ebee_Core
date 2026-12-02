@@ -39,7 +39,7 @@ class VariationServiceTest {
         header.setCostPrice(new BigDecimal("900.00"));
         header.setProductType("VARIABLE");
         when(products.findById(header.getId())).thenReturn(Optional.of(header));
-        when(products.findByParentProductIdOrderByVariationNameAsc(header.getId())).thenReturn(List.of());
+        when(products.findByParentProductIdOrderByCreatedAtAscVariationNameAsc(header.getId())).thenReturn(List.of());
         when(products.nextItemCodeNumber()).thenReturn(7L, 8L, 9L);
         when(products.save(any(Product.class))).thenAnswer(i -> {
             Product p = i.getArgument(0);
@@ -72,7 +72,7 @@ class VariationServiceTest {
     void duplicateNamesAreRejected_evenAgainstExistingOnes() {
         Product existing = new Product();
         existing.setVariationName("Small");
-        when(products.findByParentProductIdOrderByVariationNameAsc(header.getId())).thenReturn(List.of(existing));
+        when(products.findByParentProductIdOrderByCreatedAtAscVariationNameAsc(header.getId())).thenReturn(List.of(existing));
 
         assertThatThrownBy(() -> service.addVariations(header.getId(), List.of(new VariationInput(" small ", null, null, null))))
                 .hasMessageContaining("already a variation");

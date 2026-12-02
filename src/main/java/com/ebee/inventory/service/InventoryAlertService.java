@@ -34,15 +34,20 @@ public class InventoryAlertService {
         String subject = "Low Stock Alert – " + productName;
         Map<String, String> p = new HashMap<>();
         p.put("productName", productName);
-        p.put("currentQty", String.valueOf(inventory.getQuantity()));
-        p.put("reorderLevel", String.valueOf(inventory.getReorderLevel()));
+        p.put("currentQty", plain(inventory.getQuantity()));
+        p.put("reorderLevel", plain(inventory.getReorderLevel()));
         List<User> admins = userRepository.findByRoleIn(List.of(ADMIN, SUPER_ADMIN));
         for (User admin : admins) {
             notificationPort.notifyUser(admin, subject, "low-stock-alert", p, Set.of());
             notificationPort.createInternalAlert(admin, subject,
-                    "Stock for %s is below reorder level. Current: %d, Reorder Level: %d".formatted(
-                            productName, inventory.getQuantity(), inventory.getReorderLevel()),
+                    "Stock for %s is below reorder level. Current: %s, Reorder Level: %s".formatted(
+                            productName, plain(inventory.getQuantity()), plain(inventory.getReorderLevel())),
                     AlertType.LOW_STOCK, inventory.getId(), "inventory");
         }
+    }
+
+    /** 12.500 shows as 12.5 and 10 as 10, never as 1E+1. */
+    private static String plain(java.math.BigDecimal n) {
+        return n.signum() == 0 ? "0" : n.stripTrailingZeros().toPlainString();
     }
 }

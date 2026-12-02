@@ -1,7 +1,6 @@
 package com.ebee.order.dto;
 
 import com.ebee.common.enums.DiscountType;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.Data;
@@ -12,7 +11,7 @@ import java.util.UUID;
 @Data
 public class OrderItemRequest {
 
-    @NotBlank(message = "Product item code is required")
+    /** Required unless comboId is set (see {@link #isItemIdentified()}). */
     private String productItemCode;
 
     @NotNull(message = "Quantity is required")
@@ -34,6 +33,12 @@ public class OrderItemRequest {
      * stock movements and pricing is derived from the combo's rule.
      */
     private UUID comboId;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @jakarta.validation.constraints.AssertTrue(message = "Product item code is required")
+    public boolean isItemIdentified() {
+        return comboId != null || (productItemCode != null && !productItemCode.isBlank());
+    }
 
     /**
      * When true and the combo has a FREE_PRODUCT rule, instead of adding the

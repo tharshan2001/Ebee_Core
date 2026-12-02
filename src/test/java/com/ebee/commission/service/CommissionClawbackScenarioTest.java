@@ -89,7 +89,7 @@ class CommissionClawbackScenarioTest {
 
     /** 10 units × 1,000 at 10% commission, CALCULATED with its ledger credit, like createOrder does. */
     private Commission newOrderWithCommission(String total, String rate) {
-        OrderItem item = OrderItem.builder().id(UUID.randomUUID()).quantity(10)
+        OrderItem item = OrderItem.builder().id(UUID.randomUUID()).quantity(BigDecimal.valueOf(10))
                 .unitPrice(new BigDecimal(total).divide(BigDecimal.TEN)).build();
         Order order = Order.builder().id(UUID.randomUUID()).orderNumber("JF-A-" + commissions.size())
                 .totalAmount(new BigDecimal(total)).items(new ArrayList<>(List.of(item))).build();
@@ -120,7 +120,7 @@ class CommissionClawbackScenarioTest {
     private void returnUnits(Commission c, int units) {
         Order order = c.getOrder();
         OrderItem item = order.getItems().get(0);
-        item.setReturnedQuantity(item.getReturnedQuantity() + units);
+        item.setReturnedQuantity(item.getReturnedQuantity().add(BigDecimal.valueOf(units)));
         order.setTotalAmount(order.getTotalAmount().subtract(item.getUnitPrice().multiply(BigDecimal.valueOf(units))));
     }
 

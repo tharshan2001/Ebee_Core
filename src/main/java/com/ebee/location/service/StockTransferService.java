@@ -130,7 +130,7 @@ public class StockTransferService {
         return t.getItems().stream().map(i -> i.getProduct().getId()).toList();
     }
 
-    private static List<Integer> quantities(StockTransfer t) {
+    private static List<BigDecimal> quantities(StockTransfer t) {
         return t.getItems().stream().map(StockTransferItem::getQuantity).toList();
     }
 

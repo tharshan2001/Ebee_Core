@@ -18,7 +18,8 @@ public class StockRequest {
     private UUID productId;
 
     @NotNull(message = "Quantity change is required")
-    private Integer quantityChange;
+    @jakarta.validation.constraints.Digits(integer = 11, fraction = 3)
+    private BigDecimal quantityChange;
 
     @NotNull(message = "Movement type is required")
     private StockMovementType movementType;

@@ -1,5 +1,6 @@
 package com.ebee.stock.entity;
 
+import java.math.BigDecimal;
 import com.ebee.inventory.entity.Inventory;
 import com.ebee.stock.enums.StockMovementType;
 import com.ebee.user.entity.User;
@@ -38,20 +39,20 @@ public class Stock {
     @JoinColumn(name = "created_by")
     private User createdBy;
 
-    @Column(name = "quantity_change", nullable = false)
-    private Integer quantityChange;
+    @Column(name = "quantity_change", nullable = false, precision = 14, scale = 3)
+    private BigDecimal quantityChange;
 
-    @Column(name = "quantity_before", nullable = false)
-    private Integer quantityBefore;
+    @Column(name = "quantity_before", nullable = false, precision = 14, scale = 3)
+    private BigDecimal quantityBefore;
 
-    @Column(name = "quantity_after", nullable = false)
-    private Integer quantityAfter;
+    @Column(name = "quantity_after", nullable = false, precision = 14, scale = 3)
+    private BigDecimal quantityAfter;
 
     @Column(name = "reserved_quantity_before")
-    private Integer reservedQuantityBefore;
+    private BigDecimal reservedQuantityBefore;
 
     @Column(name = "reserved_quantity_after")
-    private Integer reservedQuantityAfter;
+    private BigDecimal reservedQuantityAfter;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "movement_type", nullable = false)

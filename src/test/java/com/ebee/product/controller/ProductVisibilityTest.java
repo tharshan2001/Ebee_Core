@@ -57,7 +57,7 @@ class ProductVisibilityTest {
         when(productService.getProductById(id)).thenAnswer(call -> product());
         when(productService.getAllProductsPaginated(any(), any(), any()))
                 .thenAnswer(call -> new PageImpl<>(List.of(product())));
-        when(productService.searchProductsAdvanced(any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
+        when(productService.searchProductsAdvanced(any(), any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt()))
                 .thenAnswer(call -> new ProductSearchResponse(List.of(product()), false, 1, 1));
     }
 
@@ -67,12 +67,12 @@ class ProductVisibilityTest {
         p.setName("Kettle");
         p.setPrice(new BigDecimal("4500"));
         p.setCostPrice(new BigDecimal("3000"));
-        p.setTotalSold(12L);
+        p.setTotalSold(BigDecimal.valueOf(12));
         p.setTaxRateId(UUID.randomUUID());
         p.setMaxDiscountType("PERCENT");
         p.setMaxDiscountValue(new BigDecimal("10"));
         p.setInventory(InventoryResponse.builder()
-                .quantity(9).reservedQuantity(2).availableQuantity(7).reorderLevel(3)
+                .quantity(BigDecimal.valueOf(9)).reservedQuantity(BigDecimal.valueOf(2)).availableQuantity(BigDecimal.valueOf(7)).reorderLevel(BigDecimal.valueOf(3))
                 .averageCost(new BigDecimal("2900")).build());
         return p;
     }

@@ -100,7 +100,7 @@ class OrderSettlementLedgerScenarioTest {
     private Order createOrder(int units, String upfront) {
         Product product = Product.builder().id(UUID.randomUUID()).name("Widget").build();
         OrderItem item = OrderItem.builder().id(UUID.randomUUID()).product(product)
-                .quantity(units).unitPrice(bd("1000")).subtotal(bd("1000").multiply(BigDecimal.valueOf(units))).build();
+                .quantity(BigDecimal.valueOf(units)).unitPrice(bd("1000")).subtotal(bd("1000").multiply(BigDecimal.valueOf(units))).build();
         BigDecimal total = item.getSubtotal();
         Order order = Order.builder().id(UUID.randomUUID()).orderNumber("JF-A-TEST").customer(customer)
                 .totalAmount(total).items(new ArrayList<>(List.of(item))).build();
@@ -128,7 +128,7 @@ class OrderSettlementLedgerScenarioTest {
     }
 
     private OrderSettlementService.ReturnLine line(Order order, int qty) {
-        return new OrderSettlementService.ReturnLine(order.getItems().get(0), qty);
+        return new OrderSettlementService.ReturnLine(order.getItems().get(0), BigDecimal.valueOf(qty));
     }
 
     // ── cancellation ───────────────────────────────────────────────────
@@ -310,7 +310,7 @@ class OrderSettlementLedgerScenarioTest {
 
         settlement.returnLines(order, List.of(line(order, 1)), RefundChoice.REFUND, "Order return");
 
-        verify(inventoryService).returnStock(any(), eq(List.of(box.getProduct().getId())), eq(List.of(12)),
+        verify(inventoryService).returnStock(any(), eq(List.of(box.getProduct().getId())), eq(List.of(BigDecimal.valueOf(12))),
                 eq(List.of(new BigDecimal("50.0000"))), any(), any());
         assertThat(order.getTotalAmount()).isEqualByComparingTo("2000");  // money per box
         assertLedgerMatchesOrder(order);
@@ -325,21 +325,21 @@ class OrderSettlementLedgerScenarioTest {
         OrderItem item = order.getItems().get(0);
         UUID productId = item.getProduct().getId();
         var expiry = java.time.LocalDate.now().plusDays(45);
-        var l1 = new com.ebee.order.entity.OrderItemLot(item, productId, UUID.randomUUID(), "L1", expiry, 6, new BigDecimal("100"));
-        var l2 = new com.ebee.order.entity.OrderItemLot(item, productId, UUID.randomUUID(), "L2", expiry, 4, new BigDecimal("120"));
+        var l1 = new com.ebee.order.entity.OrderItemLot(item, productId, UUID.randomUUID(), "L1", expiry, BigDecimal.valueOf(6), new BigDecimal("100"));
+        var l2 = new com.ebee.order.entity.OrderItemLot(item, productId, UUID.randomUUID(), "L2", expiry, BigDecimal.valueOf(4), new BigDecimal("120"));
         org.mockito.Mockito.when(lotRepository.findByOrderItemIdOrderByCreatedAtAsc(item.getId())).thenReturn(List.of(l1, l2));
 
         settlement.returnLines(order, List.of(line(order, 5)), RefundChoice.REFUND, "Order return");
 
         var lots = org.mockito.ArgumentCaptor.forClass(List.class);
         var costs = org.mockito.ArgumentCaptor.forClass(List.class);
-        verify(inventoryService).returnStock(any(), eq(List.of(productId, productId)), eq(List.of(4, 1)),
+        verify(inventoryService).returnStock(any(), eq(List.of(productId, productId)), eq(List.of(BigDecimal.valueOf(4), BigDecimal.valueOf(1))),
                 costs.capture(), lots.capture(), any());
         assertThat(costs.getValue()).containsExactly(new BigDecimal("120"), new BigDecimal("100"));
         assertThat(((List<com.ebee.inventory.dto.LotInfo>) lots.getValue()))
                 .extracting(com.ebee.inventory.dto.LotInfo::lotNumber).containsExactly("L2", "L1");
-        assertThat(l2.getReturnedQuantity()).isEqualTo(4);
-        assertThat(l1.getReturnedQuantity()).isEqualTo(1);
+        assertThat(l2.getReturnedQuantity()).isEqualByComparingTo(BigDecimal.valueOf(4));
+        assertThat(l1.getReturnedQuantity()).isEqualByComparingTo(BigDecimal.valueOf(1));
     }
 
     // ── stock ──────────────────────────────────────────────────────────
@@ -349,10 +349,10 @@ class OrderSettlementLedgerScenarioTest {
         Product a = Product.builder().id(UUID.randomUUID()).name("A").build();
         Product b = Product.builder().id(UUID.randomUUID()).name("B").build();
         Combo combo = Combo.builder().id(UUID.randomUUID()).name("Pack").build();
-        combo.getItems().add(ComboItem.builder().product(a).quantity(2).build());
-        combo.getItems().add(ComboItem.builder().product(b).quantity(1).build());
+        combo.getItems().add(ComboItem.builder().product(a).quantity(BigDecimal.valueOf(2)).build());
+        combo.getItems().add(ComboItem.builder().product(b).quantity(BigDecimal.valueOf(1)).build());
         OrderItem comboLine = OrderItem.builder().id(UUID.randomUUID()).combo(combo)
-                .quantity(1).unitPrice(bd("2500")).subtotal(bd("2500")).build();
+                .quantity(BigDecimal.valueOf(1)).unitPrice(bd("2500")).subtotal(bd("2500")).build();
         Order order = Order.builder().id(UUID.randomUUID()).orderNumber("JF-A-COMBO").customer(customer)
                 .totalAmount(bd("2500")).items(new ArrayList<>(List.of(comboLine))).build();
         ledgerService.recordCustomerInvoice(customer.getId(), order.getId(), bd("2500"), "Order", null);
@@ -361,7 +361,7 @@ class OrderSettlementLedgerScenarioTest {
         settlement.cancel(order, RefundChoice.REFUND, true, "Order cancelled");
 
         // Combo components go back at the current average cost (null = not known per component).
-        verify(inventoryService).returnStock(any(), eq(List.of(a.getId(), b.getId())), eq(List.of(2, 1)),
+        verify(inventoryService).returnStock(any(), eq(List.of(a.getId(), b.getId())), eq(List.of(BigDecimal.valueOf(2), BigDecimal.valueOf(1))),
                 eq(java.util.Arrays.asList(null, null)), any(), any());
         assertLedgerMatchesOrder(order);
     }

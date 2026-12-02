@@ -30,9 +30,9 @@ public final class OrderItemSummaryBuilder {
         return order.getItems().stream()
                 .map(item -> {
                     String name = item.displayName();
-                    int qty = item.getQuantity();
+                    BigDecimal qty = item.getQuantity();
                     BigDecimal unitPrice = item.getUnitPrice();
-                    BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(qty));
+                    BigDecimal lineTotal = unitPrice.multiply(qty);
                     String discountInfo = "";
                     if (item.getDiscountType() != null
                             && item.getDiscountValue() != null
@@ -69,7 +69,7 @@ public final class OrderItemSummaryBuilder {
                             && item.getOriginalUnitPrice() != null) {
                         BigDecimal lineSavings = item.getOriginalUnitPrice()
                                 .subtract(item.getUnitPrice())
-                                .multiply(BigDecimal.valueOf(item.getQuantity()));
+                                .multiply(item.getQuantity());
                         String pct = "PERCENTAGE".equalsIgnoreCase(item.getDiscountType())
                                 ? discountValue.toPlainString() + "% off"
                                 : "LKR " + discountValue.toPlainString() + " off";
@@ -99,7 +99,7 @@ public final class OrderItemSummaryBuilder {
                             && item.getOriginalUnitPrice() != null) {
                         BigDecimal lineSavings = item.getOriginalUnitPrice()
                                 .subtract(item.getUnitPrice())
-                                .multiply(BigDecimal.valueOf(item.getQuantity()));
+                                .multiply(item.getQuantity());
                         String pct = "PERCENTAGE".equalsIgnoreCase(item.getDiscountType())
                                 ? discountValue.toPlainString() + "% off"
                                 : "LKR " + discountValue.toPlainString() + " off";
@@ -123,7 +123,7 @@ public final class OrderItemSummaryBuilder {
                     BigDecimal orig = i.getOriginalUnitPrice() != null
                             ? i.getOriginalUnitPrice()
                             : i.getUnitPrice();
-                    return orig.multiply(BigDecimal.valueOf(i.getQuantity()));
+                    return orig.multiply(i.getQuantity());
                 })
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }

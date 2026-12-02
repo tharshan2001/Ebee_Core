@@ -8,6 +8,6 @@ public interface ProductSalesProjection {
     String getProductName();
     String getItemCode();
     String getCategory();
-    Long getTotalQuantity();
+    java.math.BigDecimal getTotalQuantity();
     BigDecimal getTotalRevenue();
 }

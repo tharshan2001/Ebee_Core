@@ -129,7 +129,7 @@ class OrderServiceComboTest {
         // FIFO deduction returns one cost per stock row; default each row to 100.00 per unit.
         lenient().when(inventoryService.deductStockWithLots(any(), anyList(), anyList(), anyList())).thenAnswer(inv -> {
             java.util.List<java.util.UUID> ids = inv.getArgument(1);
-            java.util.List<Integer> qtys = inv.getArgument(2);
+            java.util.List<BigDecimal> qtys = inv.getArgument(2);
             java.util.List<java.util.List<com.ebee.inventory.dto.LotAllocation>> rows = new java.util.ArrayList<>();
             for (int r = 0; r < qtys.size(); r++) {
                 rows.add(java.util.List.of(new com.ebee.inventory.dto.LotAllocation(ids.get(r), null, qtys.get(r),
@@ -193,8 +193,8 @@ class OrderServiceComboTest {
                 .id(UUID.randomUUID())
                 .name("Hair Care Bundle")
                 .items(new ArrayList<>(List.of(
-                        ComboItem.builder().id(UUID.randomUUID()).product(product1).quantity(2).build(),
-                        ComboItem.builder().id(UUID.randomUUID()).product(product2).quantity(1).build()
+                        ComboItem.builder().id(UUID.randomUUID()).product(product1).quantity(BigDecimal.valueOf(2)).build(),
+                        ComboItem.builder().id(UUID.randomUUID()).product(product2).quantity(BigDecimal.valueOf(1)).build()
                 )))
                 .rule(null)
                 .build();
@@ -203,7 +203,7 @@ class OrderServiceComboTest {
                 .id(UUID.randomUUID())
                 .name("Bundle + Free Brush")
                 .items(new ArrayList<>(List.of(
-                        ComboItem.builder().id(UUID.randomUUID()).product(product1).quantity(1).build()
+                        ComboItem.builder().id(UUID.randomUUID()).product(product1).quantity(BigDecimal.valueOf(1)).build()
                 )))
                 .rule(ComboRule.builder()
                         .id(UUID.randomUUID())
@@ -216,8 +216,8 @@ class OrderServiceComboTest {
                 .id(UUID.randomUUID())
                 .name("Discounted Bundle")
                 .items(new ArrayList<>(List.of(
-                        ComboItem.builder().id(UUID.randomUUID()).product(product1).quantity(2).build(),
-                        ComboItem.builder().id(UUID.randomUUID()).product(product2).quantity(1).build()
+                        ComboItem.builder().id(UUID.randomUUID()).product(product1).quantity(BigDecimal.valueOf(2)).build(),
+                        ComboItem.builder().id(UUID.randomUUID()).product(product2).quantity(BigDecimal.valueOf(1)).build()
                 )))
                 .rule(ComboRule.builder()
                         .id(UUID.randomUUID())
@@ -283,7 +283,7 @@ class OrderServiceComboTest {
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
 
         OrderRequest request = buildComboRequest(combo.getId());
-        request.getItems().get(0).setQuantity(3);
+        request.getItems().get(0).setQuantity(BigDecimal.valueOf(3));
 
         orderService.createOrder(request);
 
@@ -291,12 +291,12 @@ class OrderServiceComboTest {
         Order saved = orderCaptor.getValue();
         assertThat(saved.getItems()).hasSize(1);
         OrderItem comboItem = saved.getItems().get(0);
-        assertThat(comboItem.getQuantity()).isEqualTo(3);
+        assertThat(comboItem.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(3));
         assertThat(comboItem.getUnitPrice()).isEqualByComparingTo(new BigDecimal("1750.00"));
         assertThat(comboItem.getSubtotal()).isEqualByComparingTo(new BigDecimal("5250.00"));
         assertThat(saved.getTotalAmount()).isEqualByComparingTo(new BigDecimal("5250.00"));
         // Components are 2 x product1 and 1 x product2, so three combos take 6 and 3.
-        verify(inventoryService).checkStockAvailability(any(), anyList(), org.mockito.ArgumentMatchers.eq(List.of(6, 3)));
+        verify(inventoryService).checkStockAvailability(any(), anyList(), org.mockito.ArgumentMatchers.eq(List.of(BigDecimal.valueOf(6), BigDecimal.valueOf(3))));
     }
 
     @Test
@@ -388,7 +388,7 @@ class OrderServiceComboTest {
                 .id(UUID.randomUUID()).name("Dead").isActive(false).build();
         Combo badCombo = Combo.builder()
                 .id(UUID.randomUUID()).name("Bad").items(new ArrayList<>(List.of(
-                        ComboItem.builder().id(UUID.randomUUID()).product(inactive).quantity(1).build()
+                        ComboItem.builder().id(UUID.randomUUID()).product(inactive).quantity(BigDecimal.valueOf(1)).build()
                 ))).build();
         when(comboRepository.findByIdWithDetails(badCombo.getId())).thenReturn(Optional.of(badCombo));
 
@@ -405,7 +405,7 @@ class OrderServiceComboTest {
                 .id(UUID.randomUUID()).name("Dead Free").isActive(false).build();
         Combo badFreeCombo = Combo.builder()
                 .id(UUID.randomUUID()).name("Bad Free").items(new ArrayList<>(List.of(
-                        ComboItem.builder().id(UUID.randomUUID()).product(product1).quantity(1).build()
+                        ComboItem.builder().id(UUID.randomUUID()).product(product1).quantity(BigDecimal.valueOf(1)).build()
                 ))).rule(ComboRule.builder()
                         .id(UUID.randomUUID())
                         .ruleType(ComboRuleType.FREE_PRODUCT)
@@ -448,11 +448,11 @@ class OrderServiceComboTest {
 
         OrderItemRequest regularItem = new OrderItemRequest();
         regularItem.setProductItemCode("PROD-001");
-        regularItem.setQuantity(1);
+        regularItem.setQuantity(BigDecimal.valueOf(1));
 
         OrderItemRequest comboItemReq = new OrderItemRequest();
         comboItemReq.setComboId(combo.getId());
-        comboItemReq.setQuantity(1);
+        comboItemReq.setQuantity(BigDecimal.valueOf(1));
 
         request.setItems(List.of(regularItem, comboItemReq));
 
@@ -472,19 +472,19 @@ class OrderServiceComboTest {
         when(productRepository.findByItemCodeIn(anyList())).thenReturn(List.of(product1));
         // Stock rows in order: [regular product1 ×3], [combo: product1 ×2], [combo: product2 ×1]
         when(inventoryService.deductStockWithLots(any(), anyList(), anyList(), anyList())).thenReturn(List.of(
-                List.of(new com.ebee.inventory.dto.LotAllocation(product1.getId(), null, 3, new BigDecimal("111.00"))),
-                List.of(new com.ebee.inventory.dto.LotAllocation(product1.getId(), null, 2, new BigDecimal("222.00"))),
-                List.of(new com.ebee.inventory.dto.LotAllocation(product2.getId(), null, 1, new BigDecimal("555.00")))));
+                List.of(new com.ebee.inventory.dto.LotAllocation(product1.getId(), null, BigDecimal.valueOf(3), new BigDecimal("111.00"))),
+                List.of(new com.ebee.inventory.dto.LotAllocation(product1.getId(), null, BigDecimal.valueOf(2), new BigDecimal("222.00"))),
+                List.of(new com.ebee.inventory.dto.LotAllocation(product2.getId(), null, BigDecimal.valueOf(1), new BigDecimal("555.00")))));
 
         OrderRequest request = new OrderRequest();
         request.setCustomerPhoneNumber("0771234567");
         request.setPaymentMethod(PaymentMethod.CASH);
         OrderItemRequest regularItem = new OrderItemRequest();
         regularItem.setProductItemCode("PROD-001");
-        regularItem.setQuantity(3);
+        regularItem.setQuantity(BigDecimal.valueOf(3));
         OrderItemRequest comboItemReq = new OrderItemRequest();
         comboItemReq.setComboId(combo.getId());
-        comboItemReq.setQuantity(1);
+        comboItemReq.setQuantity(BigDecimal.valueOf(1));
         request.setItems(List.of(regularItem, comboItemReq));
 
         orderService.createOrder(request);
@@ -506,7 +506,7 @@ class OrderServiceComboTest {
 
         OrderItemRequest item = new OrderItemRequest();
         item.setComboId(comboId);
-        item.setQuantity(1);
+        item.setQuantity(BigDecimal.valueOf(1));
         request.setItems(List.of(item));
 
         return request;

@@ -66,7 +66,7 @@ class ServerPagingIntegrationTest extends RealDatabaseTest {
         assertThat(dues.largestName()).isNotNull();
 
         var product = product("10.00");
-        inventory.recordPurchaseStocks(null, java.util.List.of(product.getId()), java.util.List.of(4),
+        inventory.recordPurchaseStocks(null, java.util.List.of(product.getId()), java.util.List.of(BigDecimal.valueOf(4)),
                 java.util.List.of(new BigDecimal("6.00")), java.util.List.of("in"));
         var stock = inventory.searchStock(product.getItemCode(), null, PageRequest.of(0, 5));
         assertThat(stock.getTotalElements()).isEqualTo(1);

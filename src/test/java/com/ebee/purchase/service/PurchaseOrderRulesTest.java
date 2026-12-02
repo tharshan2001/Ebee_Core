@@ -60,8 +60,8 @@ class PurchaseOrderRulesTest {
 
     private static PurchaseOrderItem item(int ordered, int received, String unitPrice, String unitTax) {
         PurchaseOrderItem i = new PurchaseOrderItem();
-        i.setQuantity(ordered);
-        i.setReceivedQuantity(received);
+        i.setQuantity(BigDecimal.valueOf(ordered));
+        i.setReceivedQuantity(BigDecimal.valueOf(received));
         i.setUnitPrice(new BigDecimal(unitPrice));
         i.setUnitTax(new BigDecimal(unitTax));
         return i;

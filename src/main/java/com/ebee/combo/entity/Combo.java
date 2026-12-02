@@ -71,7 +71,7 @@ public class Combo {
         }
         return items.stream()
                 .filter(ci -> ci.getProduct() != null)
-                .map(ci -> ci.getProduct().getPrice().multiply(BigDecimal.valueOf(ci.getQuantity())))
+                .map(ci -> ci.getProduct().getPrice().multiply(ci.getQuantity()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
     }

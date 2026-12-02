@@ -54,14 +54,14 @@ class CustomerDuesIntegrationTest extends RealDatabaseTest {
                 .city("Mannar").street("Main Street").country("Sri Lanka").build());
         customer = customerRepository.save(customer);
         oil = product("1000.00");
-        inventory.recordPurchaseStocks(null, List.of(oil.getId()), List.of(10), List.of(new BigDecimal("600.00")),
+        inventory.recordPurchaseStocks(null, List.of(oil.getId()), List.of(BigDecimal.valueOf(10)), List.of(new BigDecimal("600.00")),
                 List.of("Opening"));
     }
 
     private OrderResponse codOrder(int qty) {
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode(oil.getItemCode());
-        item.setQuantity(qty);
+        item.setQuantity(BigDecimal.valueOf(qty));
         OrderRequest request = new OrderRequest();
         request.setAgentCode(agent.getAgentCode());
         request.setCustomerPhoneNumber(customer.getPhoneNumber());
@@ -122,7 +122,7 @@ class CustomerDuesIntegrationTest extends RealDatabaseTest {
         orders.cancelOrder(order.getId(), new OrderSettlementRequest(RefundChoice.REFUND, "Customer changed mind"));
 
         assertThat(ledger.getCustomerBalance(customer.getId())).isEqualByComparingTo("0");
-        assertThat(inventory.getAvailableStock(oil.getId())).isEqualTo(10);
+        assertThat(inventory.getAvailableStock(oil.getId())).isEqualByComparingTo(BigDecimal.valueOf(10));
         assertBooksAgree();
     }
 

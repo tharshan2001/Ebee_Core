@@ -76,8 +76,8 @@ public class InventoryService {
                 .orElseGet(() -> inventoryRepository.save(Inventory.builder()
                         .product(product)
                         .location(location)
-                        .quantity(0)
-                        .reservedQuantity(0)
+                        .quantity(BigDecimal.ZERO)
+                        .reservedQuantity(BigDecimal.ZERO)
                         .averageCost(BigDecimal.ZERO)
                         .build()));
     }
@@ -100,7 +100,7 @@ public class InventoryService {
     }
 
     @Transactional
-    public InventoryResponse createInventory(UUID productId, Integer initialQuantity, Integer reorderLevel) {
+    public InventoryResponse createInventory(UUID productId, BigDecimal initialQuantity, BigDecimal reorderLevel) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "id", productId));
 
@@ -112,8 +112,8 @@ public class InventoryService {
         Inventory inventory = Inventory.builder()
                 .product(product)
                 .location(location)
-                .quantity(initialQuantity != null ? initialQuantity : 0)
-                .reservedQuantity(0)
+                .quantity(initialQuantity != null ? initialQuantity : BigDecimal.ZERO)
+                .reservedQuantity(BigDecimal.ZERO)
                 .reorderLevel(reorderLevel)
                 .build();
 
@@ -168,7 +168,7 @@ public class InventoryService {
     @Transactional
     public InventoryResponse adjustStock(StockRequest request) {
         Inventory inventory;
-        if (request.getQuantityChange() != null && request.getQuantityChange() > 0) {
+        if (request.getQuantityChange() != null && request.getQuantityChange().signum() > 0) {
             var location = locationService.resolve(request.getLocationId(), null);
             inventory = inventoryRepository.findByProductIdWithLock(request.getProductId(), location.getId())
                     .orElseGet(() -> ensureInventory(productRepository.findById(request.getProductId())
@@ -178,27 +178,27 @@ public class InventoryService {
             inventory = lockedInventoryAt(request.getProductId(), request.getLocationId());
         }
 
-        int quantityBefore = inventory.getQuantity();
-        int quantityAfter = quantityBefore + request.getQuantityChange();
+        BigDecimal quantityBefore = inventory.getQuantity();
+        BigDecimal quantityAfter = quantityBefore.add(request.getQuantityChange());
 
-        if (quantityAfter < 0) {
-            String msg = quantityBefore == 0
+        if (quantityAfter.signum() < 0) {
+            String msg = quantityBefore.signum() == 0
                     ? "Out of stock."
                     : "Insufficient stock. Current stock: " + quantityBefore;
             throw new IllegalArgumentException(msg);
         }
 
-        if (quantityAfter < inventory.getReservedQuantity()) {
+        if (quantityAfter.compareTo(inventory.getReservedQuantity()) < 0) {
             throw new IllegalArgumentException(
                     "Cannot reduce stock below reserved quantity. Reserved: "
                             + inventory.getReservedQuantity() + ", would leave: " + quantityAfter);
         }
 
-        int change = request.getQuantityChange();
-        if (change < 0) {
-            consumeFifoLayers(inventory, -change);
+        BigDecimal change = request.getQuantityChange();
+        if (change.signum() < 0) {
+            consumeFifoLayers(inventory, change.negate());
             recalculateAverageCost(inventory);
-        } else if (change > 0) {
+        } else if (change.signum() > 0) {
             BigDecimal unitCost = request.getUnitCost() != null
                     ? request.getUnitCost() : resolveReturnCost(inventory, null);
             addLayer(inventory, change, unitCost, new com.ebee.inventory.dto.LotInfo(request.getLotNumber(),
@@ -218,21 +218,21 @@ public class InventoryService {
 
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional
-    public StockResponse recordOrderStock(UUID productId, Integer quantity, StockMovementType movementType, String notes) {
+    public StockResponse recordOrderStock(UUID productId, BigDecimal quantity, StockMovementType movementType, String notes) {
         Inventory inventory = lockedInventoryAt(productId, null);
 
-        int quantityBefore = inventory.getQuantity();
-        int quantityChange = movementType == StockMovementType.OUT ? -quantity : quantity;
-        int quantityAfter = quantityBefore + quantityChange;
+        BigDecimal quantityBefore = inventory.getQuantity();
+        BigDecimal quantityChange = movementType == StockMovementType.OUT ? quantity.negate() : quantity;
+        BigDecimal quantityAfter = quantityBefore.add(quantityChange);
 
-        if (quantityAfter < 0) {
-            String msg = quantityBefore == 0
+        if (quantityAfter.signum() < 0) {
+            String msg = quantityBefore.signum() == 0
                     ? "Out of stock: " + inventory.getProduct().getName()
                     : "Insufficient stock for product: " + inventory.getProduct().getName();
             throw new IllegalArgumentException(msg);
         }
 
-        if (quantityAfter < inventory.getReservedQuantity()) {
+        if (quantityAfter.compareTo(inventory.getReservedQuantity()) < 0) {
             throw new IllegalArgumentException(
                     "Cannot reduce stock below reserved quantity for product: " + inventory.getProduct().getName()
                             + ". Reserved: " + inventory.getReservedQuantity() + ", would leave: " + quantityAfter);
@@ -261,13 +261,13 @@ public class InventoryService {
      * original cost.
      */
     @Transactional
-    public List<StockResponse> recordOrderStocks(List<UUID> productIds, List<Integer> quantities,
+    public List<StockResponse> recordOrderStocks(List<UUID> productIds, List<BigDecimal> quantities,
                                                   StockMovementType movementType, List<String> notes) {
         return recordOrderStocks(null, productIds, quantities, movementType, notes);
     }
 
     @Transactional
-    public List<StockResponse> recordOrderStocks(UUID locationId, List<UUID> productIds, List<Integer> quantities,
+    public List<StockResponse> recordOrderStocks(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                                   StockMovementType movementType, List<String> notes) {
         return applyMovements(locationId, productIds, quantities, movementType, notes, null, null);
     }
@@ -277,19 +277,19 @@ public class InventoryService {
      * (same order as the input). Used for order-line cost of goods.
      */
     @Transactional
-    public List<BigDecimal> deductStock(List<UUID> productIds, List<Integer> quantities, List<String> notes) {
+    public List<BigDecimal> deductStock(List<UUID> productIds, List<BigDecimal> quantities, List<String> notes) {
         return deductStock(null, productIds, quantities, notes);
     }
 
     /** FIFO deduction at a location (default when null), returning the cost consumed per row. */
     @Transactional
-    public List<BigDecimal> deductStock(UUID locationId, List<UUID> productIds, List<Integer> quantities, List<String> notes) {
+    public List<BigDecimal> deductStock(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities, List<String> notes) {
         return deductStock(locationId, StockMovementType.OUT, productIds, quantities, notes);
     }
 
     @Transactional
     public List<BigDecimal> deductStock(UUID locationId, StockMovementType type, List<UUID> productIds,
-                                        List<Integer> quantities, List<String> notes) {
+                                        List<BigDecimal> quantities, List<String> notes) {
         List<BigDecimal> lineCosts = new ArrayList<>();
         applyMovements(locationId, productIds, quantities, type, notes, null, lineCosts);
         return lineCosts;
@@ -300,13 +300,13 @@ public class InventoryService {
      * (null = use the current average cost).
      */
     @Transactional
-    public List<StockResponse> returnStock(List<UUID> productIds, List<Integer> quantities,
+    public List<StockResponse> returnStock(List<UUID> productIds, List<BigDecimal> quantities,
                                            List<BigDecimal> unitCosts, List<String> notes) {
         return returnStock(null, productIds, quantities, unitCosts, notes);
     }
 
     @Transactional
-    public List<StockResponse> returnStock(UUID locationId, List<UUID> productIds, List<Integer> quantities,
+    public List<StockResponse> returnStock(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                            List<BigDecimal> unitCosts, List<String> notes) {
         return addStock(locationId, StockMovementType.RETURN, productIds, quantities, unitCosts, notes);
     }
@@ -317,7 +317,7 @@ public class InventoryService {
      */
     @Transactional
     public List<List<com.ebee.inventory.dto.LotAllocation>> deductStockWithLots(UUID locationId, List<UUID> productIds,
-                                                                              List<Integer> quantities, List<String> notes) {
+                                                                              List<BigDecimal> quantities, List<String> notes) {
         List<List<com.ebee.inventory.dto.LotAllocation>> out = new ArrayList<>();
         applyMovements(locationId, productIds, quantities, StockMovementType.OUT, notes, null, null, null, out);
         return out;
@@ -325,7 +325,7 @@ public class InventoryService {
 
     /** Return stock as batches carrying the given lot details and unit costs (null entries = unknown). */
     @Transactional
-    public List<StockResponse> returnStock(UUID locationId, List<UUID> productIds, List<Integer> quantities,
+    public List<StockResponse> returnStock(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                            List<BigDecimal> unitCosts, List<com.ebee.inventory.dto.LotInfo> lots,
                                            List<String> notes) {
         return applyMovements(locationId, productIds, quantities, StockMovementType.RETURN, notes, unitCosts, lots,
@@ -334,7 +334,7 @@ public class InventoryService {
 
     /** Opening stock at a location: one batch per row at its cost, with optional lot / expiry. */
     @Transactional
-    public List<StockResponse> addOpeningStock(UUID locationId, List<UUID> productIds, List<Integer> quantities,
+    public List<StockResponse> addOpeningStock(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                                List<BigDecimal> unitCosts, List<com.ebee.inventory.dto.LotInfo> lots,
                                                List<String> notes) {
         List<StockResponse> results = applyMovements(locationId, productIds, quantities, StockMovementType.OPENING,
@@ -355,21 +355,21 @@ public class InventoryService {
     @Transactional(readOnly = true)
     public boolean hasAnyStockHistory(UUID productId) {
         return inventoryRepository.findAllByProductId(productId).stream()
-                .anyMatch(inv -> inv.getQuantity() > 0 || stockRepository.existsByInventoryId(inv.getId()));
+                .anyMatch(inv -> inv.getQuantity().signum() > 0 || stockRepository.existsByInventoryId(inv.getId()));
     }
 
     /** Whether a product already has stock (or ever had stock moved) at a location — opening stock is refused then. */
     @Transactional(readOnly = true)
     public boolean hasStockHistory(UUID productId, UUID locationId) {
         return inventoryRepository.findByProductIdAndLocationId(productId, loc(locationId))
-                .map(inv -> inv.getQuantity() > 0 || stockRepository.existsByInventoryId(inv.getId()))
+                .map(inv -> inv.getQuantity().signum() > 0 || stockRepository.existsByInventoryId(inv.getId()))
                 .orElse(false);
     }
 
     /** Inbound move (RETURN or TRANSFER_IN) at a location, each row at the given unit cost. */
     @Transactional
     public List<StockResponse> addStock(UUID locationId, StockMovementType type, List<UUID> productIds,
-                                        List<Integer> quantities, List<BigDecimal> unitCosts, List<String> notes) {
+                                        List<BigDecimal> quantities, List<BigDecimal> unitCosts, List<String> notes) {
         return applyMovements(locationId, productIds, quantities, type, notes, unitCosts, null);
     }
 
@@ -377,14 +377,14 @@ public class InventoryService {
         return t == StockMovementType.OUT || t == StockMovementType.TRANSFER_OUT;
     }
 
-    private List<StockResponse> applyMovements(UUID locationId, List<UUID> productIds, List<Integer> quantities,
+    private List<StockResponse> applyMovements(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                                StockMovementType movementType, List<String> notes,
                                                List<BigDecimal> returnUnitCosts, List<BigDecimal> lineCostsOut) {
         return applyMovements(locationId, productIds, quantities, movementType, notes, returnUnitCosts, null,
                 lineCostsOut, null);
     }
 
-    private List<StockResponse> applyMovements(UUID locationId, List<UUID> productIds, List<Integer> quantities,
+    private List<StockResponse> applyMovements(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                                StockMovementType movementType, List<String> notes,
                                                List<BigDecimal> returnUnitCosts,
                                                List<com.ebee.inventory.dto.LotInfo> inboundLots,
@@ -400,27 +400,27 @@ public class InventoryService {
 
         // Validate against the combined quantity per product (the same product can appear on several
         // lines, e.g. a regular item and inside a combo).
-        Map<UUID, Integer> netChange = new LinkedHashMap<>();
+        Map<UUID, BigDecimal> netChange = new LinkedHashMap<>();
         for (int i = 0; i < productIds.size(); i++) {
             UUID pid = productIds.get(i);
             if (!inventoryMap.containsKey(pid)) {
                 throw new ResourceNotFoundException("Inventory", "productId", pid);
             }
-            if (quantities.get(i) == null || quantities.get(i) <= 0) {
+            if (quantities.get(i) == null || quantities.get(i).signum() <= 0) {
                 throw new IllegalArgumentException("Quantity must be positive");
             }
-            int change = outbound ? -quantities.get(i) : quantities.get(i);
-            netChange.merge(pid, change, Integer::sum);
+            BigDecimal change = outbound ? quantities.get(i).negate() : quantities.get(i);
+            netChange.merge(pid, change, BigDecimal::add);
         }
-        for (Map.Entry<UUID, Integer> e : netChange.entrySet()) {
+        for (Map.Entry<UUID, BigDecimal> e : netChange.entrySet()) {
             Inventory inv = inventoryMap.get(e.getKey());
-            int projected = inv.getQuantity() + e.getValue();
-            if (projected < 0) {
+            BigDecimal projected = inv.getQuantity().add(e.getValue());
+            if (projected.signum() < 0) {
                 throw new IllegalArgumentException(
-                        (inv.getQuantity() == 0 ? "Out of stock: " : "Insufficient stock for product: ")
+                        (inv.getQuantity().signum() == 0 ? "Out of stock: " : "Insufficient stock for product: ")
                                 + inv.getProduct().getName());
             }
-            if (projected < inv.getReservedQuantity()) {
+            if (projected.compareTo(inv.getReservedQuantity()) < 0) {
                 throw new IllegalArgumentException(
                         "Cannot reduce stock below reserved quantity for product: " + inv.getProduct().getName()
                                 + ". Reserved: " + inv.getReservedQuantity() + ", would leave: " + projected);
@@ -430,10 +430,10 @@ public class InventoryService {
         List<StockResponse> results = new ArrayList<>();
         for (int i = 0; i < productIds.size(); i++) {
             Inventory inv = inventoryMap.get(productIds.get(i));
-            int qty = quantities.get(i);
-            int before = inv.getQuantity();
-            int change = outbound ? -qty : qty;
-            int after = before + change;
+            BigDecimal qty = quantities.get(i);
+            BigDecimal before = inv.getQuantity();
+            BigDecimal change = outbound ? qty.negate() : qty;
+            BigDecimal after = before.add(change);
 
             if (outbound) {
                 List<com.ebee.inventory.dto.LotAllocation> taken = consumeLayers(inv, qty);
@@ -461,69 +461,69 @@ public class InventoryService {
 
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional
-    public InventoryResponse reserveStock(UUID productId, Integer quantity) {
+    public InventoryResponse reserveStock(UUID productId, BigDecimal quantity) {
         Inventory inventory = lockedInventoryAt(productId, null);
 
-        int available = inventory.getQuantity() - inventory.getReservedQuantity();
-        if (available < quantity) {
-            String msg = available == 0
+        BigDecimal available = inventory.getQuantity().subtract(inventory.getReservedQuantity());
+        if (available.compareTo(quantity) < 0) {
+            String msg = available.signum() == 0
                     ? "Out of stock"
                     : "Insufficient available stock. Available: " + available;
             throw new IllegalArgumentException(msg);
         }
 
-        int reservedBefore = inventory.getReservedQuantity();
-        inventory.setReservedQuantity(reservedBefore + quantity);
+        BigDecimal reservedBefore = inventory.getReservedQuantity();
+        inventory.setReservedQuantity(reservedBefore.add(quantity));
         Inventory saved = inventoryRepository.save(inventory);
 
-        stockMovementRecorder.record(inventory, 0, inventory.getQuantity(), inventory.getQuantity(),
+        stockMovementRecorder.record(inventory, BigDecimal.ZERO, inventory.getQuantity(), inventory.getQuantity(),
                 StockMovementType.RESERVE, "Reserved " + quantity + " units",
-                reservedBefore, reservedBefore + quantity);
+                reservedBefore, reservedBefore.add(quantity));
 
         return inventoryMapper.toResponse(saved);
     }
 
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional
-    public InventoryResponse releaseReservedStock(UUID productId, Integer quantity) {
+    public InventoryResponse releaseReservedStock(UUID productId, BigDecimal quantity) {
         Inventory inventory = lockedInventoryAt(productId, null);
 
-        if (inventory.getReservedQuantity() < quantity) {
+        if (inventory.getReservedQuantity().compareTo(quantity) < 0) {
             throw new IllegalArgumentException("Cannot release more than reserved quantity");
         }
 
-        int reservedBefore = inventory.getReservedQuantity();
-        inventory.setReservedQuantity(reservedBefore - quantity);
+        BigDecimal reservedBefore = inventory.getReservedQuantity();
+        inventory.setReservedQuantity(reservedBefore.subtract(quantity));
         Inventory saved = inventoryRepository.save(inventory);
 
-        stockMovementRecorder.record(inventory, 0, inventory.getQuantity(), inventory.getQuantity(),
+        stockMovementRecorder.record(inventory, BigDecimal.ZERO, inventory.getQuantity(), inventory.getQuantity(),
                 StockMovementType.RELEASE, "Released " + quantity + " units",
-                reservedBefore, reservedBefore - quantity);
+                reservedBefore, reservedBefore.subtract(quantity));
 
         return inventoryMapper.toResponse(saved);
     }
 
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional
-    public InventoryResponse confirmOrderStock(UUID productId, Integer quantity) {
+    public InventoryResponse confirmOrderStock(UUID productId, BigDecimal quantity) {
         Inventory inventory = lockedInventoryAt(productId, null);
 
-        if (inventory.getReservedQuantity() < quantity) {
+        if (inventory.getReservedQuantity().compareTo(quantity) < 0) {
             throw new IllegalArgumentException("Insufficient reserved stock");
         }
 
-        int quantityBefore = inventory.getQuantity();
-        int reservedBefore = inventory.getReservedQuantity();
+        BigDecimal quantityBefore = inventory.getQuantity();
+        BigDecimal reservedBefore = inventory.getReservedQuantity();
 
         consumeFifoLayers(inventory, quantity);
         recalculateAverageCost(inventory);
 
-        inventory.setReservedQuantity(reservedBefore - quantity);
-        inventory.setQuantity(quantityBefore - quantity);
+        inventory.setReservedQuantity(reservedBefore.subtract(quantity));
+        inventory.setQuantity(quantityBefore.subtract(quantity));
 
         Inventory saved = inventoryRepository.save(inventory);
 
-        stockMovementRecorder.record(inventory, -quantity, quantityBefore, inventory.getQuantity(),
+        stockMovementRecorder.record(inventory, quantity.negate(), quantityBefore, inventory.getQuantity(),
                 StockMovementType.OUT, "Confirmed order: released " + quantity + " reserved units",
                 reservedBefore, inventory.getReservedQuantity());
 
@@ -532,18 +532,18 @@ public class InventoryService {
     }
 
     @Transactional(readOnly = true)
-    public boolean hasSufficientStock(UUID productId, Integer quantity) {
+    public boolean hasSufficientStock(UUID productId, BigDecimal quantity) {
         Inventory inventory = inventoryAt(productId, null);
         return inventory.hasSufficientStock(quantity);
     }
 
     @Transactional(readOnly = true)
-    public void checkStockAvailability(List<UUID> productIds, List<Integer> quantities) {
+    public void checkStockAvailability(List<UUID> productIds, List<BigDecimal> quantities) {
         checkStockAvailability(null, productIds, quantities);
     }
 
     @Transactional(readOnly = true)
-    public void checkStockAvailability(UUID locationId, List<UUID> productIds, List<Integer> quantities) {
+    public void checkStockAvailability(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities) {
         Map<UUID, Inventory> inventoryMap = inventoryRepository.findByProductIdInAndLocationId(productIds, loc(locationId))
                 .stream()
                 .collect(Collectors.toMap(inv -> inv.getProduct().getId(), Function.identity()));
@@ -553,9 +553,9 @@ public class InventoryService {
             if (inv == null) {
                 throw new ResourceNotFoundException("Inventory", "productId", productIds.get(i));
             }
-            if (inv.getQuantity() < quantities.get(i)) {
+            if (inv.getQuantity().compareTo(quantities.get(i)) < 0) {
                 throw new IllegalArgumentException(
-                        (inv.getQuantity() == 0 ? "Out of stock: " : "Insufficient stock for ")
+                        (inv.getQuantity().signum() == 0 ? "Out of stock: " : "Insufficient stock for ")
                                 + inv.getProduct().getName()
                                 + " (available: " + inv.getQuantity()
                                 + ", requested: " + quantities.get(i) + ")");
@@ -575,21 +575,21 @@ public class InventoryService {
 
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional
-    public List<StockResponse> recordPurchaseStocks(List<UUID> productIds, List<Integer> quantities,
+    public List<StockResponse> recordPurchaseStocks(List<UUID> productIds, List<BigDecimal> quantities,
                                                      List<BigDecimal> unitCosts, List<String> notes) {
         return recordPurchaseStocks(null, productIds, quantities, unitCosts, notes);
     }
 
     /** Receive purchased stock into a location (rows are created for products new to it). */
     @Transactional
-    public List<StockResponse> recordPurchaseStocks(UUID locationId, List<UUID> productIds, List<Integer> quantities,
+    public List<StockResponse> recordPurchaseStocks(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                                      List<BigDecimal> unitCosts, List<String> notes) {
         return recordPurchaseStocks(locationId, productIds, quantities, unitCosts, null, notes);
     }
 
     /** Receive purchased stock with lot / expiry details per row (required for products that track expiry). */
     @Transactional
-    public List<StockResponse> recordPurchaseStocks(UUID locationId, List<UUID> productIds, List<Integer> quantities,
+    public List<StockResponse> recordPurchaseStocks(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                                      List<BigDecimal> unitCosts, List<com.ebee.inventory.dto.LotInfo> lots,
                                                      List<String> notes) {
         Map<UUID, Inventory> inventoryMap = lockRows(productIds, locationId, true);
@@ -599,14 +599,14 @@ public class InventoryService {
             if (inv == null) {
                 throw new ResourceNotFoundException("Inventory", "productId", productIds.get(i));
             }
-            int change = quantities.get(i);
-            int projectedQuantity = inv.getQuantity() + change;
-            if (projectedQuantity < 0) {
+            BigDecimal change = quantities.get(i);
+            BigDecimal projectedQuantity = inv.getQuantity().add(change);
+            if (projectedQuantity.signum() < 0) {
                 throw new IllegalArgumentException(
-                        (inv.getQuantity() == 0 ? "Out of stock: " : "Insufficient stock for product: ")
+                        (inv.getQuantity().signum() == 0 ? "Out of stock: " : "Insufficient stock for product: ")
                                 + inv.getProduct().getName());
             }
-            if (projectedQuantity < inv.getReservedQuantity()) {
+            if (projectedQuantity.compareTo(inv.getReservedQuantity()) < 0) {
                 throw new IllegalArgumentException(
                         "Cannot reduce stock below reserved quantity for product: " + inv.getProduct().getName()
                                 + ". Reserved: " + inv.getReservedQuantity() + ", would leave: " + projectedQuantity);
@@ -616,10 +616,10 @@ public class InventoryService {
         List<StockResponse> results = new ArrayList<>();
         for (int i = 0; i < productIds.size(); i++) {
             Inventory inv = inventoryMap.get(productIds.get(i));
-            int qty = quantities.get(i);
+            BigDecimal qty = quantities.get(i);
             BigDecimal unitCost = unitCosts.get(i);
-            int before = inv.getQuantity();
-            int after = before + qty;
+            BigDecimal before = inv.getQuantity();
+            BigDecimal after = before.add(qty);
 
             InventoryLayer layer = new InventoryLayer(inv, qty, qty, unitCost, LocalDateTime.now());
             applyLot(layer, inv, lots != null ? lots.get(i) : null);
@@ -638,7 +638,7 @@ public class InventoryService {
     }
 
     @Transactional(readOnly = true)
-    public Integer getAvailableStock(UUID productId) {
+    public BigDecimal getAvailableStock(UUID productId) {
         Inventory inventory = inventoryAt(productId, null);
         return inventory.getAvailableQuantity();
     }
@@ -685,7 +685,7 @@ public class InventoryService {
                     l.getLotNumber(), l.getExpiryDate(),
                     java.time.temporal.ChronoUnit.DAYS.between(today, l.getExpiryDate()),
                     l.getRemainingQuantity(), l.getUnitCost(),
-                    l.getUnitCost().multiply(BigDecimal.valueOf(l.getRemainingQuantity())));
+                    l.getUnitCost().multiply(l.getRemainingQuantity()));
         }).toList();
     }
 
@@ -700,36 +700,36 @@ public class InventoryService {
                 ? inventoryLayerRepository.findExpiringByAtLocation(yesterday, locationId)
                 : inventoryLayerRepository.findExpiringBy(yesterday);
         int batches = 0;
-        int units = 0;
-        int kept = 0;
+        BigDecimal units = BigDecimal.ZERO;
+        BigDecimal kept = BigDecimal.ZERO;
         BigDecimal value = BigDecimal.ZERO;
         for (InventoryLayer layer : expired) {
             Inventory inv = inventoryRepository.findByProductIdWithLock(layer.getInventory().getProduct().getId(),
                     layer.getInventory().getLocation().getId()).orElse(layer.getInventory());
-            int removable = Math.min(layer.getRemainingQuantity(), inv.getQuantity() - inv.getReservedQuantity());
-            kept += layer.getRemainingQuantity() - Math.max(removable, 0);
-            if (removable <= 0) {
+            BigDecimal removable = layer.getRemainingQuantity().min(inv.getQuantity().subtract(inv.getReservedQuantity()));
+            kept = kept.add(layer.getRemainingQuantity().subtract(removable.max(BigDecimal.ZERO)));
+            if (removable.signum() <= 0) {
                 continue;
             }
-            int before = inv.getQuantity();
-            layer.setRemainingQuantity(layer.getRemainingQuantity() - removable);
+            BigDecimal before = inv.getQuantity();
+            layer.setRemainingQuantity(layer.getRemainingQuantity().subtract(removable));
             inventoryLayerRepository.save(layer);
-            inv.setQuantity(before - removable);
+            inv.setQuantity(before.subtract(removable));
             recalculateAverageCost(inv);
             inventoryRepository.save(inv);
-            stockMovementRecorder.record(inv, -removable, before, inv.getQuantity(), StockMovementType.EXPIRED,
+            stockMovementRecorder.record(inv, removable.negate(), before, inv.getQuantity(), StockMovementType.EXPIRED,
                     "Expired" + (layer.getLotNumber() != null ? " lot " + layer.getLotNumber() : "")
                             + " (expiry " + layer.getExpiryDate() + ")");
             inventoryAlertService.checkAndNotify(inv);
             batches++;
-            units += removable;
-            value = value.add(layer.getUnitCost().multiply(BigDecimal.valueOf(removable)));
+            units = units.add(removable);
+            value = value.add(layer.getUnitCost().multiply(removable));
         }
         return new com.ebee.inventory.dto.WriteOffResult(batches, units, value, kept);
     }
 
     /** Total cost of the batches consumed (see {@link #consumeLayers}). */
-    private BigDecimal consumeFifoLayers(Inventory inventory, int quantity) {
+    private BigDecimal consumeFifoLayers(Inventory inventory, BigDecimal quantity) {
         return consumeLayers(inventory, quantity).stream().map(com.ebee.inventory.dto.LotAllocation::cost)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -739,9 +739,9 @@ public class InventoryService {
      * Products that track expiry: earliest expiry first, expired batches skipped (never sold).
      * Other products: oldest received first (FIFO).
      */
-    private List<com.ebee.inventory.dto.LotAllocation> consumeLayers(Inventory inventory, int quantity) {
+    private List<com.ebee.inventory.dto.LotAllocation> consumeLayers(Inventory inventory, BigDecimal quantity) {
         List<InventoryLayer> layers = new ArrayList<>(inventoryLayerRepository
-                .findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(inventory.getId(), 0));
+                .findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(inventory.getId(), BigDecimal.ZERO));
         boolean byExpiry = inventory.getProduct() != null && inventory.getProduct().tracksExpiry();
         if (byExpiry) {
             java.time.LocalDate today = java.time.LocalDate.now();
@@ -750,30 +750,30 @@ public class InventoryService {
                     .thenComparing(InventoryLayer::getReceivedAt));
         }
 
-        int toConsume = quantity;
+        BigDecimal toConsume = quantity;
         List<com.ebee.inventory.dto.LotAllocation> taken = new ArrayList<>();
         for (InventoryLayer layer : layers) {
-            if (toConsume <= 0) break;
-            int consumable = Math.min(toConsume, layer.getRemainingQuantity());
-            layer.setRemainingQuantity(layer.getRemainingQuantity() - consumable);
+            if (toConsume.signum() <= 0) break;
+            BigDecimal consumable = toConsume.min(layer.getRemainingQuantity());
+            layer.setRemainingQuantity(layer.getRemainingQuantity().subtract(consumable));
             taken.add(new com.ebee.inventory.dto.LotAllocation(inventory.getProduct().getId(), layer, consumable,
                     layer.getUnitCost()));
-            toConsume -= consumable;
+            toConsume = toConsume.subtract(consumable);
         }
         inventoryLayerRepository.saveAll(layers);
 
-        if (toConsume > 0) {
+        if (toConsume.signum() > 0) {
             throw new IllegalArgumentException((byExpiry ? "Not enough unexpired stock for product: "
                     : "Insufficient stock layers for product: ") + inventory.getProduct().getName());
         }
         return taken;
     }
 
-    private void addLayer(Inventory inventory, int quantity, BigDecimal unitCost) {
+    private void addLayer(Inventory inventory, BigDecimal quantity, BigDecimal unitCost) {
         addLayer(inventory, quantity, unitCost, null);
     }
 
-    private void addLayer(Inventory inventory, int quantity, BigDecimal unitCost, com.ebee.inventory.dto.LotInfo lot) {
+    private void addLayer(Inventory inventory, BigDecimal quantity, BigDecimal unitCost, com.ebee.inventory.dto.LotInfo lot) {
         InventoryLayer layer = new InventoryLayer(inventory, quantity, quantity, unitCost, LocalDateTime.now());
         applyLot(layer, inventory, lot);
         inventoryLayerRepository.save(layer);
@@ -811,15 +811,15 @@ public class InventoryService {
      */
     private void recalculateAverageCost(Inventory inventory) {
         List<InventoryLayer> layers = inventoryLayerRepository
-                .findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(inventory.getId(), 0);
-        long units = 0;
+                .findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(inventory.getId(), BigDecimal.ZERO);
+        BigDecimal units = BigDecimal.ZERO;
         BigDecimal value = BigDecimal.ZERO;
         for (InventoryLayer layer : layers) {
-            units += layer.getRemainingQuantity();
-            value = value.add(layer.getUnitCost().multiply(BigDecimal.valueOf(layer.getRemainingQuantity())));
+            units = units.add(layer.getRemainingQuantity());
+            value = value.add(layer.getUnitCost().multiply(layer.getRemainingQuantity()));
         }
-        if (units > 0) {
-            inventory.setAverageCost(value.divide(BigDecimal.valueOf(units), 4, java.math.RoundingMode.HALF_UP));
+        if (units.signum() > 0) {
+            inventory.setAverageCost(value.divide(units, 4, java.math.RoundingMode.HALF_UP));
         }
     }
 

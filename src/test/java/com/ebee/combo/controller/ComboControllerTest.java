@@ -200,7 +200,7 @@ class ComboControllerTest {
 
         ComboItemRequest item = new ComboItemRequest();
         item.setProductId(UUID.randomUUID());
-        item.setQuantity(2);
+        item.setQuantity(BigDecimal.valueOf(2));
         request.setItems(List.of(item));
 
         return request;

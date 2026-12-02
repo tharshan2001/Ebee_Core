@@ -10,6 +10,6 @@ import java.math.BigDecimal;
 public class ProductByCategoryReport {
     private String category;
     private Long productCount;
-    private Long quantitySold;
+    private java.math.BigDecimal quantitySold;
     private BigDecimal revenue;
 }

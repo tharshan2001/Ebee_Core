@@ -1,5 +1,6 @@
 package com.ebee.inventory.repository;
 
+import java.math.BigDecimal;
 import com.ebee.inventory.entity.InventoryLayer;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,11 +20,11 @@ public interface InventoryLayerRepository extends JpaRepository<InventoryLayer, 
 
     Optional<InventoryLayer> findTopByInventoryIdOrderByReceivedAtDesc(UUID inventoryId);
 
-    List<InventoryLayer> findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(UUID inventoryId, int remainingQuantity);
+    List<InventoryLayer> findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(UUID inventoryId, BigDecimal remainingQuantity);
 
     List<InventoryLayer> findByInventoryIdIn(List<UUID> inventoryIds);
 
-    List<InventoryLayer> findByInventoryIdInAndRemainingQuantityGreaterThan(List<UUID> inventoryIds, int remainingQuantity);
+    List<InventoryLayer> findByInventoryIdInAndRemainingQuantityGreaterThan(List<UUID> inventoryIds, BigDecimal remainingQuantity);
 
     /** Value of stock on hand at cost: Σ remaining × unit cost (current, not as of a past date). */
     @org.springframework.data.jpa.repository.Query(

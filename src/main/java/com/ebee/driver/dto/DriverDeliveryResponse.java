@@ -104,7 +104,7 @@ public class DriverDeliveryResponse {
         private String productName;
         private String productItemCode;
         private String imageUrl;
-        private int quantity;
+        private BigDecimal quantity;
         private BigDecimal unitPrice;
         private BigDecimal subtotal;
 

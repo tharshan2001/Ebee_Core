@@ -106,13 +106,13 @@ class ImportFlowIntegrationTest extends RealDatabaseTest {
                 + ",Milk,Dairy " + suffix + ",10,true\n");
         StockRequest request = new StockRequest();
         request.setProductId(productRepository.findByItemCodeIgnoreCase("MILK-" + suffix).get(0).getId());
-        request.setQuantityChange(5);
+        request.setQuantityChange(BigDecimal.valueOf(5));
         request.setMovementType(StockMovementType.IN);
         request.setNotes("Count");
         request.setUnitCost(new BigDecimal("7.50"));
         request.setExpiryDate(LocalDate.now().plusMonths(6));
 
-        assertThat(inventory.adjustStock(request).getQuantity()).isEqualTo(5);
+        assertThat(inventory.adjustStock(request).getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(5));
     }
 
     @Test

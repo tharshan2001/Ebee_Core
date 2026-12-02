@@ -1,5 +1,6 @@
 package com.ebee.stock.dto;
 
+import java.math.BigDecimal;
 import com.ebee.stock.enums.StockMovementType;
 import lombok.Data;
 
@@ -13,9 +14,9 @@ public class StockResponse {
     private UUID productId;
     private String productName;
     private String productItemCode;
-    private Integer quantityChange;
-    private Integer quantityBefore;
-    private Integer quantityAfter;
+    private BigDecimal quantityChange;
+    private BigDecimal quantityBefore;
+    private BigDecimal quantityAfter;
     private Integer reservedQuantityBefore;
     private Integer reservedQuantityAfter;
     private StockMovementType movementType;

@@ -53,7 +53,7 @@ public class ProductVisibilityAdvice implements ResponseBodyAdvice<Object> {
     private void trimProduct(ProductResponse product, Authentication caller) {
         var inventory = product.getInventory();
         product.setInStock(inventory != null && inventory.getAvailableQuantity() != null
-                && inventory.getAvailableQuantity() > 0);
+                && inventory.getAvailableQuantity().signum() > 0);
 
         boolean signedIn = caller != null && caller.isAuthenticated()
                 && !(caller instanceof AnonymousAuthenticationToken);

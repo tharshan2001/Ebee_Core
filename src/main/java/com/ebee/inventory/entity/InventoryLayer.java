@@ -19,11 +19,11 @@ public class InventoryLayer {
     @JoinColumn(name = "inventory_id", nullable = false)
     private Inventory inventory;
 
-    @Column(nullable = false)
-    private Integer quantity;
+    @Column(nullable = false, precision = 14, scale = 3)
+    private BigDecimal quantity;
 
-    @Column(name = "remaining_quantity", nullable = false)
-    private Integer remainingQuantity;
+    @Column(name = "remaining_quantity", nullable = false, precision = 14, scale = 3)
+    private BigDecimal remainingQuantity;
 
     @Column(name = "unit_cost", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitCost;
@@ -46,7 +46,7 @@ public class InventoryLayer {
 
     public InventoryLayer() {}
 
-    public InventoryLayer(Inventory inventory, Integer quantity, Integer remainingQuantity, BigDecimal unitCost, LocalDateTime receivedAt) {
+    public InventoryLayer(Inventory inventory, BigDecimal quantity, BigDecimal remainingQuantity, BigDecimal unitCost, LocalDateTime receivedAt) {
         this.inventory = inventory;
         this.quantity = quantity;
         this.remainingQuantity = remainingQuantity;
@@ -58,10 +58,10 @@ public class InventoryLayer {
     public void setId(UUID id) { this.id = id; }
     public Inventory getInventory() { return inventory; }
     public void setInventory(Inventory inventory) { this.inventory = inventory; }
-    public Integer getQuantity() { return quantity; }
-    public void setQuantity(Integer quantity) { this.quantity = quantity; }
-    public Integer getRemainingQuantity() { return remainingQuantity; }
-    public void setRemainingQuantity(Integer remainingQuantity) { this.remainingQuantity = remainingQuantity; }
+    public BigDecimal getQuantity() { return quantity; }
+    public void setQuantity(BigDecimal quantity) { this.quantity = quantity; }
+    public BigDecimal getRemainingQuantity() { return remainingQuantity; }
+    public void setRemainingQuantity(BigDecimal remainingQuantity) { this.remainingQuantity = remainingQuantity; }
     public BigDecimal getUnitCost() { return unitCost; }
     public void setUnitCost(BigDecimal unitCost) { this.unitCost = unitCost; }
     public LocalDateTime getReceivedAt() { return receivedAt; }

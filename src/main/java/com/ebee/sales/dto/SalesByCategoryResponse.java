@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 public class SalesByCategoryResponse {
 
     private String category;
-    private Long totalQuantity;
+    private java.math.BigDecimal totalQuantity;
     private BigDecimal totalRevenue;
     private BigDecimal percentageOfTotal;
 }

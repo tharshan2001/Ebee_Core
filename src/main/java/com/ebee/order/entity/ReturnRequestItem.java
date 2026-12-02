@@ -36,8 +36,8 @@ public class ReturnRequestItem {
     @JoinColumn(name = "order_item_id", nullable = false)
     private OrderItem orderItem;
 
-    @Column(nullable = false)
-    private Integer quantity;
+    @Column(nullable = false, precision = 14, scale = 3)
+    private BigDecimal quantity;
 
     @Column(name = "unit_refund_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitRefundAmount;

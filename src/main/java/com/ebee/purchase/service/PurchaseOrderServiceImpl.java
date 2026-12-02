@@ -143,7 +143,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
         for (PurchaseOrderItemRequest itemRequest : request.items()) {
             Product product = productMap.get(itemRequest.productId());
-            BigDecimal subtotal = itemRequest.unitPrice().multiply(BigDecimal.valueOf(itemRequest.quantity()));
+            BigDecimal subtotal = itemRequest.unitPrice().multiply(itemRequest.quantity());
 
             PurchaseOrderItem item = new PurchaseOrderItem();
             item.setPurchaseOrder(order);
@@ -157,7 +157,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             BigDecimal unitTax = com.ebee.tax.service.TaxCalculator.taxOnNet(itemRequest.unitPrice(), rate);
             item.setTaxRate(unitTax.signum() > 0 ? rate : null);
             item.setUnitTax(unitTax);
-            BigDecimal lineTax = unitTax.multiply(BigDecimal.valueOf(itemRequest.quantity()));
+            BigDecimal lineTax = unitTax.multiply(itemRequest.quantity());
             taxTotal = taxTotal.add(lineTax);
             totalAmount = totalAmount.add(lineTax);
 
@@ -220,7 +220,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
         for (PurchaseOrderItemRequest itemRequest : request.items()) {
             Product product = productMap.get(itemRequest.productId());
-            BigDecimal subtotal = itemRequest.unitPrice().multiply(BigDecimal.valueOf(itemRequest.quantity()));
+            BigDecimal subtotal = itemRequest.unitPrice().multiply(itemRequest.quantity());
 
             PurchaseOrderItem item = new PurchaseOrderItem();
             item.setPurchaseOrder(order);
@@ -234,7 +234,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             BigDecimal unitTax = com.ebee.tax.service.TaxCalculator.taxOnNet(itemRequest.unitPrice(), rate);
             item.setTaxRate(unitTax.signum() > 0 ? rate : null);
             item.setUnitTax(unitTax);
-            BigDecimal lineTax = unitTax.multiply(BigDecimal.valueOf(itemRequest.quantity()));
+            BigDecimal lineTax = unitTax.multiply(itemRequest.quantity());
             taxTotal = taxTotal.add(lineTax);
             totalAmount = totalAmount.add(lineTax);
 
@@ -302,7 +302,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 .collect(Collectors.toMap(PurchaseOrderItem::getId, Function.identity()));
 
         List<UUID> productIds = new ArrayList<>();
-        List<Integer> quantities = new ArrayList<>();
+        List<BigDecimal> quantities = new ArrayList<>();
         List<BigDecimal> unitCosts = new ArrayList<>();
         List<com.ebee.inventory.dto.LotInfo> lots = new ArrayList<>();
         List<String> notes = new ArrayList<>();
@@ -316,17 +316,17 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 throw new ResourceNotFoundException("PurchaseOrderItem", "id", receipt.itemId());
             }
 
-            int alreadyReceived = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : 0;
-            int alreadyReturned = item.getReturnedQuantity() != null ? item.getReturnedQuantity() : 0;
-            int availableToReceive = item.getQuantity() - alreadyReceived - alreadyReturned;
+            BigDecimal alreadyReceived = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : BigDecimal.ZERO;
+            BigDecimal alreadyReturned = item.getReturnedQuantity() != null ? item.getReturnedQuantity() : BigDecimal.ZERO;
+            BigDecimal availableToReceive = item.getQuantity().subtract(alreadyReceived).subtract(alreadyReturned);
 
-            if (receipt.receivedQuantity() > availableToReceive) {
+            if (receipt.receivedQuantity().compareTo(availableToReceive) > 0) {
                 throw new IllegalArgumentException(
                         "Cannot receive " + receipt.receivedQuantity() + " of item " + item.getProduct().getName()
                                 + " — only " + availableToReceive + " remaining to receive");
             }
 
-            int newReceived = alreadyReceived + receipt.receivedQuantity();
+            BigDecimal newReceived = alreadyReceived.add(receipt.receivedQuantity());
             item.setReceivedQuantity(newReceived);
 
             productIds.add(item.getProduct().getId());
@@ -336,12 +336,12 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             lots.add(new com.ebee.inventory.dto.LotInfo(receipt.lotNumber(), receipt.expiryDate(), receipt.manufacturedDate()));
             notes.add("PO " + order.getPoNumber() + " - " + item.getProduct().getName());
 
-            BigDecimal receiptTax = item.getUnitTax().multiply(BigDecimal.valueOf(receipt.receivedQuantity()));
+            BigDecimal receiptTax = item.getUnitTax().multiply(receipt.receivedQuantity());
             receivedTax = receivedTax.add(receiptTax);
             // Owed to the supplier = net cost + input VAT.
-            receivedTotal = receivedTotal.add(uc.multiply(BigDecimal.valueOf(receipt.receivedQuantity()))).add(receiptTax);
+            receivedTotal = receivedTotal.add(uc.multiply(receipt.receivedQuantity())).add(receiptTax);
 
-            if (newReceived < item.getQuantity()) {
+            if (newReceived.compareTo(item.getQuantity()) < 0) {
                 allFullyReceived = false;
             }
         }
@@ -386,11 +386,11 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         BigDecimal receivedTotal = BigDecimal.ZERO;
         BigDecimal receivedTax = BigDecimal.ZERO;
         for (PurchaseOrderItem item : order.getItems()) {
-            int received = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : 0;
+            BigDecimal received = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : BigDecimal.ZERO;
             BigDecimal unit = item.getUnitPrice() != null ? item.getUnitPrice() : ZERO;
-            BigDecimal tax = item.getUnitTax().multiply(BigDecimal.valueOf(received));
+            BigDecimal tax = item.getUnitTax().multiply(received);
             receivedTax = receivedTax.add(tax);
-            receivedTotal = receivedTotal.add(unit.multiply(BigDecimal.valueOf(received))).add(tax);
+            receivedTotal = receivedTotal.add(unit.multiply(received)).add(tax);
         }
         if (order.getPaidAmount().compareTo(receivedTotal) > 0) {
             throw new IllegalArgumentException("Paid " + order.getPaidAmount() + " is more than the "
@@ -426,7 +426,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 .collect(Collectors.toMap(PurchaseOrderItem::getId, Function.identity()));
 
         List<UUID> productIds = new ArrayList<>();
-        List<Integer> quantities = new ArrayList<>();
+        List<BigDecimal> quantities = new ArrayList<>();
         List<String> notes = new ArrayList<>();
         BigDecimal returnTotal = BigDecimal.ZERO;
         BigDecimal returnTax = BigDecimal.ZERO;
@@ -438,17 +438,17 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 throw new ResourceNotFoundException("PurchaseOrderItem", "id", ret.itemId());
             }
 
-            int received = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : 0;
-            int alreadyReturned = item.getReturnedQuantity() != null ? item.getReturnedQuantity() : 0;
-            int availableToReturn = received - alreadyReturned;
+            BigDecimal received = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : BigDecimal.ZERO;
+            BigDecimal alreadyReturned = item.getReturnedQuantity() != null ? item.getReturnedQuantity() : BigDecimal.ZERO;
+            BigDecimal availableToReturn = received.subtract(alreadyReturned);
 
-            if (ret.returnQuantity() > availableToReturn) {
+            if (ret.returnQuantity().compareTo(availableToReturn) > 0) {
                 throw new IllegalArgumentException(
                         "Cannot return " + ret.returnQuantity() + " of item " + item.getProduct().getName()
                                 + " — only " + availableToReturn + " available to return");
             }
 
-            item.setReturnedQuantity(alreadyReturned + ret.returnQuantity());
+            item.setReturnedQuantity(alreadyReturned.add(ret.returnQuantity()));
 
             productIds.add(item.getProduct().getId());
             quantities.add(ret.returnQuantity());
@@ -456,12 +456,12 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             notes.add("PO " + order.getPoNumber() + " return - " + item.getProduct().getName() + " - " + reason);
 
             BigDecimal uc = item.getUnitPrice() != null ? item.getUnitPrice() : ZERO;
-            BigDecimal lineReturnTax = item.getUnitTax().multiply(BigDecimal.valueOf(ret.returnQuantity()));
+            BigDecimal lineReturnTax = item.getUnitTax().multiply(ret.returnQuantity());
             returnTax = returnTax.add(lineReturnTax);
-            returnTotal = returnTotal.add(uc.multiply(BigDecimal.valueOf(ret.returnQuantity()))).add(lineReturnTax);
+            returnTotal = returnTotal.add(uc.multiply(ret.returnQuantity())).add(lineReturnTax);
 
-            int newReturned = item.getReturnedQuantity();
-            if (newReturned < received) {
+            BigDecimal newReturned = item.getReturnedQuantity();
+            if (newReturned.compareTo(received) < 0) {
                 allFullyReturned = false;
             }
         }
@@ -553,7 +553,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         return String.format("%s%03d", prefix, count + 1);
     }
 
-    private void recordStockReceipt(UUID locationId, List<UUID> productIds, List<Integer> quantities,
+    private void recordStockReceipt(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                      List<BigDecimal> unitCosts, List<com.ebee.inventory.dto.LotInfo> lots,
                                      List<String> notes, String poNumber) {
         inventoryService.recordPurchaseStocks(locationId, productIds, quantities, unitCosts, lots, notes);

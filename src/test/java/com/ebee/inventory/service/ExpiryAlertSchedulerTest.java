@@ -14,7 +14,7 @@ class ExpiryAlertSchedulerTest {
 
     private static ExpiringStockResponse batch(long daysLeft, String value) {
         return new ExpiringStockResponse(UUID.randomUUID(), UUID.randomUUID(), "P", "P-1", null, "Main", "L",
-                LocalDate.now().plusDays(daysLeft), daysLeft, 5, BigDecimal.TEN, new BigDecimal(value));
+                LocalDate.now().plusDays(daysLeft), daysLeft, BigDecimal.valueOf(5), BigDecimal.TEN, new BigDecimal(value));
     }
 
     @Test

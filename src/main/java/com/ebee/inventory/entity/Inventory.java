@@ -45,14 +45,14 @@ public class Inventory {
 
     @Column(nullable = false)
     @Builder.Default
-    private Integer quantity = 0;
+    private BigDecimal quantity = BigDecimal.ZERO;
 
     @Column(name = "reserved_quantity", nullable = false)
     @Builder.Default
-    private Integer reservedQuantity = 0;
+    private BigDecimal reservedQuantity = BigDecimal.ZERO;
 
-    @Column(name = "reorder_level")
-    private Integer reorderLevel;
+    @Column(name = "reorder_level", precision = 14, scale = 3)
+    private BigDecimal reorderLevel;
 
     @Column(name = "average_cost", nullable = false, precision = 14, scale = 4)
     @Builder.Default
@@ -73,11 +73,11 @@ public class Inventory {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    public Integer getAvailableQuantity() {
-        return quantity - reservedQuantity;
+    public BigDecimal getAvailableQuantity() {
+        return quantity.subtract(reservedQuantity);
     }
 
-    public boolean hasSufficientStock(Integer requestedQuantity) {
-        return getAvailableQuantity() >= requestedQuantity;
+    public boolean hasSufficientStock(BigDecimal requestedQuantity) {
+        return getAvailableQuantity().compareTo(requestedQuantity) >= 0;
     }
 }

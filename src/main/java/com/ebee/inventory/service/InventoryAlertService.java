@@ -27,7 +27,7 @@ public class InventoryAlertService {
         if (inventory.getReorderLevel() == null) {
             return;
         }
-        if (inventory.getQuantity() > inventory.getReorderLevel()) {
+        if (inventory.getQuantity().compareTo(inventory.getReorderLevel()) > 0) {
             return;
         }
         String productName = inventory.getProduct().getName();

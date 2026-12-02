@@ -1,5 +1,6 @@
 package com.ebee.common.service;
 
+import java.math.BigDecimal;
 import com.ebee.common.config.PrintProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,7 +36,7 @@ class PrintTemplateServiceTest {
                 "orderNumber", "ORD-001",
                 "customerName", "John Doe",
                 "items", java.util.List.of(
-                        new com.ebee.order.dto.InvoiceData.LineItem("Product A", "PA-001", 2, new java.math.BigDecimal("100.00"), new java.math.BigDecimal("200.00"), null)
+                        new com.ebee.order.dto.InvoiceData.LineItem("Product A", "PA-001", BigDecimal.valueOf(2), new java.math.BigDecimal("100.00"), new java.math.BigDecimal("200.00"), null)
                 ),
                 "subtotal", new java.math.BigDecimal("200.00"),
                 "totalAmount", new java.math.BigDecimal("200.00")

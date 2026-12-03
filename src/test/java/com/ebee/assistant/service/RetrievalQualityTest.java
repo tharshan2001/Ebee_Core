@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Real embeddings against real questions ({@code assistant/retrieval-questions.txt}). Needs the model files,
- * so it runs only where ASSISTANT_EMBEDDING_DIR is set; CI skips it.
+ * so it runs only where ASSISTANT_EMBEDDING_DIR is set, as it is in CI.
  */
 @EnabledIfEnvironmentVariable(named = "ASSISTANT_EMBEDDING_DIR", matches = ".+")
 class RetrievalQualityTest {
@@ -46,7 +46,7 @@ class RetrievalQualityTest {
                     continue;
                 }
                 total++;
-                if (!hits.isEmpty() && expected.contains(AssistantService.preferred(hits).id())) {
+                if (!hits.isEmpty() && expected.contains(Ranking.preferred(hits).id())) {
                     top++;
                 } else {
                     misses.add(question + " -> " + found);

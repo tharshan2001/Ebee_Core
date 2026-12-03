@@ -4,7 +4,7 @@ title: Watching deliveries on the map
 route: /tracking
 summary: How to follow drivers and pinned orders live.
 keywords: live tracking, map, driver location, where driver
-about: see on a map where the vehicles are right now; follow a delivery van
+about: see on a map where the vehicles are right now; follow a delivery van; where is a driver's lorry right now
 related: page-tracking, page-drivers
 ---
 1. Open **Live Tracking** and check whether the feed says **Live** or **Offline**.

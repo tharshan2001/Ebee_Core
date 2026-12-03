@@ -1,0 +1,55 @@
+how can I enter a new shop's order|how|guide-place-order,page-quick-order
+a retailer phoned wanting 10 packets, what do I do|how|guide-place-order,page-quick-order
+how do I give a driver tomorrow's deliveries|how|guide-assign-trip,page-trips
+where is Kamal's lorry right now|how|page-tracking,guide-live-tracking,data-active-trips
+the shop settled their bill, where to record it|how|guide-customer-payment,page-customer-money
+we paid our vendor, how to mark it|how|guide-supplier-dues,page-supplier-dues
+how to give a new worker access to this system|how|guide-admin-users,page-admin-users
+block logins from unknown networks|how|guide-ip-whitelist,page-ip-whitelist
+change how much percentage agents earn|how|guide-commission-config,page-commission-config
+two packets leaked, remove them from inventory|how|guide-stock-adjustment,page-stock-adjustments
+move goods between warehouses|how|guide-stock-transfer,page-stock-transfers
+set up a gift pack of three items|how|guide-combos,page-combos
+add a 500g size for a product|how|guide-variations,page-variations,guide-catalog
+where do I change VAT rate|how|guide-vat,page-vat,page-settings
+print an account summary for a customer|how|guide-statements,page-statements
+remind me about a cheque date next week|how|guide-calendar,page-calendar
+close the accounts for November|how|guide-close-month,page-periods
+record electricity bill payment|how|guide-expense,page-expenses
+how to buy bottles from a supplier|how|guide-purchase,page-purchase-orders
+see ledger of a supplier|how|guide-ledgers,page-ledgers,guide-supplier-dues
+how mch stok do we hav|short|data-low-stock,page-stock,guide-stock
+expiry|short|page-expiry,data-expiring,guide-expiry
+drivers|short|page-drivers,guide-drivers
+new order|short|guide-place-order,page-quick-order,page-orders
+salary payment for agent|short|guide-commissions,page-commissions
+bank balnce|short|page-accounts,guide-bank-accounts,page-balance-check
+how much did we sell this week|data|data-sales
+any shops owing money|data|data-customers-owing
+what stock is almost finished|data|data-low-stock
+which products expire soon|data|data-expiring
+are any lorries out now|data|data-active-trips
+do I have claims to approve|data|data-expenses-waiting
+who should get commission paid today|data|data-commissions-ready
+today's income|data|data-sales
+register a new shop called Perera Stores|task|action-add-customer
+I want to put in a new item to sell|task|action-add-product
+we have a new vendor, save their details|task|action-add-supplier
+log 1500 rupees for tea|task|action-add-expense
+order 100 bottles from Lanka Glass for me|task|action-purchase
+what is honey good for|chat|none
+how do bees make honey|chat|none
+how can I improve my sleep|chat|none
+what should I cook tonight|chat|none
+explain what profit margin means|chat|none
+how do I motivate my sales team|chat|none
+what is the capital of Japan|chat|none
+my driver is always late, what should I say to him|chat|none
+suggest a name for a new product|chat|none
+I am tired today|chat|none
+how to negotiate with a supplier|chat|none
+can you tell me about Sri Lankan history|chat|none
+what is 15 percent of 2400|chat|none
+my favourite colour is green|chat|none
+why is the sky blue|chat|none
+thank you so much for your help|chat|none

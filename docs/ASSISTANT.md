@@ -13,12 +13,15 @@ task cancelled?    -> "continue" picks it up; anything else is handled as below,
 otherwise          -> "who are you", "what can you do": a fixed answer
                    -> greeting, or asking for writing, translation or tips: the model talks
                    -> order or phone number: direct lookup
-                   -> search by meaning (all-MiniLM-L6-v2, in memory) over pages, guides, live answers, tasks
-                        best match scores 0.5 or more, or an "add ..." request that finds a task:
-                          guide/page  -> shown, the model words an answer from it
+                   -> search by meaning (all-MiniLM-L6-v2, in memory) over pages, guides, live answers, tasks;
+                      the kind of question counts too ("how" suits a guide, "how much" or "which" figures,
+                      "add / register / record" a task)
+                        clear match:
+                          guide/page  -> shown as written (the model never rewords it)
                           live answer -> read through existing services; figures never go to the model
-                          task        -> conversation starts
-                        looser or no match:
+                          task        -> conversation starts, only if doing something was asked for
+                        unsure        -> up to three choices, plus "just chat"; the pick is sent back as `choice`
+                        nothing near:
                           "and ...", "what about ..." after a question about figures -> those figures again
                           anything else -> the model talks freely, labelled "not from Ebee"
 ```
@@ -27,13 +30,13 @@ otherwise          -> "who are you", "what can you do": a fixed answer
 |---|---|
 | HTTP, ADMIN only | `controller/AssistantController`, `AssistantActionController` |
 | Streaming | `POST /api/assistant/chat/stream`: one JSON object a line, `{"text": ...}` (the reply so far) then `{"reply": ...}` |
-| Routing a message | `service/AssistantService` |
+| Routing a message | `service/AssistantService`, `service/Ranking` (show, ask or talk; thresholds) |
 | Collecting values and corrections | `service/TaskConversation`, `service/ValueExtractor` |
 | Tasks | `actions.json`, `service/task/*` |
 | Preview, approve, reject | `service/ActionService`, table `assistant_actions` |
 | Live answers | `answers.json`, `service/LiveAnswers`, `service/live/*` |
 | Search and model | `service/KnowledgeIndex`, `OnnxEmbeddingModel`, `AnswerWriter` |
-| Model instructions | `prompts/guidelines.md` (from a passage), `prompts/chat.md` (free talk) |
+| Model instructions | `prompts/chat.md` (free talk) |
 
 ## Tasks
 
@@ -90,18 +93,18 @@ are missing, search turns off and the rest of Ebee still works.
 
 ## Guidelines for AI behaviour
 
-The model's own rules are in `prompts/guidelines.md`. Keep them short: the model has a 2048-token window.
+The model's rules are in `prompts/chat.md`. Keep them short: the model has a 2048-token window.
 Rules the **code** must enforce, because a small model cannot be relied on:
 
 - Permissions and visibility are decided in Java before anything reaches the model.
-- Only the retrieved guide and the user's question are sent for a guide; free talk sends the question and the
-  earlier lines above. No business records or user details are added; whatever the user types, including a name
-  or number, is part of what is sent.
+- Written guides are shown as written. The model does not reword them: tested on 3 Dec 2026, it told an admin to
+  add unknown addresses to the IP whitelist, and passed the checks of the time.
+- Free talk sends the question and the earlier lines above. No business records or user details are added;
+  whatever the user types, including a name or number, is part of what is sent. So is the opening message of a
+  task, to pick values out of it.
 - Questions are not logged.
-- The model's text is plain text. It is never run, rendered as HTML, or used to choose a link or action.
-- Answers worded from a guide are dropped if they have new numbers, links or mostly unsupported words. This
-  check is rough: always show the written guide beside the answer. Free talk cannot be checked; only links are
-  refused.
+- The model's text is plain text. It is never run, rendered as HTML, or used to choose a link or action. Free
+  talk cannot be checked; only links are refused.
 - At most 8 model calls a minute (MyLLM allows 10 per key), no retries.
 - Anything that changes data needs a separate design with a preview and an explicit approval. Never a tool
   the model can call by itself.
@@ -114,22 +117,20 @@ Rules the **code** must enforce, because a small model cannot be relied on:
 - A new admin page gets an entry in `pages.json` and at least one guide in its `related` list, so every screen
   can answer "how do I…" without falling back to free chat.
 
-## Checking retrieval
+## Checking retrieval and routing
 
 ```
-ASSISTANT_EMBEDDING_DIR=/path/to/all-MiniLM-L6-v2 ./mvnw test -Dtest=RetrievalQualityTest
+ASSISTANT_EMBEDDING_DIR=/path/to/all-MiniLM-L6-v2 ./mvnw test -Dtest='*QualityTest'
 ```
 
-CI downloads the model files and runs it. Measured on 3 Dec 2026, after adding a page and guide for every
-admin screen:
+CI downloads the model files and runs both. `RoutingQualityTest` is the one to read: it sends English questions
+through the real routing. Measured on 3 Dec 2026:
 
-| Questions | Right entry first | In the first three |
-|---|---|---|
-| `retrieval-questions.txt` (the content was tuned against these) | 92/92 | 92/92 |
-| 14 questions written beforehand and not tuned against | 9/14 | 12/14 |
+| Questions | Right | Offered as a choice | Wrong or missed | Chat opened something |
+|---|---|---|---|---|
+| `routing-questions.txt` (39 admin, 16 chat; tuned on) | 29 (was 20) | 7 | 3 | 2 (was 5) |
+| `routing-holdout.txt` (28 admin, 10 chat; never tuned on) | 24 (was 25) | 1 | 3 | 0 (was 0) |
 
-The second row is the realistic one.
-
-After live answers were added, the answer actually shown was right for 38/38 questions in
-`retrieval-questions.txt`, again tuned against, and all 4 unrelated questions were refused. The untuned set has
-been looked at since, so write new questions before trusting a fresh figure.
+The held-out questions were worded closer to the guides and already scored well, so they show no gain, only that
+little was lost. Do not tune on them. `RetrievalQualityTest` (`retrieval-questions.txt`) scores search alone, on
+questions the content was written against, and flatters it.

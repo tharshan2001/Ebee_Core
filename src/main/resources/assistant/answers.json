@@ -68,7 +68,8 @@
     ],
     "about": [
       "what are we running short of",
-      "which products need to be restocked"
+      "which products need to be restocked",
+      "which goods are nearly used up"
     ],
     "related": [
       "page-stock",
@@ -127,7 +128,8 @@
     ],
     "about": [
       "which drivers are out right now",
-      "how are the current delivery runs going"
+      "how are the current delivery runs going",
+      "are any vehicles out delivering at the moment"
     ],
     "related": [
       "page-trips",

@@ -58,10 +58,32 @@ jobs:
           SUPER_ADMIN_PASSWORD=TestAdmin@123
           EOF
 
+      - name: Cache assistant embedding model
+        id: assistant-model
+        uses: actions/cache@v4
+        with:
+          path: .assistant-model
+          key: assistant-all-MiniLM-L6-v2-e3dde332c13808c718680e7bf74a574e7e5d06f55bd6e1527e51509dcb8206f3
+
+      - name: Download assistant embedding model
+        if: steps.assistant-model.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .assistant-model
+          base=https://raw.githubusercontent.com/spring-projects/spring-ai/v1.1.8/models/spring-ai-transformers/src/main/resources/onnx/all-MiniLM-L6-v2
+          curl -fsSL "$base/tokenizer.json" -o .assistant-model/tokenizer.json
+          href=$(curl -fsSL -X POST https://github.com/spring-projects/spring-ai.git/info/lfs/objects/batch \
+            -H 'Accept: application/vnd.git-lfs+json' \
+            -H 'Content-Type: application/vnd.git-lfs+json' \
+            -d '{"operation":"download","transfers":["basic"],"objects":[{"oid":"e3dde332c13808c718680e7bf74a574e7e5d06f55bd6e1527e51509dcb8206f3","size":90387630}]}' \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["objects"][0]["actions"]["download"]["href"])')
+          curl -fsSL "$href" -o .assistant-model/model.onnx
+          echo "e3dde332c13808c718680e7bf74a574e7e5d06f55bd6e1527e51509dcb8206f3  .assistant-model/model.onnx" | sha256sum -c -
+
       - name: Build and verify
         run: ./mvnw verify -q --batch-mode --no-transfer-progress
         env:
           SPRING_PROFILES_ACTIVE: test
+          ASSISTANT_EMBEDDING_DIR: ${{ github.workspace }}/.assistant-model
           # application-test.yml points at a developer's local database (ebee_test / local user).
           # OS env vars take precedence over profile files, so point Spring at the CI services instead.
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/ebee_db_test

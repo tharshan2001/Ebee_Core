@@ -30,8 +30,11 @@ services:
     environment:
       DB_URL: jdbc:postgresql://db:5432/${DB_NAME}
       REDIS_HOST: redis
+      ASSISTANT_EMBEDDING_DIR: /models/assistant
+      MYLLM_BASE_URL: http://myllm-api:8080
     volumes:
       - ./.firebase-service-account.json:/app/.firebase-service-account.json
+      - ./models/assistant:/models/assistant:ro
     depends_on:
       db:
         condition: service_healthy

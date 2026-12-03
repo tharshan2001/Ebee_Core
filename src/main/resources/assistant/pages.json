@@ -11,7 +11,14 @@
       "attention",
       "today"
     ],
-    "related": []
+    "related": [
+      "guide-dashboard"
+    ],
+    "about": [
+      "what needs my attention today",
+      "how the business is doing today",
+      "start from the home screen"
+    ]
   },
   {
     "id": "page-orders",
@@ -52,19 +59,20 @@
     ]
   },
   {
-    "id": "page-customers",
-    "title": "Customers",
-    "route": "/customers",
-    "summary": "View and manage customers.",
-    "keywords": [
-      "customer",
-      "shop",
-      "client",
-      "add customer"
-    ],
-    "related": [
-      "page-customer-money"
-    ],
+  "id": "page-customers",
+  "title": "Customers",
+  "route": "/customers",
+  "summary": "View and manage customers.",
+  "keywords": [
+    "customer",
+    "shop",
+    "client",
+    "add customer"
+  ],
+  "related": [
+    "guide-customers",
+    "page-customer-money"
+  ],
     "about": [
       "details of the shops and people who buy from us"
     ]
@@ -74,13 +82,14 @@
     "title": "Suppliers",
     "route": "/suppliers",
     "summary": "Manage suppliers and their details.",
-    "keywords": [
-      "supplier",
-      "vendor"
-    ],
-    "related": [
-      "guide-purchase"
-    ],
+  "keywords": [
+    "supplier",
+    "vendor"
+  ],
+  "related": [
+    "guide-suppliers",
+    "guide-purchase"
+  ],
     "about": [
       "the vendors we buy goods and materials from"
     ]
@@ -90,12 +99,17 @@
     "title": "Agents",
     "route": "/agents",
     "summary": "Manage your sales agents.",
-    "keywords": [
-      "agent",
-      "sales agent"
-    ],
-    "related": [
-      "guide-commissions"
+  "keywords": [
+    "agent",
+    "sales agent"
+  ],
+  "related": [
+    "guide-agents",
+    "guide-commissions"
+  ],
+    "about": [
+    "the sales agents who already work with us",
+    "sales reps and what they earn"
     ]
   },
   {
@@ -107,7 +121,9 @@
       "agent application",
       "applicant"
     ],
-    "related": [],
+    "related": [
+      "guide-agent-applications"
+    ],
     "about": [
       "new people asking to become sales agents"
     ]
@@ -117,13 +133,14 @@
     "title": "Drivers",
     "route": "/drivers",
     "summary": "Manage driver profiles and availability.",
-    "keywords": [
-      "driver",
-      "rider"
-    ],
-    "related": [
-      "guide-assign-trip"
-    ],
+  "keywords": [
+    "driver",
+    "rider"
+  ],
+  "related": [
+    "guide-drivers",
+    "guide-assign-trip"
+  ],
     "about": [
       "the people who drive our delivery vehicles"
     ]
@@ -173,7 +190,9 @@
       "driver location",
       "where driver"
     ],
-    "related": [],
+    "related": [
+      "guide-live-tracking"
+    ],
     "about": [
       "see on a map where the vehicles are right now"
     ]
@@ -190,7 +209,14 @@
       "item",
       "add product"
     ],
-    "related": []
+    "related": [
+      "guide-catalog"
+    ],
+    "about": [
+      "the things we sell",
+      "edit an item in the catalogue",
+      "import products from a file"
+    ]
   },
   {
     "id": "page-categories",
@@ -201,7 +227,13 @@
       "category",
       "categories"
     ],
-    "related": []
+    "related": [
+      "guide-categories"
+    ],
+    "about": [
+      "group products under a heading",
+      "add a new product group"
+    ]
   },
   {
     "id": "page-combos",
@@ -213,9 +245,12 @@
       "bundle",
       "offer"
     ],
-    "related": [],
+    "related": [
+      "guide-combos"
+    ],
     "about": [
-      "sell several products together as one bundle"
+      "sell several products together as one bundle",
+      "a discounted set of items"
     ]
   },
   {
@@ -227,7 +262,13 @@
       "unit",
       "unit of measure"
     ],
-    "related": []
+    "related": [
+      "guide-units"
+    ],
+    "about": [
+      "sell goods by the box, pack or dozen",
+      "set how many pieces are in a pack"
+    ]
   },
   {
     "id": "page-variations",
@@ -240,7 +281,13 @@
       "colour",
       "color"
     ],
-    "related": []
+    "related": [
+      "guide-variations"
+    ],
+    "about": [
+      "product sizes and colours",
+      "reuse a list of options for variable products"
+    ]
   },
   {
     "id": "page-pricing",
@@ -253,10 +300,13 @@
       "price group",
       "pack"
     ],
-    "related": [],
+    "related": [
+      "guide-pricing"
+    ],
     "about": [
       "change selling prices",
-      "wholesale prices for a group of buyers"
+      "wholesale prices for a group of buyers",
+      "set a price for a box or pack"
     ]
   },
   {
@@ -272,6 +322,7 @@
       "quantity"
     ],
     "related": [
+      "guide-stock",
       "guide-stock-adjustment",
       "guide-stock-transfer"
     ],
@@ -292,9 +343,12 @@
       "batch recall",
       "write off"
     ],
-    "related": [],
+    "related": [
+      "guide-expiry"
+    ],
     "about": [
-      "goods close to their expiry date or gone bad"
+      "goods close to their expiry date or gone bad",
+      "which customers bought a batch we must recall"
     ]
   },
   {
@@ -307,9 +361,12 @@
       "warehouse",
       "stock location"
     ],
-    "related": [],
+    "related": [
+      "guide-locations"
+    ],
     "about": [
-      "our warehouses and store rooms"
+      "our warehouses and store rooms",
+      "which location an order ships from"
     ]
   },
   {
@@ -359,6 +416,10 @@
     ],
     "related": [
       "guide-production"
+    ],
+    "about": [
+      "a batch we made in house",
+      "what went into a finished product"
     ]
   },
   {
@@ -372,6 +433,9 @@
     ],
     "related": [
       "guide-production"
+    ],
+    "about": [
+      "the ingredients for a product we make"
     ]
   },
   {
@@ -401,7 +465,13 @@
       "finance",
       "money overview"
     ],
-    "related": []
+    "related": [
+      "guide-finance-overview"
+    ],
+    "about": [
+      "where money stands across the business",
+      "what finance work is waiting"
+    ]
   },
   {
     "id": "page-customer-money",
@@ -419,7 +489,8 @@
       "who owes"
     ],
     "related": [
-      "guide-customer-payment"
+      "guide-customer-payment",
+      "guide-customer-balances"
     ],
     "about": [
       "shops that have not paid us yet",
@@ -438,7 +509,8 @@
       "payable"
     ],
     "related": [
-      "page-purchase-orders"
+      "page-purchase-orders",
+      "guide-supplier-dues"
     ],
     "about": [
       "unpaid bills we must pay to our vendors"
@@ -490,9 +562,12 @@
       "cash account",
       "money account"
     ],
-    "related": [],
+    "related": [
+      "guide-bank-accounts"
+    ],
     "about": [
-      "how much money is in the bank and the cash box"
+      "how much money is in the bank and the cash box",
+      "move money between accounts"
     ]
   },
   {
@@ -503,7 +578,12 @@
     "keywords": [
       "ledger"
     ],
-    "related": []
+    "related": [
+      "guide-ledgers"
+    ],
+    "about": [
+      "every debit and credit for a customer, supplier or agent"
+    ]
   },
   {
     "id": "page-statements",
@@ -516,7 +596,9 @@
       "cash flow",
       "financial statement"
     ],
-    "related": [],
+    "related": [
+      "guide-statements"
+    ],
     "about": [
       "profit, assets and cash reports for the business"
     ]
@@ -530,7 +612,13 @@
       "vat",
       "tax"
     ],
-    "related": []
+    "related": [
+      "guide-vat"
+    ],
+    "about": [
+      "turn VAT on or off",
+      "prepare a VAT return"
+    ]
   },
   {
     "id": "page-periods",
@@ -561,7 +649,12 @@
       "reconciliation",
       "mismatch"
     ],
-    "related": []
+    "related": [
+      "guide-balance-check"
+    ],
+    "about": [
+      "find customers whose ledger and stored balance disagree"
+    ]
   },
   {
     "id": "page-calendar",
@@ -573,7 +666,12 @@
       "reminder",
       "event"
     ],
-    "related": []
+    "related": [
+      "guide-calendar"
+    ],
+    "about": [
+      "set a reminder and send email or SMS alerts"
+    ]
   },
   {
     "id": "page-messaging",
@@ -587,7 +685,9 @@
       "broadcast",
       "whatsapp"
     ],
-    "related": [],
+    "related": [
+      "guide-messaging"
+    ],
     "about": [
       "send an sms or announcement to many people"
     ]
@@ -602,7 +702,13 @@
       "password",
       "profile"
     ],
-    "related": []
+    "related": [
+      "guide-settings"
+    ],
+    "about": [
+      "change my profile details or photo",
+      "turn on login alerts"
+    ]
   },
   {
     "id": "page-activity",
@@ -615,7 +721,9 @@
       "log",
       "history"
     ],
-    "related": [],
+    "related": [
+      "guide-activity"
+    ],
     "about": [
       "find out who changed or edited a record and when"
     ]
@@ -630,7 +738,9 @@
       "database",
       "restore"
     ],
-    "related": [],
+    "related": [
+      "guide-backup"
+    ],
     "about": [
       "download a safe copy of all data"
     ]
@@ -645,7 +755,9 @@
       "new admin",
       "admin management"
     ],
-    "related": [],
+    "related": [
+      "guide-admin-users"
+    ],
     "audience": "SUPER_ADMIN",
     "about": [
       "give a new staff member administrator access"
@@ -661,8 +773,13 @@
       "whitelist",
       "ip address"
     ],
-    "related": [],
-    "audience": "SUPER_ADMIN"
+    "related": [
+      "guide-ip-whitelist"
+    ],
+    "audience": "SUPER_ADMIN",
+    "about": [
+      "limit admin sign in to known addresses"
+    ]
   },
   {
     "id": "page-commission-config",
@@ -674,7 +791,12 @@
       "commission config",
       "commission setting"
     ],
-    "related": [],
-    "audience": "SUPER_ADMIN"
+    "related": [
+      "guide-commission-config"
+    ],
+    "audience": "SUPER_ADMIN",
+    "about": [
+      "change the default rate agents earn"
+    ]
   }
 ]

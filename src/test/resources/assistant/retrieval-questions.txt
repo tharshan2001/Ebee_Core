@@ -15,14 +15,14 @@ I spent money on fuel, where do I enter it | guide-expense, page-expenses
 who signs off a staff claim | guide-expense, page-expenses
 how to lock last month's books | guide-close-month, page-periods
 we made a new batch of product | guide-production, page-production
-where can I see drivers on a map | page-tracking
-change the selling price for wholesalers | page-pricing
-items that are about to go bad | page-expiry, data-expiring
-how much money is in the bank | page-accounts
-download a copy of all our data | page-backup
-who changed this record yesterday | page-activity
-send an sms to all agents | page-messaging
-people applying to sell for us | page-agent-applications
+where can I see drivers on a map | page-tracking, guide-live-tracking
+change the selling price for wholesalers | page-pricing, guide-pricing
+items that are about to go bad | page-expiry, data-expiring, guide-expiry
+how much money is in the bank | page-accounts, guide-bank-accounts
+download a copy of all our data | page-backup, guide-backup
+who changed this record yesterday | page-activity, guide-activity
+send an sms to all agents | page-messaging, guide-messaging
+people applying to become agents | page-agent-applications, guide-agent-applications
 tell me a joke | none
 what is the weather in Colombo | none
 who won the cricket match | none
@@ -33,8 +33,8 @@ which drivers are out at the moment | data-active-trips, page-tracking, page-dri
 anything waiting for my approval on spending | data-expenses-waiting, guide-expense
 how much commission do we need to pay now | data-commissions-ready, guide-commissions
 who owes us | data-customers-owing
-items that will expire soon | data-expiring
-show expiring stock | data-expiring, page-expiry
+items that will expire soon | data-expiring, page-expiry, guide-expiry
+show expiring stock | data-expiring, page-expiry, guide-expiry
 how much commission must we pay now | data-commissions-ready
 is there spending I need to approve | data-expenses-waiting
 how do I approve an expense | guide-expense
@@ -56,3 +56,41 @@ record that we spent 800 on parking | action-add-expense
 i wanna add a supplier | action-add-supplier
 register a new vendor | action-add-supplier
 add supplier Northern Mills 0212223333 in Jaffna | action-add-supplier
+how do I read the dashboard | guide-dashboard, page-dashboard
+where do I see what needs attention | guide-dashboard, page-dashboard
+how do I onboard a new agent applicant | guide-agent-applications, page-agent-applications
+where do I set up categories | guide-categories, page-categories
+how do I make a combo | guide-combos, page-combos
+how do I add a unit of measure | guide-units, page-units
+how do I set up sizes and colours | guide-variations, page-variations
+how do I see stock in another warehouse | guide-locations, page-locations
+how do I see finance that needs attention | guide-finance-overview, page-finance
+how do I adjust a customer balance | guide-customer-balances, page-customer-money
+how do I pay a supplier | guide-supplier-dues, page-supplier-dues
+how do I transfer money between bank accounts | guide-bank-accounts, page-accounts
+how do I read a customer ledger | guide-ledgers, page-ledgers
+how do I run a balance sheet | guide-statements, page-statements
+how do I do a VAT return | guide-vat, page-vat
+how do I fix a customer balance mismatch | guide-balance-check, page-balance-check
+how do I add a calendar reminder | guide-calendar, page-calendar
+how do I send a message to all customers | guide-messaging, page-messaging
+how do I update my profile photo | guide-settings, page-settings
+how do I see who changed a record | guide-activity, page-activity
+how do I back up the database | guide-backup, page-backup
+how do I create an admin user | guide-admin-users, page-admin-users
+how do I restrict admin login by IP | guide-ip-whitelist, page-ip-whitelist
+how do I change the commission rate | guide-commission-config, page-commission-config
+how do I write off expired stock | guide-expiry, page-expiry
+how do I set a wholesale price | guide-pricing, page-pricing
+how do I import products | guide-catalog, page-products
+how do I see stock on hand | guide-stock, page-stock
+what does reserved stock mean | guide-stock, page-stock
+how do I add a customer | action-add-customer, guide-customers, page-customers
+how do I correct a customer's phone number | guide-customers, page-customers
+how do I add a supplier | action-add-supplier, guide-suppliers, page-suppliers
+how do I deactivate a supplier | guide-suppliers, page-suppliers
+how do I create a driver account | guide-drivers, page-drivers
+how do I see which drivers are free | guide-drivers, page-drivers
+how do I add an agent | guide-agents, page-agents
+how do I set an agent's commission rate | guide-agents, page-agents, guide-commission-config
+how do I see the cash flow | guide-statements, page-statements

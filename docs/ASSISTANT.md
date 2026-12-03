@@ -5,19 +5,27 @@ and acts only when you approve.
 
 ## How a message is handled
 
+Conversation is the normal case; Ebee's own pages, figures and tasks step in when a message is clearly about them.
+
 ```
 task in progress?  -> cancel | question (answered, task waits) | correction | answer to the open question
-otherwise          -> order or phone number: direct lookup
+otherwise          -> "who are you", "what can you do": a fixed answer
+                   -> greeting, or asking for writing, translation or tips: the model talks
+                   -> order or phone number: direct lookup
                    -> search by meaning (all-MiniLM-L6-v2, in memory) over pages, guides, live answers, tasks
-                        guide/page  -> shown, the model words an answer from it
-                        live answer -> read through existing services; figures never go to the model
-                        task        -> conversation starts
-                        nothing     -> the model talks freely, labelled "not from Ebee"
+                        best match scores 0.5 or more, or an "add ..." request that finds a task:
+                          guide/page  -> shown, the model words an answer from it
+                          live answer -> read through existing services; figures never go to the model
+                          task        -> conversation starts
+                        looser or no match:
+                          "and ...", "what about ..." after a question about figures -> those figures again
+                          anything else -> the model talks freely, labelled "not from Ebee"
 ```
 
 | Part | Where |
 |---|---|
 | HTTP, ADMIN only | `controller/AssistantController`, `AssistantActionController` |
+| Streaming | `POST /api/assistant/chat/stream`: one JSON object a line, `{"text": ...}` (the reply so far) then `{"reply": ...}` |
 | Routing a message | `service/AssistantService` |
 | Collecting values and corrections | `service/TaskConversation`, `service/ValueExtractor` |
 | Tasks | `actions.json`, `service/task/*` |
@@ -38,10 +46,15 @@ order (order only: nothing received or paid).
   word for word. Questions and corrections are handled by code, so unusual phrasing may need rewording.
 - To add a task: an entry in `actions.json` and a `ChatTask` component with the same id.
 
+## Free talk and memory
+
+The browser sends back up to 12 earlier lines: what the user typed, and the model's own free talk. Answers read
+from Ebee are not sent. The model is given the last three whole exchanges, each line cut to 500 characters. A
+reply may be 1500 characters and take up to 60 seconds. While it streams, reasoning tags and links are held back.
+
 ## Limits
 
-The model is small. Free talk is often wrong and is labelled. It has no memory of earlier messages; only the
-task in progress is remembered.
+The model is small. Free talk is often wrong and is labelled. The conversation is lost when the app reloads.
 
 ## Setup
 
@@ -78,12 +91,14 @@ The model's own rules are in `prompts/guidelines.md`. Keep them short: the model
 Rules the **code** must enforce, because a small model cannot be relied on:
 
 - Permissions and visibility are decided in Java before anything reaches the model.
-- Only the retrieved guide and the user's question are sent. No business records or user details are added;
-  whatever the user types, including a name or number, is part of the question.
+- Only the retrieved guide and the user's question are sent for a guide; free talk sends the question and the
+  earlier lines above. No business records or user details are added; whatever the user types, including a name
+  or number, is part of what is sent.
 - Questions are not logged.
 - The model's text is plain text. It is never run, rendered as HTML, or used to choose a link or action.
-- Answers with new numbers, links or mostly unsupported words are dropped. This check is rough: always
-  show the written guide beside the answer.
+- Answers worded from a guide are dropped if they have new numbers, links or mostly unsupported words. This
+  check is rough: always show the written guide beside the answer. Free talk cannot be checked; only links are
+  refused.
 - At most 8 model calls a minute (MyLLM allows 10 per key), no retries.
 - Anything that changes data needs a separate design with a preview and an explicit approval. Never a tool
   the model can call by itself.

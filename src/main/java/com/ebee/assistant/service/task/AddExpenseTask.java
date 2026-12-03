@@ -6,6 +6,7 @@ import com.ebee.common.security.SecurityService;
 import com.ebee.expense.dto.ExpenseRequest;
 import com.ebee.expense.enums.ExpenseCategory;
 import com.ebee.expense.service.ExpenseService;
+import com.ebee.finance.service.MoneyAccountService;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -16,18 +17,21 @@ import java.util.UUID;
 
 /**
  * Records an expense through the same service as the Expenses page, so the same rules apply: an admin's
- * expense is saved as approved, a super admin's waits for approval. Receipts and trips are added there.
- * Mileage is not offered: the expense service stores it with amount 0, which the database rejects.
+ * expense is saved as approved and paid from the default expense account, a super admin's waits for approval.
+ * Receipts and trips are added there. Mileage is not offered: it needs a distance, asked only for that kind.
  */
 @Service
 public class AddExpenseTask implements ChatTask {
 
     private final ExpenseService expenseService;
     private final SecurityService securityService;
+    private final MoneyAccountService moneyAccountService;
 
-    public AddExpenseTask(ExpenseService expenseService, SecurityService securityService) {
+    public AddExpenseTask(ExpenseService expenseService, SecurityService securityService,
+                          MoneyAccountService moneyAccountService) {
         this.expenseService = expenseService;
         this.securityService = securityService;
+        this.moneyAccountService = moneyAccountService;
     }
 
     @Override
@@ -83,7 +87,9 @@ public class AddExpenseTask implements ChatTask {
         lines.add(new ActionPreview.Line("Date", request.getDateIncurred().toString()));
         String note = securityService.isSuperAdmin()
                 ? "It will wait for approval on the Expenses page."
-                : "As on the Expenses page, it is saved as approved. No bank or cash account is reduced.";
+                : "As on the Expenses page, it is saved as approved. " + moneyAccountService.defaultAccountName("EXPENSE")
+                        .map(account -> "It is paid from " + account + ", the default expense account.")
+                        .orElse("No default expense account is set, so no bank or cash account is reduced.");
         return new Summary("New expense", lines, note, "Save expense");
     }
 

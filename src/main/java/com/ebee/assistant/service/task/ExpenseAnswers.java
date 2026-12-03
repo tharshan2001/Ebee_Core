@@ -45,7 +45,7 @@ final class ExpenseAnswers {
     private ExpenseAnswers() {
     }
 
-    /** Every category but mileage, which cannot be saved yet. */
+    /** Every category but mileage, whose distance is not asked for here. */
     private static List<ExpenseCategory> offered() {
         return Arrays.stream(ExpenseCategory.values()).filter(c -> c != ExpenseCategory.MILEAGE).toList();
     }

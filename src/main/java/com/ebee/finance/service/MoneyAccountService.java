@@ -85,6 +85,12 @@ public class MoneyAccountService {
         return recordMovement(Direction.OUT, amount, purpose, chosen, type, referenceType, referenceId, description);
     }
 
+    /** The account {@link #recordMovement} would use for {@code purpose} when the caller picks none. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> defaultAccountName(String purpose) {
+        return java.util.Optional.ofNullable(defaultAccount(purpose)).map(PaymentAccount::getName);
+    }
+
     private PaymentAccount defaultAccount(String purpose) {
         if (purpose == null) {
             return null;

@@ -89,6 +89,9 @@ class ExpenseServiceTest {
         assertThat(expenseCaptor.getValue().getStatus()).isEqualTo(ExpenseStatus.APPROVED);
         assertThat(expenseCaptor.getValue().getApprovedBy()).isEqualTo(admin);
         assertThat(expenseCaptor.getValue().getApprovedAt()).isNotNull();
+        verify(moneyAccountService).recordMovement(eq(com.ebee.finance.entity.AccountTransaction.Direction.OUT),
+                any(), eq("EXPENSE"), isNull(), eq(com.ebee.finance.entity.AccountTransaction.Type.EXPENSE),
+                eq("EXPENSE"), eq(expense.getId()), any());
         verify(auditLogService).record(eq(AuditAction.CREATE), eq("Expense"), any(), anyString());
     }
 
@@ -105,6 +108,7 @@ class ExpenseServiceTest {
 
         verify(expenseRepository).save(expenseCaptor.capture());
         assertThat(expenseCaptor.getValue().getStatus()).isEqualTo(ExpenseStatus.PENDING);
+        verifyNoInteractions(moneyAccountService);
     }
 
     @Test

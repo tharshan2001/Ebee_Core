@@ -106,6 +106,9 @@ public class ExpenseService {
         }
 
         expense = expenseRepository.save(expense);
+        if (expense.getStatus() == ExpenseStatus.APPROVED) {
+            payOut(expense, null);
+        }
 
         auditLogService.record(AuditAction.CREATE, "Expense", expense.getId(),
                 "Expense " + expense.getCategory() + " LKR " + expense.getAmount() + " created by " + currentUser.getEmail());
@@ -200,8 +203,7 @@ public class ExpenseService {
         expense.setApprovedBy(admin);
         expense.setApprovedAt(LocalDateTime.now());
         expense = expenseRepository.save(expense);
-        moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.OUT, expense.getAmount(), "EXPENSE", accountId,
-                com.ebee.finance.entity.AccountTransaction.Type.EXPENSE, "EXPENSE", expense.getId(), "Expense " + expense.getCategory());
+        payOut(expense, accountId);
 
         auditLogService.record(AuditAction.EXPENSE_APPROVE, "Expense", expense.getId(),
                 "Expense " + expense.getCategory() + " LKR " + expense.getAmount() + " approved by " + admin.getEmail());
@@ -231,6 +233,12 @@ public class ExpenseService {
 
         log.info("Expense {} rejected by {}", expense.getId(), admin.getEmail());
         return expenseMapper.toResponse(expense);
+    }
+
+    /** Approved spending leaves {@code accountId}, or the default account for expenses when none is given. */
+    private void payOut(Expense expense, UUID accountId) {
+        moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.OUT, expense.getAmount(), "EXPENSE", accountId,
+                com.ebee.finance.entity.AccountTransaction.Type.EXPENSE, "EXPENSE", expense.getId(), "Expense " + expense.getCategory());
     }
 
     private Expense findExpense(UUID id) {

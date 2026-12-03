@@ -7,7 +7,7 @@ keywords: stock transfer, transfer stock, move stock, send stock, dispatch
 related: page-locations, page-stock
 ---
 1. Open **Stock Transfers** and press **New transfer**.
-2. Choose **From** and **To**, add the products and quantities, and save. It starts as a draft and nothing moves yet.
+2. Choose **From** and **To**, add the products and quantities, and press **Save draft**. It starts as a draft and nothing moves yet.
 3. Press **Dispatch** when the stock leaves.
 4. Press **Receive** when it arrives.
 

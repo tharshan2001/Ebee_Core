@@ -9,6 +9,6 @@ related: page-customer-money, page-accounts
 1. Open **Customer Balances** and stay on **Who owes**.
 2. Find the customer and press **Take payment**.
 3. Choose the **payment method** and enter the **payment amount**.
-4. Confirm the payment, then check the amount paid, orders settled and remaining balance.
+4. Press **Record Payment**, then check the amount paid, orders settled and remaining balance.
 
 To pay one particular order instead, open the order and press Record payment.

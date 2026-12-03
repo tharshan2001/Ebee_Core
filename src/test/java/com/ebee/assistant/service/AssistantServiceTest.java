@@ -3,6 +3,7 @@ package com.ebee.assistant.service;
 import com.ebee.assistant.config.AssistantProperties;
 import com.ebee.assistant.dto.AssistantReply;
 import com.ebee.assistant.dto.ChatRequest;
+import com.ebee.assistant.dto.ChatTurn;
 import com.ebee.assistant.dto.TaskState;
 import com.ebee.assistant.model.CatalogEntry;
 import com.ebee.assistant.service.live.LiveAnswer;
@@ -20,6 +21,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -103,7 +107,7 @@ class AssistantServiceTest {
     @Test
     void anythingElseIsTalkedAboutAndLabelled() {
         retrieves();
-        when(writer.chat("tell me a joke")).thenReturn(Optional.of("Why did the bee..."));
+        when(writer.chat(eq("tell me a joke"), anyList(), isNull())).thenReturn(Optional.of("Why did the bee..."));
 
         AssistantReply reply = say("tell me a joke", null);
 
@@ -114,12 +118,50 @@ class AssistantServiceTest {
     @Test
     void superAdminPagesAreHiddenFromAdmins() {
         retrieves("page-ip-whitelist");
-        when(writer.chat(anyString())).thenReturn(Optional.empty());
+        when(writer.chat(anyString(), anyList(), any())).thenReturn(Optional.empty());
         when(writer.answer(anyString(), any())).thenReturn(Optional.empty());
 
         assertThat(say("ip whitelist", null).kind()).isEqualTo(AssistantReply.Kind.UNKNOWN);
         when(securityService.isSuperAdmin()).thenReturn(true);
         assertThat(say("ip whitelist", null).link().route()).isEqualTo("/admin/ip-whitelist");
+    }
+
+    private void retrievesAt(double score, String id) {
+        when(index.search(anyString(), any(), anyInt()))
+                .thenReturn(List.of(new KnowledgeIndex.Hit(catalog.find(id).orElseThrow(), score)));
+    }
+
+    @Test
+    void aLooseMatchIsTalkedAboutInstead() {
+        retrievesAt(0.4, "page-products");
+        when(writer.chat(anyString(), anyList(), any())).thenReturn(Optional.of("Sure."));
+
+        assertThat(say("I'm feeling tired today", null).kind()).isEqualTo(AssistantReply.Kind.CHAT);
+    }
+
+    @Test
+    void greetingsAndWritingRequestsAreNeverSearched() {
+        when(writer.chat(anyString(), anyList(), any())).thenReturn(Optional.of("Hello!"));
+
+        assertThat(say("hi", null).kind()).isEqualTo(AssistantReply.Kind.CHAT);
+        assertThat(say("help me write an email to a supplier", null).kind()).isEqualTo(AssistantReply.Kind.CHAT);
+        assertThat(say("what can you do?", null).generated()).isFalse();
+        verifyNoInteractions(index);
+    }
+
+    @Test
+    void aFollowUpReadsTheSameFiguresAgain() {
+        when(index.search(eq("and last month?"), any(), anyInt())).thenReturn(List.of());
+        when(index.search(eq("sales today"), any(), anyInt()))
+                .thenReturn(List.of(new KnowledgeIndex.Hit(catalog.find("data-sales").orElseThrow(), 0.7)));
+        when(liveAnswers.answer("data-sales", "and last month?"))
+                .thenReturn(new LiveAnswer.Result("Last month.", List.of()));
+
+        AssistantReply reply = service.chat(new ChatRequest("and last month?", null,
+                List.of(new ChatTurn(ChatTurn.Speaker.USER, "sales today"))));
+
+        assertThat(reply.text()).isEqualTo("Last month.");
+        verifyNoInteractions(writer);
     }
 
     @Test

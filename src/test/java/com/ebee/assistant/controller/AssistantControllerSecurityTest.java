@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -56,6 +57,26 @@ class AssistantControllerSecurityTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
+    void streamedReplyArrivesLineByLine() throws Exception {
+        when(assistantService.chat(any(), any())).thenAnswer(call -> {
+            java.util.function.Consumer<String> onText = call.getArgument(1);
+            onText.accept("Hel");
+            onText.accept("Hello");
+            return com.ebee.assistant.dto.AssistantReply.say(
+                    com.ebee.assistant.dto.AssistantReply.Kind.CHAT, "Hello", true, null, null);
+        });
+
+        String body = mockMvc.perform(post("/api/assistant/chat/stream").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"hi\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body.lines()).hasSize(3);
+        assertThat(body).startsWith("{\"text\":\"Hel\"}\n").contains("{\"reply\":");
+    }
+
+    @Test
     @WithMockUser(roles = "SUPER_ADMIN")
     void superAdminCanUseIt() throws Exception {
         mockMvc.perform(get("/api/assistant")).andExpect(status().isOk());
@@ -66,6 +87,8 @@ class AssistantControllerSecurityTest {
     void agentIsRefused() throws Exception {
         mockMvc.perform(get("/api/assistant")).andExpect(status().isForbidden());
         mockMvc.perform(ask("{\"message\":\"orders\"}")).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/assistant/chat/stream").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"orders\"}")).andExpect(status().isForbidden());
         verifyNoInteractions(assistantService);
     }
 
@@ -93,7 +116,7 @@ class AssistantControllerSecurityTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void overlongQuestionIsRejected() throws Exception {
-        mockMvc.perform(ask("{\"message\":\"" + "a".repeat(501) + "\"}")).andExpect(status().isBadRequest());
+        mockMvc.perform(ask("{\"message\":\"" + "a".repeat(1001) + "\"}")).andExpect(status().isBadRequest());
     }
 
     private static org.springframework.test.web.servlet.RequestBuilder ask(String body) {

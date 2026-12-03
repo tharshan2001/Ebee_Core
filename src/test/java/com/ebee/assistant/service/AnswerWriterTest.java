@@ -101,4 +101,25 @@ class AnswerWriterTest {
 
         verify(model, times(2)).call(any(Prompt.class));
     }
+
+    @Test
+    void onlyWholeEarlierExchangesAreRemembered() {
+        var user = com.ebee.assistant.dto.ChatTurn.Speaker.USER;
+        var model = com.ebee.assistant.dto.ChatTurn.Speaker.ASSISTANT;
+        var history = java.util.List.of(
+                new com.ebee.assistant.dto.ChatTurn(user, "sales today"),
+                new com.ebee.assistant.dto.ChatTurn(user, "hi"),
+                new com.ebee.assistant.dto.ChatTurn(model, "Hello!"));
+
+        assertThat(AnswerWriter.remembered(history)).extracting(m -> m.getText()).containsExactly("hi", "Hello!");
+    }
+
+    @Test
+    void aReplyStillBeingWrittenHidesReasoningTagsAndLinks() {
+        assertThat(AnswerWriter.visible("<thi")).isEmpty();
+        assertThat(AnswerWriter.visible("<think>hmm")).isEmpty();
+        assertThat(AnswerWriter.visible("<think>\n\n</think>\n\nHello **there**")).isEqualTo("Hello there");
+        assertThat(AnswerWriter.visible("See http://exa")).isEqualTo("See");
+        assertThat(AnswerWriter.finished("See http://example.com")).isEmpty();
+    }
 }

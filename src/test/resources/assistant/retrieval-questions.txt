@@ -50,3 +50,6 @@ prepare a purchase of 20 kg from Sample Supplier at 850 | action-purchase
 i wanna add a customer | action-add-customer
 register a new shop | action-add-customer
 add customer Kumar Perera 0771234567 in Jaffna | action-add-customer
+i wanna add an expense | action-add-expense
+add a petrol expense of 4500 today | action-add-expense
+record that we spent 800 on parking | action-add-expense

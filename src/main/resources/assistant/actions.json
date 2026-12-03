@@ -63,5 +63,27 @@
     "related": [
       "page-customers"
     ]
+  },
+  {
+    "id": "action-add-expense",
+    "title": "Add an expense",
+    "route": "/expenses",
+    "summary": "Record money the business spent, after you approve it.",
+    "keywords": [
+      "add expense",
+      "add an expense",
+      "new expense",
+      "record expense",
+      "enter expense"
+    ],
+    "about": [
+      "I want to add a petrol expense",
+      "record that we spent money on repairs",
+      "add a fuel expense of 4500 today"
+    ],
+    "related": [
+      "guide-expense",
+      "page-expenses"
+    ]
   }
 ]

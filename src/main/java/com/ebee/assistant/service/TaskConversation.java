@@ -49,7 +49,9 @@ public class TaskConversation {
     public AssistantReply start(String type, String message) {
         ChatTask task = task(type);
         Map<String, String> values = new HashMap<>();
-        extractor.extract(message, task.slots()).forEach((key, value) -> {
+        Map<String, String> said = new LinkedHashMap<>(extractor.extract(message, task.slots()));
+        said.putAll(task.spot(message));
+        said.forEach((key, value) -> {
             try {
                 values.putAll(task.read(key, value, values));
             } catch (IllegalArgumentException | ResourceNotFoundException e) {
@@ -72,7 +74,7 @@ public class TaskConversation {
     public AssistantReply carryOn(TaskState state, String message) {
         ChatTask task = task(state.type());
         Map<String, String> values = new HashMap<>(state.values() == null ? Map.of() : state.values());
-        Map<ChatTask.Slot, String> changes = corrections(task, message, state.asking());
+        Map<ChatTask.Slot, String> changes = corrections(task.slots(), message, state.asking());
         try {
             if (!changes.isEmpty()) {
                 changes.forEach((slot, value) -> values.putAll(task.read(slot.key(), value, values)));
@@ -94,9 +96,9 @@ public class TaskConversation {
     }
 
     /** Values the message names explicitly, such as "actually make the price 480" or "category is spices". */
-    private Map<ChatTask.Slot, String> corrections(ChatTask task, String message, String asking) {
+    private Map<ChatTask.Slot, String> corrections(List<ChatTask.Slot> slots, String message, String asking) {
         Map<ChatTask.Slot, String> changes = new LinkedHashMap<>();
-        for (ChatTask.Slot slot : task.slots()) {
+        for (ChatTask.Slot slot : slots) {
             if (slot.key().equals(asking)) {
                 continue;
             }

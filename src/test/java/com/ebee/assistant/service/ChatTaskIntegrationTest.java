@@ -127,6 +127,41 @@ class ChatTaskIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addsAnExpensePickingUpWhatWasAlreadySaid() {
+        AssistantReply reply = conversation.start("action-add-expense", "add a fuel expense of 4,500 yesterday");
+        assertThat(reply.text()).contains("What was it for?");
+
+        reply = say(reply, "Van to Kilinochchi " + unique);
+
+        assertThat(reply.action().lines()).extracting(l -> l.value()).containsExactly(
+                "Petrol", "LKR 4,500.00", "Van to Kilinochchi " + unique, java.time.LocalDate.now().minusDays(1).toString());
+        reply = say(reply, "change the amount to 5000");
+        String saved = "SELECT count(*) FROM expenses WHERE description = ? AND amount = 5000";
+        assertThat(jdbc.queryForObject(saved, Integer.class, "Van to Kilinochchi " + unique)).isZero();
+
+        actions.approve(reply.action().id());
+
+        assertThat(jdbc.queryForObject(saved, Integer.class, "Van to Kilinochchi " + unique)).isEqualTo(1);
+    }
+
+    @Test
+    void expenseAnswersAreCheckedAsTheyComeIn() {
+        AssistantReply reply = conversation.start("action-add-expense", "i wanna add an expense");
+        reply = say(reply, "lunch");
+        assertThat(reply.text()).contains("Choose one of").doesNotContain("Mileage");
+        reply = say(reply, "mileage");
+        assertThat(reply.text()).contains("can't save mileage");
+        reply = say(reply, "parking");
+        reply = say(reply, "200");
+        reply = say(reply, "Market visit");
+        reply = say(reply, "2999-01-01");
+        assertThat(reply.text()).contains("future");
+        reply = say(reply, "today");
+
+        assertThat(reply.action().lines()).extracting(l -> l.value()).contains("Parking", "LKR 200.00");
+    }
+
+    @Test
     void aCorrectionReplacesThePreview() {
         AssistantReply first = productPreview();
 

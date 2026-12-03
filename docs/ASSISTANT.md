@@ -28,7 +28,7 @@ otherwise          -> order or phone number: direct lookup
 
 ## Tasks
 
-Today: add a product, add a customer (creating one sends them the usual welcome message), prepare a purchase
+Today: add an expense, add a product, add a customer (creating one sends them the usual welcome message), prepare a purchase
 order (order only: nothing received or paid).
 
 - The task travels with the browser, so every value is checked again before a preview and before execution.

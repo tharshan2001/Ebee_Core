@@ -42,5 +42,26 @@
     "related": [
       "page-products"
     ]
+  },
+  {
+    "id": "action-add-customer",
+    "title": "Add a customer",
+    "route": "/customers",
+    "summary": "Add a new customer, after you approve it.",
+    "keywords": [
+      "add customer",
+      "add a customer",
+      "create customer",
+      "new customer",
+      "register shop"
+    ],
+    "about": [
+      "I want to add a new customer",
+      "register a new shop that buys from us",
+      "create a customer with this phone number in a district"
+    ],
+    "related": [
+      "page-customers"
+    ]
   }
 ]

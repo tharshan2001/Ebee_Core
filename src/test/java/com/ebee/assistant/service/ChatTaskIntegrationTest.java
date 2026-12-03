@@ -97,6 +97,36 @@ class ChatTaskIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addsACustomerByAskingThenWaitingForApproval() {
+        String phone = "07" + String.format("%08d", Math.abs(admin.hashCode() % 100_000_000));
+        AssistantReply reply = conversation.start("action-add-customer", "i wanna add a customer");
+        assertThat(reply.text()).contains("first and last name");
+        reply = say(reply, "Kumar");
+        assertThat(reply.text()).contains("both a first and a last name");
+        reply = say(reply, "Kumar Perera");
+        reply = say(reply, "12345");
+        assertThat(reply.text()).contains("10 digits");
+        reply = say(reply, phone);
+        reply = say(reply, "Colombo");
+        assertThat(reply.text()).contains("Invalid district").contains("Jaffna");
+        reply = say(reply, "jaffna");
+        reply = say(reply, "skip");
+        reply = say(reply, "12 Test Road");
+
+        assertThat(reply.action().lines()).extracting(l -> l.value())
+                .containsExactly("Kumar Perera", phone, "Jaffna", "12 Test Road");
+        assertThat(reply.action().note()).contains("welcome message");
+        String count = "SELECT count(*) FROM customers WHERE phone_number = ?";
+        assertThat(jdbc.queryForObject(count, Integer.class, phone)).isZero();
+
+        actions.approve(reply.action().id());
+
+        assertThat(jdbc.queryForObject(count, Integer.class, phone)).isEqualTo(1);
+        AssistantReply again = conversation.start("action-add-customer", "add a customer");
+        assertThat(say(say(again, "Other Person"), phone).text()).contains("already a customer");
+    }
+
+    @Test
     void aCorrectionReplacesThePreview() {
         AssistantReply first = productPreview();
 

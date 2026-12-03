@@ -42,6 +42,11 @@ application-prod.yml
 # Database backups
 backups/
 
+# Local model artifacts
+models/assistant/*
+!models/assistant/.gitkeep
+.assistant-model/
+
 # Test
 surefire-reports/
 failsafe-reports/

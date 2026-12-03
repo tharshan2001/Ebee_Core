@@ -47,23 +47,29 @@ task in progress is remembered.
 1. Put `model.onnx` and `tokenizer.json` for all-MiniLM-L6-v2 in one folder. They come from the Spring AI
    repository, tag `v1.1.8`, folder `models/spring-ai-transformers/src/main/resources/onnx/all-MiniLM-L6-v2`.
    `model.onnx` SHA-256: `e3dde332c13808c718680e7bf74a574e7e5d06f55bd6e1527e51509dcb8206f3`.
+   GitHub stores `model.onnx` in LFS: use git-lfs or the LFS download URL, not `raw.githubusercontent.com`
+   (that returns a pointer file).
 2. In `.env`:
 
 ```
 APP_ASSISTANT_ENABLED=true
 ASSISTANT_EMBEDDING_DIR=/path/to/all-MiniLM-L6-v2
+ASSISTANT_MIN_SCORE=0.35
 SPRING_AI_CHAT_MODEL=openai
 MYLLM_BASE_URL=https://host/llm
 MYLLM_API_KEY=
+MYLLM_MODEL=qwen3-0.6b
 ```
 
 Never commit the key. MyLLM keys expire.
 
-### Production is not ready yet
+### Production
 
-The `Dockerfile` runtime image is Alpine (musl). The embedding libraries need glibc, so search stays off
-there. To enable it: move the runtime stage to a glibc image, add the two model files to the image or a
-volume, and allow for the extra memory. Inside the server network use `http://myllm-api:8080`.
+The runtime image is glibc-based, so the ONNX embedding libraries load. With Docker, put the two model files
+under `models/assistant/`; `docker-compose.yml` mounts that folder at `/models/assistant` and sets
+`ASSISTANT_EMBEDDING_DIR` to it. Inside the server network set `MYLLM_BASE_URL=http://myllm-api:8080` and
+provide `MYLLM_API_KEY`. Allow extra memory for the embedding model. If the model files or native libraries
+are missing, search turns off and the rest of Ebee still works.
 
 ## Guidelines for AI behaviour
 
@@ -86,7 +92,8 @@ Rules the **code** must enforce, because a small model cannot be relied on:
 - A guide has `id`, `title`, `route`, `summary`, `keywords`, `about`, `related`, then numbered steps.
 - Use the button names on screen, in `**bold**`. Change the guide in the same piece of work as the screen.
 - `about` is how a person would describe the need, separated by `;`. It is searched, never shown.
-- A new admin page gets an entry in `pages.json`.
+- A new admin page gets an entry in `pages.json` and at least one guide in its `related` list, so every screen
+  can answer "how do I…" without falling back to free chat.
 
 ## Checking retrieval
 
@@ -94,11 +101,12 @@ Rules the **code** must enforce, because a small model cannot be relied on:
 ASSISTANT_EMBEDDING_DIR=/path/to/all-MiniLM-L6-v2 ./mvnw test -Dtest=RetrievalQualityTest
 ```
 
-CI skips it (no model files). Measured on 3 Dec 2026, before live answers were added:
+CI downloads the model files and runs it. Measured on 3 Dec 2026, after adding a page and guide for every
+admin screen:
 
 | Questions | Right entry first | In the first three |
 |---|---|---|
-| `retrieval-questions.txt` (the content was tuned against these) | 25/25 | 25/25 |
+| `retrieval-questions.txt` (the content was tuned against these) | 83/83 | 83/83 |
 | 14 questions written beforehand and not tuned against | 9/14 | 12/14 |
 
 The second row is the realistic one.

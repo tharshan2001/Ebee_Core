@@ -6,10 +6,12 @@ RUN ./mvnw dependency:resolve -q --batch-mode --no-transfer-progress
 COPY src src
 RUN ./mvnw package -DskipTests -q --batch-mode --no-transfer-progress
 
-FROM eclipse-temurin:21-jre-alpine
-RUN apk --no-cache add curl postgresql16-client && \
-    addgroup -S app && \
-    adduser -S app -G app
+FROM eclipse-temurin:21-jre-noble
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl postgresql-client && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd --system app && \
+    useradd --system --gid app --create-home app
 USER app
 WORKDIR /app
 COPY --from=builder /build/target/*.jar app.jar

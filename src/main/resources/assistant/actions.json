@@ -42,5 +42,69 @@
     "related": [
       "page-products"
     ]
+  },
+  {
+    "id": "action-add-customer",
+    "title": "Add a customer",
+    "route": "/customers",
+    "summary": "Add a new customer, after you approve it.",
+    "keywords": [
+      "add customer",
+      "add a customer",
+      "create customer",
+      "new customer",
+      "register shop"
+    ],
+    "about": [
+      "I want to add a new customer",
+      "register a new shop that buys from us",
+      "create a customer with this phone number in a district"
+    ],
+    "related": [
+      "page-customers"
+    ]
+  },
+  {
+    "id": "action-add-expense",
+    "title": "Add an expense",
+    "route": "/expenses",
+    "summary": "Record money the business spent, after you approve it.",
+    "keywords": [
+      "add expense",
+      "add an expense",
+      "new expense",
+      "record expense",
+      "enter expense"
+    ],
+    "about": [
+      "I want to add a petrol expense",
+      "record that we spent money on repairs",
+      "add a fuel expense of 4500 today"
+    ],
+    "related": [
+      "guide-expense",
+      "page-expenses"
+    ]
+  },
+  {
+    "id": "action-add-supplier",
+    "title": "Add a supplier",
+    "route": "/suppliers",
+    "summary": "Add a new supplier, after you approve it.",
+    "keywords": [
+      "add supplier",
+      "add a supplier",
+      "create supplier",
+      "new supplier",
+      "new vendor"
+    ],
+    "about": [
+      "I want to add a new supplier",
+      "register a new vendor we buy materials from",
+      "create a supplier with this phone number"
+    ],
+    "related": [
+      "page-suppliers"
+    ]
   }
 ]

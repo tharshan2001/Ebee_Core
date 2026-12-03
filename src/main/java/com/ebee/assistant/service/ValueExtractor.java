@@ -2,10 +2,12 @@ package com.ebee.assistant.service;
 
 import com.ebee.assistant.service.live.Identifiers;
 import com.ebee.assistant.service.task.ChatTask;
+import com.ebee.common.enums.District;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,11 +42,24 @@ public class ValueExtractor {
                 .map(JSON::matcher)
                 .filter(Matcher::find)
                 .ifPresent(json -> accept(json.group(), message, slots, found));
-        // Numbers written with a unit or after "at" are read exactly, whatever the model said.
+        // Numbers written with a unit or after "at", and phone numbers, are read exactly, whatever the model said.
         if (slots.stream().anyMatch(s -> s.key().equals("quantity"))) {
             Identifiers.quantity(message).ifPresent(q -> found.put("quantity", q.toPlainString()));
         }
-        Identifiers.unitPrice(message).ifPresent(p -> found.put("price", p.toPlainString()));
+        if (slots.stream().anyMatch(s -> s.key().equals("price"))) {
+            Identifiers.unitPrice(message).ifPresent(p -> found.put("price", p.toPlainString()));
+        }
+        if (slots.stream().anyMatch(s -> s.key().equals("phone"))) {
+            Identifiers.phone(message).ifPresent(p -> found.put("phone", p));
+        }
+        if (slots.stream().anyMatch(s -> s.key().equals("district"))) {
+            // A short, fixed list: found by name rather than left to the model.
+            Arrays.stream(District.values())
+                    .map(District::getDisplayName)
+                    .filter(name -> written(name, message))
+                    .findFirst()
+                    .ifPresent(name -> found.put("district", name));
+        }
         return found;
     }
 

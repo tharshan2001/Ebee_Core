@@ -97,6 +97,97 @@ class ChatTaskIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addsACustomerByAskingThenWaitingForApproval() {
+        String phone = "07" + String.format("%08d", Math.abs(admin.hashCode() % 100_000_000));
+        AssistantReply reply = conversation.start("action-add-customer", "i wanna add a customer");
+        assertThat(reply.text()).contains("first and last name");
+        reply = say(reply, "Kumar");
+        assertThat(reply.text()).contains("both a first and a last name");
+        reply = say(reply, "Kumar Perera");
+        reply = say(reply, "12345");
+        assertThat(reply.text()).contains("10 digits");
+        reply = say(reply, phone);
+        reply = say(reply, "Colombo");
+        assertThat(reply.text()).contains("Invalid district").contains("Jaffna");
+        reply = say(reply, "jaffna");
+        reply = say(reply, "skip");
+        reply = say(reply, "12 Test Road");
+
+        assertThat(reply.action().lines()).extracting(l -> l.value())
+                .containsExactly("Kumar Perera", phone, "Jaffna", "12 Test Road");
+        assertThat(reply.action().note()).contains("welcome message");
+        String count = "SELECT count(*) FROM customers WHERE phone_number = ?";
+        assertThat(jdbc.queryForObject(count, Integer.class, phone)).isZero();
+
+        actions.approve(reply.action().id());
+
+        assertThat(jdbc.queryForObject(count, Integer.class, phone)).isEqualTo(1);
+        AssistantReply again = conversation.start("action-add-customer", "add a customer");
+        assertThat(say(say(again, "Other Person"), phone).text()).contains("already a customer");
+    }
+
+    @Test
+    void addsAnExpensePickingUpWhatWasAlreadySaid() {
+        AssistantReply reply = conversation.start("action-add-expense", "add a fuel expense of 4,500 yesterday");
+        assertThat(reply.text()).contains("What was it for?");
+
+        reply = say(reply, "Van to Kilinochchi " + unique);
+
+        assertThat(reply.action().lines()).extracting(l -> l.value()).containsExactly(
+                "Petrol", "LKR 4,500.00", "Van to Kilinochchi " + unique, java.time.LocalDate.now().minusDays(1).toString());
+        reply = say(reply, "change the amount to 5000");
+        String saved = "SELECT count(*) FROM expenses WHERE description = ? AND amount = 5000";
+        assertThat(jdbc.queryForObject(saved, Integer.class, "Van to Kilinochchi " + unique)).isZero();
+
+        actions.approve(reply.action().id());
+
+        assertThat(jdbc.queryForObject(saved, Integer.class, "Van to Kilinochchi " + unique)).isEqualTo(1);
+    }
+
+    @Test
+    void expenseAnswersAreCheckedAsTheyComeIn() {
+        AssistantReply reply = conversation.start("action-add-expense", "i wanna add an expense");
+        reply = say(reply, "lunch");
+        assertThat(reply.text()).contains("Choose one of").doesNotContain("Mileage");
+        reply = say(reply, "mileage");
+        assertThat(reply.text()).contains("can't save mileage");
+        reply = say(reply, "parking");
+        reply = say(reply, "200");
+        reply = say(reply, "Market visit");
+        reply = say(reply, "2999-01-01");
+        assertThat(reply.text()).contains("future");
+        reply = say(reply, "today");
+
+        assertThat(reply.action().lines()).extracting(l -> l.value()).contains("Parking", "LKR 200.00");
+    }
+
+    @Test
+    void addsASupplierAndTellsContactNameFromName() {
+        String name = "Mills " + unique;
+        AssistantReply reply = conversation.start("action-add-supplier", "i wanna add a supplier");
+        reply = say(reply, supplier);
+        assertThat(reply.text()).contains("already exists");
+        reply = say(reply, name);
+        reply = say(reply, "abc");
+        assertThat(reply.text()).contains("isn't a phone number");
+        reply = say(reply, "skip");
+        reply = say(reply, "Ravi");
+        reply = say(reply, "4 Mill Road");
+        reply = say(reply, "Jaffna");
+        reply = say(reply, "skip");
+        reply = say(reply, "change the contact name to Kumar");
+
+        assertThat(reply.action().lines()).extracting(l -> l.label() + "=" + l.value())
+                .containsExactly("Name=" + name, "Contact=Kumar", "Address=4 Mill Road", "City=Jaffna");
+        String count = "SELECT count(*) FROM suppliers WHERE name = ?";
+        assertThat(jdbc.queryForObject(count, Integer.class, name)).isZero();
+
+        actions.approve(reply.action().id());
+
+        assertThat(jdbc.queryForObject(count, Integer.class, name)).isEqualTo(1);
+    }
+
+    @Test
     void aCorrectionReplacesThePreview() {
         AssistantReply first = productPreview();
 

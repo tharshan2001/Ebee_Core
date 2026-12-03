@@ -1,0 +1,175 @@
+[
+  {
+    "id": "data-customers-owing",
+    "title": "Who owes us",
+    "route": "/customer-money",
+    "summary": "Live list of customers with unpaid amounts.",
+    "keywords": [
+      "who owes us",
+      "outstanding balances",
+      "unpaid customers",
+      "dues"
+    ],
+    "about": [
+      "which shops have not paid us",
+      "how much money are customers holding back",
+      "list the biggest debtors"
+    ],
+    "related": [
+      "page-customer-money",
+      "guide-customer-payment"
+    ]
+  },
+  {
+    "id": "data-customer-phone",
+    "title": "Find a customer by phone",
+    "route": "/customers",
+    "summary": "Looks up a customer by phone number.",
+    "keywords": [
+      "customer phone",
+      "find customer",
+      "phone number"
+    ],
+    "about": [
+      "whose number is this",
+      "look up a shop by its telephone"
+    ],
+    "related": [
+      "page-customers"
+    ]
+  },
+  {
+    "id": "data-order",
+    "title": "Check an order",
+    "route": "/orders",
+    "summary": "Looks up one order by its number.",
+    "keywords": [
+      "check order",
+      "order number",
+      "order status"
+    ],
+    "about": [
+      "what happened to this order number",
+      "has this particular order been delivered"
+    ],
+    "related": [
+      "page-orders"
+    ]
+  },
+  {
+    "id": "data-low-stock",
+    "title": "Low stock",
+    "route": "/stock",
+    "summary": "Live list of products at or below their reorder level.",
+    "keywords": [
+      "low stock",
+      "running out",
+      "reorder"
+    ],
+    "about": [
+      "what are we running short of",
+      "which products need to be restocked"
+    ],
+    "related": [
+      "page-stock",
+      "guide-purchase"
+    ]
+  },
+  {
+    "id": "data-expiring",
+    "title": "Expiring stock",
+    "route": "/stock-control",
+    "summary": "Live list of batches expired or expiring within 30 days.",
+    "keywords": [
+      "expiring stock",
+      "expired items",
+      "expiry soon"
+    ],
+    "about": [
+      "items that are about to go bad",
+      "what will go out of date soon"
+    ],
+    "related": [
+      "page-expiry",
+      "guide-stock-adjustment"
+    ]
+  },
+  {
+    "id": "data-sales",
+    "title": "Sales",
+    "route": "/",
+    "summary": "Live sales total for today, a week, a month or a year.",
+    "keywords": [
+      "sales",
+      "revenue",
+      "turnover",
+      "how much did we sell"
+    ],
+    "about": [
+      "how much have we sold today",
+      "what were our takings this week",
+      "how is business doing in figures"
+    ],
+    "related": [
+      "page-dashboard",
+      "page-orders"
+    ]
+  },
+  {
+    "id": "data-active-trips",
+    "title": "Trips on the road",
+    "route": "/trips",
+    "summary": "Live list of trips in progress.",
+    "keywords": [
+      "active trips",
+      "trips today",
+      "who is delivering"
+    ],
+    "about": [
+      "which drivers are out right now",
+      "how are the current delivery runs going"
+    ],
+    "related": [
+      "page-trips",
+      "page-tracking"
+    ]
+  },
+  {
+    "id": "data-commissions-ready",
+    "title": "Commissions ready to pay",
+    "route": "/commissions",
+    "summary": "Live total of commission ready to pay, by agent.",
+    "keywords": [
+      "commissions ready to pay",
+      "commission due",
+      "pay agents"
+    ],
+    "about": [
+      "how much commission must we pay now",
+      "which agents are waiting for payment"
+    ],
+    "related": [
+      "guide-commissions",
+      "page-commissions"
+    ]
+  },
+  {
+    "id": "data-expenses-waiting",
+    "title": "Expenses waiting for approval",
+    "route": "/expenses",
+    "summary": "Live count of expenses waiting for approval.",
+    "keywords": [
+      "pending expenses",
+      "expenses waiting",
+      "approvals"
+    ],
+    "about": [
+      "is there any spending I need to approve",
+      "how many claims are waiting for me"
+    ],
+    "related": [
+      "guide-expense",
+      "page-expenses"
+    ]
+  }
+]

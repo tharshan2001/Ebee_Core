@@ -1,0 +1,23 @@
+[
+  {
+    "id": "action-purchase",
+    "title": "Prepare a purchase order",
+    "route": "/purchase-orders",
+    "summary": "Fill in the order, check the preview, then approve it.",
+    "keywords": [
+      "prepare purchase",
+      "create purchase order",
+      "make purchase order",
+      "new purchase order for me"
+    ],
+    "about": [
+      "prepare an order of 500 kg from a supplier at a price",
+      "draft a purchase for me to approve",
+      "buy 20 bags from our vendor now"
+    ],
+    "related": [
+      "guide-purchase",
+      "page-purchase-orders"
+    ]
+  }
+]

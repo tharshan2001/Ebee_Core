@@ -1,0 +1,680 @@
+[
+  {
+    "id": "page-dashboard",
+    "title": "Dashboard",
+    "route": "/",
+    "summary": "Overview of your business and what needs attention.",
+    "keywords": [
+      "dashboard",
+      "overview",
+      "home",
+      "attention",
+      "today"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-orders",
+    "title": "Orders",
+    "route": "/orders",
+    "summary": "Track customer orders and their status.",
+    "keywords": [
+      "order",
+      "order status",
+      "track order",
+      "order list"
+    ],
+    "related": [
+      "guide-place-order"
+    ],
+    "about": [
+      "look up what a shop ordered",
+      "has this order been delivered yet"
+    ]
+  },
+  {
+    "id": "page-quick-order",
+    "title": "New order",
+    "route": "/orders/quick",
+    "summary": "Place a new order for a customer.",
+    "keywords": [
+      "new order",
+      "quick order",
+      "place order",
+      "create order"
+    ],
+    "related": [
+      "guide-place-order"
+    ],
+    "about": [
+      "sell goods to a shop",
+      "a buyer wants products"
+    ]
+  },
+  {
+    "id": "page-customers",
+    "title": "Customers",
+    "route": "/customers",
+    "summary": "View and manage customers.",
+    "keywords": [
+      "customer",
+      "shop",
+      "client",
+      "add customer"
+    ],
+    "related": [
+      "page-customer-money"
+    ],
+    "about": [
+      "details of the shops and people who buy from us"
+    ]
+  },
+  {
+    "id": "page-suppliers",
+    "title": "Suppliers",
+    "route": "/suppliers",
+    "summary": "Manage suppliers and their details.",
+    "keywords": [
+      "supplier",
+      "vendor"
+    ],
+    "related": [
+      "guide-purchase"
+    ],
+    "about": [
+      "the vendors we buy goods and materials from"
+    ]
+  },
+  {
+    "id": "page-agents",
+    "title": "Agents",
+    "route": "/agents",
+    "summary": "Manage your sales agents.",
+    "keywords": [
+      "agent",
+      "sales agent"
+    ],
+    "related": [
+      "guide-commissions"
+    ]
+  },
+  {
+    "id": "page-agent-applications",
+    "title": "Agent applications",
+    "route": "/agent-applications",
+    "summary": "Review people applying to become agents.",
+    "keywords": [
+      "agent application",
+      "applicant"
+    ],
+    "related": [],
+    "about": [
+      "new people asking to become sales agents"
+    ]
+  },
+  {
+    "id": "page-drivers",
+    "title": "Drivers",
+    "route": "/drivers",
+    "summary": "Manage driver profiles and availability.",
+    "keywords": [
+      "driver",
+      "rider"
+    ],
+    "related": [
+      "guide-assign-trip"
+    ],
+    "about": [
+      "the people who drive our delivery vehicles"
+    ]
+  },
+  {
+    "id": "page-delivery",
+    "title": "Delivery",
+    "route": "/delivery",
+    "summary": "Assign and track deliveries.",
+    "keywords": [
+      "delivery",
+      "deliveries"
+    ],
+    "related": [
+      "guide-assign-trip"
+    ],
+    "about": [
+      "parcels going out to customers and whether they arrived"
+    ]
+  },
+  {
+    "id": "page-trips",
+    "title": "Trips",
+    "route": "/trips",
+    "summary": "Plan and manage delivery trips.",
+    "keywords": [
+      "trip",
+      "route",
+      "delivery trip"
+    ],
+    "related": [
+      "guide-assign-trip"
+    ],
+    "about": [
+      "a vehicle run with a list of drops for one driver"
+    ]
+  },
+  {
+    "id": "page-tracking",
+    "title": "Live Tracking",
+    "route": "/tracking",
+    "summary": "See where drivers are on the map.",
+    "keywords": [
+      "tracking",
+      "live tracking",
+      "map",
+      "driver location",
+      "where driver"
+    ],
+    "related": [],
+    "about": [
+      "see on a map where the vehicles are right now"
+    ]
+  },
+  {
+    "id": "page-products",
+    "title": "Products",
+    "route": "/products",
+    "summary": "Manage your product catalogue.",
+    "keywords": [
+      "product",
+      "catalogue",
+      "catalog",
+      "item",
+      "add product"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-categories",
+    "title": "Categories",
+    "route": "/categories",
+    "summary": "Organise products into categories.",
+    "keywords": [
+      "category",
+      "categories"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-combos",
+    "title": "Combos",
+    "route": "/combos",
+    "summary": "Manage product bundles.",
+    "keywords": [
+      "combo",
+      "bundle",
+      "offer"
+    ],
+    "related": [],
+    "about": [
+      "sell several products together as one bundle"
+    ]
+  },
+  {
+    "id": "page-units",
+    "title": "Units",
+    "route": "/units",
+    "summary": "Units of measure for products and stock.",
+    "keywords": [
+      "unit",
+      "unit of measure"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-variations",
+    "title": "Variation templates",
+    "route": "/variation-templates",
+    "summary": "Sets of values such as sizes and colours.",
+    "keywords": [
+      "variation",
+      "size",
+      "colour",
+      "color"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-pricing",
+    "title": "Pricing",
+    "route": "/pricing",
+    "summary": "Price groups, group prices and packs.",
+    "keywords": [
+      "price",
+      "pricing",
+      "price group",
+      "pack"
+    ],
+    "related": [],
+    "about": [
+      "change selling prices",
+      "wholesale prices for a group of buyers"
+    ]
+  },
+  {
+    "id": "page-stock",
+    "title": "Stock on Hand",
+    "route": "/stock",
+    "summary": "What you have on hand, by location.",
+    "keywords": [
+      "stock",
+      "inventory",
+      "stock on hand",
+      "low stock",
+      "quantity"
+    ],
+    "related": [
+      "guide-stock-adjustment",
+      "guide-stock-transfer"
+    ],
+    "about": [
+      "how many items we have in the warehouse"
+    ]
+  },
+  {
+    "id": "page-expiry",
+    "title": "Expiry",
+    "route": "/stock-control",
+    "summary": "Expiring stock, write-offs and batch recall.",
+    "keywords": [
+      "expiry",
+      "expire",
+      "expired",
+      "expiring",
+      "batch recall",
+      "write off"
+    ],
+    "related": [],
+    "about": [
+      "goods close to their expiry date or gone bad"
+    ]
+  },
+  {
+    "id": "page-locations",
+    "title": "Locations",
+    "route": "/locations",
+    "summary": "Stock locations and the stock in each.",
+    "keywords": [
+      "location",
+      "warehouse",
+      "stock location"
+    ],
+    "related": [],
+    "about": [
+      "our warehouses and store rooms"
+    ]
+  },
+  {
+    "id": "page-stock-transfers",
+    "title": "Stock Transfers",
+    "route": "/stock-transfers",
+    "summary": "Move stock between locations.",
+    "keywords": [
+      "stock transfer",
+      "transfer stock",
+      "move stock"
+    ],
+    "related": [
+      "guide-stock-transfer"
+    ],
+    "about": [
+      "send goods from one warehouse or store room to another"
+    ]
+  },
+  {
+    "id": "page-stock-adjustments",
+    "title": "Stock Adjustments",
+    "route": "/stock-adjustments",
+    "summary": "Write off, correct or recount stock, with the reason on record.",
+    "keywords": [
+      "stock adjustment",
+      "adjust stock",
+      "damaged stock",
+      "recount"
+    ],
+    "related": [
+      "guide-stock-adjustment"
+    ],
+    "about": [
+      "goods broken, damaged, missing or miscounted"
+    ]
+  },
+  {
+    "id": "page-production",
+    "title": "Production Runs",
+    "route": "/production",
+    "summary": "What was made, from what, and what it cost.",
+    "keywords": [
+      "production",
+      "production run",
+      "manufacture"
+    ],
+    "related": [
+      "guide-production"
+    ]
+  },
+  {
+    "id": "page-recipes",
+    "title": "Recipes",
+    "route": "/production/recipes",
+    "summary": "How each finished product is made.",
+    "keywords": [
+      "recipe",
+      "ingredient"
+    ],
+    "related": [
+      "guide-production"
+    ]
+  },
+  {
+    "id": "page-purchase-orders",
+    "title": "Purchase orders",
+    "route": "/purchase-orders",
+    "summary": "What you ordered from suppliers, and what has arrived.",
+    "keywords": [
+      "purchase",
+      "purchase order",
+      "procurement",
+      "buying"
+    ],
+    "related": [
+      "guide-purchase"
+    ],
+    "about": [
+      "material we are buying from a vendor and whether it arrived"
+    ]
+  },
+  {
+    "id": "page-finance",
+    "title": "Finance overview",
+    "route": "/finance",
+    "summary": "What needs attention in money in, money out and the books.",
+    "keywords": [
+      "finance",
+      "money overview"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-customer-money",
+    "title": "Customer Balances",
+    "route": "/customer-money",
+    "summary": "Money customers still owe us, and advances they hold with us.",
+    "keywords": [
+      "customer balance",
+      "owe",
+      "owes",
+      "outstanding",
+      "customer due",
+      "advance",
+      "aging",
+      "who owes"
+    ],
+    "related": [
+      "guide-customer-payment"
+    ],
+    "about": [
+      "shops that have not paid us yet",
+      "unpaid amounts customers owe"
+    ]
+  },
+  {
+    "id": "page-supplier-dues",
+    "title": "Supplier Dues",
+    "route": "/supplier-dues",
+    "summary": "Money we still have to pay our suppliers.",
+    "keywords": [
+      "supplier due",
+      "supplier we owe",
+      "owe supplier",
+      "payable"
+    ],
+    "related": [
+      "page-purchase-orders"
+    ],
+    "about": [
+      "unpaid bills we must pay to our vendors"
+    ]
+  },
+  {
+    "id": "page-expenses",
+    "title": "Expenses",
+    "route": "/expenses",
+    "summary": "Submit expenses and approve them.",
+    "keywords": [
+      "expense",
+      "petrol",
+      "bill",
+      "receipt"
+    ],
+    "related": [
+      "guide-expense"
+    ],
+    "about": [
+      "money the business spent such as fuel, food or repairs"
+    ]
+  },
+  {
+    "id": "page-commissions",
+    "title": "Commissions",
+    "route": "/commissions",
+    "summary": "Agent commissions and payouts.",
+    "keywords": [
+      "commission",
+      "payout"
+    ],
+    "related": [
+      "guide-commissions"
+    ],
+    "about": [
+      "what sales agents earn from their orders"
+    ]
+  },
+  {
+    "id": "page-accounts",
+    "title": "Bank & Cash",
+    "route": "/finance/accounts",
+    "summary": "Bank and cash accounts, transfers and opening balances.",
+    "keywords": [
+      "bank",
+      "cash",
+      "bank account",
+      "cash account",
+      "money account"
+    ],
+    "related": [],
+    "about": [
+      "how much money is in the bank and the cash box"
+    ]
+  },
+  {
+    "id": "page-ledgers",
+    "title": "Ledgers",
+    "route": "/accounting/ledgers",
+    "summary": "Customer, supplier and agent ledgers.",
+    "keywords": [
+      "ledger"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-statements",
+    "title": "Financial Statements",
+    "route": "/finance/statements",
+    "summary": "Balance sheet and cash flow.",
+    "keywords": [
+      "statement",
+      "balance sheet",
+      "cash flow",
+      "financial statement"
+    ],
+    "related": [],
+    "about": [
+      "profit, assets and cash reports for the business"
+    ]
+  },
+  {
+    "id": "page-vat",
+    "title": "VAT",
+    "route": "/finance/vat",
+    "summary": "VAT registration, rates and VAT return.",
+    "keywords": [
+      "vat",
+      "tax"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-periods",
+    "title": "Accounting periods",
+    "route": "/accounting",
+    "summary": "Monthly accounting periods.",
+    "keywords": [
+      "period",
+      "accounting period",
+      "accounting",
+      "month close"
+    ],
+    "related": [
+      "guide-close-month"
+    ],
+    "about": [
+      "the accounting months and which are locked"
+    ]
+  },
+  {
+    "id": "page-balance-check",
+    "title": "Balance Check",
+    "route": "/accounting/checks",
+    "summary": "Check that ledger, orders and stored balances agree.",
+    "keywords": [
+      "balance check",
+      "reconcile",
+      "reconciliation",
+      "mismatch"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-calendar",
+    "title": "Calendar",
+    "route": "/calendar",
+    "summary": "Events and reminders.",
+    "keywords": [
+      "calendar",
+      "reminder",
+      "event"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-messaging",
+    "title": "Messaging",
+    "route": "/messaging",
+    "summary": "Send messages to agents and customers.",
+    "keywords": [
+      "message",
+      "messaging",
+      "sms",
+      "broadcast",
+      "whatsapp"
+    ],
+    "related": [],
+    "about": [
+      "send an sms or announcement to many people"
+    ]
+  },
+  {
+    "id": "page-settings",
+    "title": "Settings",
+    "route": "/settings",
+    "summary": "Account and system settings.",
+    "keywords": [
+      "setting",
+      "password",
+      "profile"
+    ],
+    "related": []
+  },
+  {
+    "id": "page-activity",
+    "title": "Activity",
+    "route": "/activity",
+    "summary": "Who did what, and when.",
+    "keywords": [
+      "activity",
+      "audit",
+      "log",
+      "history"
+    ],
+    "related": [],
+    "about": [
+      "find out who changed or edited a record and when"
+    ]
+  },
+  {
+    "id": "page-backup",
+    "title": "Database Backup",
+    "route": "/database-backup",
+    "summary": "Back up and restore the database.",
+    "keywords": [
+      "backup",
+      "database",
+      "restore"
+    ],
+    "related": [],
+    "about": [
+      "download a safe copy of all data"
+    ]
+  },
+  {
+    "id": "page-admin-users",
+    "title": "Admin Management",
+    "route": "/admin/users",
+    "summary": "Create and manage admin users.",
+    "keywords": [
+      "admin user",
+      "new admin",
+      "admin management"
+    ],
+    "related": [],
+    "audience": "SUPER_ADMIN",
+    "about": [
+      "give a new staff member administrator access"
+    ]
+  },
+  {
+    "id": "page-ip-whitelist",
+    "title": "IP Whitelist",
+    "route": "/admin/ip-whitelist",
+    "summary": "Control which addresses admins can sign in from.",
+    "keywords": [
+      "ip",
+      "whitelist",
+      "ip address"
+    ],
+    "related": [],
+    "audience": "SUPER_ADMIN"
+  },
+  {
+    "id": "page-commission-config",
+    "title": "Commission Config",
+    "route": "/admin/commission-config",
+    "summary": "Set the default commission rate.",
+    "keywords": [
+      "commission rate",
+      "commission config",
+      "commission setting"
+    ],
+    "related": [],
+    "audience": "SUPER_ADMIN"
+  }
+]

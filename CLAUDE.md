@@ -79,6 +79,10 @@ Ebee Core: the Spring Boot backend (Java 21, Spring Boot 3.5, Maven, PostgreSQL 
   - `@WebMvcTest` + `@Import(SecurityConfig…)` + `@WithMockUser(roles=…)` for controller and authorization tests (see `PayoutControllerSecurityTest`);
   - `AbstractIntegrationTest` (Testcontainers Postgres 16) for integration.
 
+## Mr. Buzz (admin assistant)
+
+Read `docs/ASSISTANT.md` before changing `com.ebee.assistant`. When a workflow, button name or admin route changes, update the matching guide in `src/main/resources/assistant/guides/` or entry in `pages.json`.
+
 ## Repo notes
 
 - **Branches and PRs:** branch from `main` and open PRs against `main`; don't stack PRs on feature branches.

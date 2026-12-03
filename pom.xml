@@ -24,6 +24,9 @@
 	<properties>
 		<java.version>21</java.version>
 		<spring-cloud.version>2026.0.0</spring-cloud.version>
+		<spring-ai.version>1.1.8</spring-ai.version>
+		<onnxruntime.version>1.20.0</onnxruntime.version>
+		<djl.version>0.32.0</djl.version>
 		<mapstruct.version>1.6.3</mapstruct.version>
 		<archunit.version>1.5.1</archunit.version>
 		<jjwt.version>0.13.0</jjwt.version>
@@ -45,10 +48,38 @@
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>
+			<dependency>
+				<groupId>org.springframework.ai</groupId>
+				<artifactId>spring-ai-bom</artifactId>
+				<version>${spring-ai.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
 		</dependencies>
 	</dependencyManagement>
 
 	<dependencies>
+		<!-- Mr. Buzz. The model is switched off by default (spring.ai.model.* = none). -->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-model-openai</artifactId>
+		</dependency>
+		<!-- Embeddings run in-process. Used directly, not through spring-ai-transformers, whose PyTorch
+		     engine downloads further native libraries the first time it runs. -->
+		<dependency>
+			<groupId>com.microsoft.onnxruntime</groupId>
+			<artifactId>onnxruntime</artifactId>
+			<version>${onnxruntime.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>ai.djl.huggingface</groupId>
+			<artifactId>tokenizers</artifactId>
+			<version>${djl.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-vector-store</artifactId>
+		</dependency>
 		<!-- Spring Boot Core -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

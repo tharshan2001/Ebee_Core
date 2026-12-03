@@ -25,6 +25,9 @@ public class AssistantService {
             Pattern.compile("^\\s*(how|where|what|why|when|who|explain|can you explain|show me how)\\b",
                     Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern ADDING =
+            Pattern.compile("\\b(add|create|new|register)\\b", Pattern.CASE_INSENSITIVE);
+
     private final AssistantCatalog catalog;
     private final KnowledgeIndex index;
     private final AnswerWriter answerWriter;
@@ -70,11 +73,12 @@ public class AssistantService {
 
     /** Answers a message that is not part of a task, which may be the start of one. */
     private AssistantReply talk(String message, boolean mayStartTask) {
+        boolean asking = ASKING_HOW.matcher(message).find();
         Optional<CatalogEntry> lookup = liveAnswers.lookupFor(message).flatMap(catalog::find);
-        if (lookup.isPresent()) {
+        // "Add customer ... 0771234567" is a request to add, not to look that number up.
+        if (lookup.isPresent() && !(mayStartTask && !asking && ADDING.matcher(message).find())) {
             return show(lookup.get(), message);
         }
-        boolean asking = ASKING_HOW.matcher(message).find();
         List<KnowledgeIndex.Hit> hits = index.search(message, this::visible, RETRIEVED).stream()
                 // "How do I add a product?" wants an explanation, not the task.
                 .filter(hit -> (mayStartTask && !asking) || hit.entry().type() != CatalogEntry.Type.ACTION)

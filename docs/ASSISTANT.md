@@ -28,7 +28,8 @@ otherwise          -> order or phone number: direct lookup
 
 ## Tasks
 
-Today: add a product, prepare a purchase order (order only: nothing received or paid).
+Today: add a supplier, add an expense, add a product, add a customer (creating one sends them the usual welcome message), prepare a purchase
+order (order only: nothing received or paid).
 
 - The task travels with the browser, so every value is checked again before a preview and before execution.
 - Only the admin who prepared an action can approve it, once, within 15 minutes, and only if it still comes
@@ -106,7 +107,7 @@ admin screen:
 
 | Questions | Right entry first | In the first three |
 |---|---|---|
-| `retrieval-questions.txt` (the content was tuned against these) | 83/83 | 83/83 |
+| `retrieval-questions.txt` (the content was tuned against these) | 92/92 | 92/92 |
 | 14 questions written beforehand and not tuned against | 9/14 | 12/14 |
 
 The second row is the realistic one.

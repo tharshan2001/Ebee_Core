@@ -18,6 +18,11 @@ public interface ChatTask {
 
     List<Slot> slots();
 
+    /** Values read exactly from the opening message; these win over anything the model suggested. */
+    default Map<String, String> spot(String message) {
+        return Map.of();
+    }
+
     /**
      * Reads an answer for one slot.
      *

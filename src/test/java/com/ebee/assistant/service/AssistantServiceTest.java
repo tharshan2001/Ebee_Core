@@ -30,12 +30,13 @@ class AssistantServiceTest {
     private final SecurityService securityService = mock(SecurityService.class);
     private final KnowledgeIndex index = mock(KnowledgeIndex.class);
     private final AnswerWriter writer = mock(AnswerWriter.class);
+    private final LiveAnswers liveAnswers = mock(LiveAnswers.class);
     private final AssistantService service = service(true);
 
     private AssistantService service(boolean enabled) {
         AssistantProperties properties = new AssistantProperties(enabled,
                 new AssistantProperties.Retrieval("", 0.35), new AssistantProperties.Answer(Duration.ofSeconds(1), 8));
-        return new AssistantService(catalog, index, writer, properties, securityService);
+        return new AssistantService(catalog, index, writer, liveAnswers, properties, securityService);
     }
 
     private AssistantReply ask(String text) {
@@ -49,6 +50,36 @@ class AssistantServiceTest {
             return List.of(ids).stream().map(id -> catalog.find(id).orElseThrow()).filter(visible)
                     .map(entry -> new KnowledgeIndex.Hit(entry, 0.8)).toList();
         });
+    }
+
+    @Test
+    void figuresComeFromEbeeAndNeverGoToTheModel() {
+        retrieves("data-low-stock", "page-stock");
+        when(liveAnswers.answer("data-low-stock", "what is running out?"))
+                .thenReturn(new LiveAnswerStub().result("2 stock records are low."));
+
+        AssistantReply reply = ask("what is running out?");
+
+        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.DATA);
+        assertThat(reply.text()).isEqualTo("2 stock records are low.");
+        assertThat(reply.generated()).isFalse();
+        verifyNoInteractions(writer);
+    }
+
+    @Test
+    void anOrderNumberIsLookedUpWithoutSearching() {
+        String question = "where is COLOMBO-D-20261203-001";
+        when(liveAnswers.lookupFor(question)).thenReturn(Optional.of("data-order"));
+        when(liveAnswers.answer("data-order", question)).thenReturn(new LiveAnswerStub().result("Order found."));
+
+        assertThat(ask(question).text()).isEqualTo("Order found.");
+        verifyNoInteractions(writer, index);
+    }
+
+    private static final class LiveAnswerStub {
+        com.ebee.assistant.service.live.LiveAnswer.Result result(String summary) {
+            return new com.ebee.assistant.service.live.LiveAnswer.Result(summary, List.of());
+        }
     }
 
     @Test

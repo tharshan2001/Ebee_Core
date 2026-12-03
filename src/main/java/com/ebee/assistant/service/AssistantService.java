@@ -6,6 +6,7 @@ import com.ebee.assistant.dto.AssistantHomeResponse;
 import com.ebee.assistant.dto.AssistantReply;
 import com.ebee.assistant.dto.AssistantSuggestion;
 import com.ebee.assistant.model.CatalogEntry;
+import com.ebee.assistant.service.live.LiveAnswer;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.security.SecurityService;
 import org.springframework.stereotype.Service;
@@ -14,27 +15,31 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Mr. Buzz as a guide: finds pages and explains workflows. It never changes anything and reads no business data. */
+/** Mr. Buzz: finds pages, explains workflows and reads figures from Ebee. It never changes anything. */
 @Service
 public class AssistantService {
 
     static final List<String> STARTERS = List.of(
-            "guide-place-order", "guide-assign-trip", "guide-customer-payment",
-            "guide-commissions", "guide-purchase", "guide-close-month");
+            "data-customers-owing", "data-sales", "data-low-stock", "data-active-trips",
+            "guide-place-order", "guide-commissions", "guide-purchase");
 
     private static final int RETRIEVED = 4;
+    /** How far below a page its live figures may score and still be shown instead of it. */
+    private static final double NEARLY_AS_GOOD = 0.05;
 
     private final AssistantCatalog catalog;
     private final KnowledgeIndex index;
     private final AnswerWriter answerWriter;
+    private final LiveAnswers liveAnswers;
     private final AssistantProperties properties;
     private final SecurityService securityService;
 
     public AssistantService(AssistantCatalog catalog, KnowledgeIndex index, AnswerWriter answerWriter,
-                            AssistantProperties properties, SecurityService securityService) {
+                            LiveAnswers liveAnswers, AssistantProperties properties, SecurityService securityService) {
         this.catalog = catalog;
         this.index = index;
         this.answerWriter = answerWriter;
+        this.liveAnswers = liveAnswers;
         this.properties = properties;
         this.securityService = securityService;
     }
@@ -54,7 +59,7 @@ public class AssistantService {
             CatalogEntry entry = catalog.find(request.id())
                     .filter(this::visible)
                     .orElseThrow(() -> new ResourceNotFoundException("That suggestion is no longer available."));
-            return show(entry, Optional.empty(), entry.related());
+            return show(entry, "", Optional.empty(), entry.related());
         }
         if (request.text() == null || request.text().isBlank()) {
             throw new IllegalArgumentException("Type a question first.");
@@ -64,6 +69,11 @@ public class AssistantService {
 
     /** RAG: find the closest pages and guides, then have the model answer from the best one. */
     private AssistantReply retrieveAndAnswer(String question) {
+        // An order or phone number names exactly what is wanted, so there is nothing to search for.
+        Optional<CatalogEntry> lookup = liveAnswers.lookupFor(question).flatMap(catalog::find);
+        if (lookup.isPresent()) {
+            return show(lookup.get(), question, Optional.empty(), lookup.get().related());
+        }
         if (!index.available()) {
             return nothing("Search isn't set up on this server yet. You can still pick a topic:");
         }
@@ -73,12 +83,27 @@ public class AssistantService {
         }
         CatalogEntry best = preferred(hits);
         List<String> others = hits.stream().map(hit -> hit.entry().id()).filter(id -> !id.equals(best.id())).toList();
-        return show(best, answerWriter.answer(question, best), others);
+        Optional<String> wording = best.type() == CatalogEntry.Type.DATA
+                ? Optional.empty()
+                : answerWriter.answer(question, best);
+        return show(best, question, wording, others);
     }
 
-    /** When a page ranks first but its own guide was also retrieved, the guide is shown: it explains and links. */
-    private static CatalogEntry preferred(List<KnowledgeIndex.Hit> hits) {
+    /** When a page ranks first, its live figures or its guide say more, if either was also retrieved. */
+    static CatalogEntry preferred(List<KnowledgeIndex.Hit> hits) {
         CatalogEntry top = hits.get(0).entry();
+        // Live figures and guides are already the better answer; only a bare page is ever swapped.
+        if (top.type() != CatalogEntry.Type.PAGE) {
+            return top;
+        }
+        Optional<CatalogEntry> figures = hits.stream()
+                .filter(hit -> hit.score() >= hits.get(0).score() - NEARLY_AS_GOOD)
+                .map(KnowledgeIndex.Hit::entry)
+                .filter(entry -> entry.type() == CatalogEntry.Type.DATA && entry.related().contains(top.id()))
+                .findFirst();
+        if (figures.isPresent()) {
+            return figures.get();
+        }
         return hits.stream()
                 .map(KnowledgeIndex.Hit::entry)
                 .filter(entry -> entry.type() == CatalogEntry.Type.GUIDE && top.related().contains(entry.id()))
@@ -88,16 +113,21 @@ public class AssistantService {
 
     private AssistantReply nothing(String message) {
         return new AssistantReply(AssistantReply.Kind.UNKNOWN, null, message, false,
-                List.of(), null, null, suggest(STARTERS));
+                List.of(), List.of(), null, null, suggest(STARTERS));
     }
 
     /** The written guide or page is always shown; the model's wording only replaces its one-line summary. */
-    private AssistantReply show(CatalogEntry entry, Optional<String> answer, List<String> next) {
+    private AssistantReply show(CatalogEntry entry, String question, Optional<String> wording, List<String> next) {
+        if (entry.type() == CatalogEntry.Type.DATA) {
+            LiveAnswer.Result result = liveAnswers.answer(entry.id(), question);
+            return new AssistantReply(AssistantReply.Kind.DATA, entry.title(), result.summary(), false, List.of(),
+                    result.rows(), null, new AssistantReply.Link("See it in Ebee", entry.route()), suggest(next));
+        }
         boolean guide = entry.type() == CatalogEntry.Type.GUIDE;
         return new AssistantReply(
                 guide ? AssistantReply.Kind.GUIDE : AssistantReply.Kind.PAGE,
-                entry.title(), answer.orElse(entry.summary()), answer.isPresent(), entry.steps(), entry.note(),
-                new AssistantReply.Link(guide ? "Take me there" : "Open " + entry.title(), entry.route()),
+                entry.title(), wording.orElse(entry.summary()), wording.isPresent(), entry.steps(), List.of(),
+                entry.note(), new AssistantReply.Link(guide ? "Take me there" : "Open " + entry.title(), entry.route()),
                 suggest(next));
     }
 

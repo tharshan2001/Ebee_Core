@@ -37,7 +37,8 @@ public class AssistantCatalog {
     private final Map<String, CatalogEntry> entries = new LinkedHashMap<>();
 
     public AssistantCatalog(ObjectMapper objectMapper) {
-        loadPages(objectMapper);
+        loadList(objectMapper, "assistant/pages.json", CatalogEntry.Type.PAGE);
+        loadList(objectMapper, "assistant/answers.json", CatalogEntry.Type.DATA);
         loadGuides();
         checkRelated();
     }
@@ -54,15 +55,15 @@ public class AssistantCatalog {
                                   List<String> keywords, List<String> about, List<String> related) {
     }
 
-    private void loadPages(ObjectMapper objectMapper) {
-        try (InputStream in = new ClassPathResource("assistant/pages.json").getInputStream()) {
+    private void loadList(ObjectMapper objectMapper, String file, CatalogEntry.Type type) {
+        try (InputStream in = new ClassPathResource(file).getInputStream()) {
             for (PageDefinition page : objectMapper.readValue(in, new TypeReference<List<PageDefinition>>() {})) {
-                add(new CatalogEntry(page.id(), CatalogEntry.Type.PAGE, page.title(), page.route(), page.summary(),
+                add(new CatalogEntry(page.id(), type, page.title(), page.route(), page.summary(),
                         page.audience() == null ? Audience.ADMIN : page.audience(),
                         orEmpty(page.keywords()), orEmpty(page.about()), List.of(), null, orEmpty(page.related())));
             }
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read assistant/pages.json", e);
+            throw new UncheckedIOException("Cannot read " + file, e);
         }
     }
 

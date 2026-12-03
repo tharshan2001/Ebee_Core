@@ -9,6 +9,7 @@ public record AssistantReply(
         String text,
         boolean generated,
         List<String> steps,
+        List<Row> rows,
         String note,
         Link link,
         List<AssistantSuggestion> suggestions) {
@@ -18,8 +19,14 @@ public record AssistantReply(
         PAGE,
         /** A workflow explained as steps. */
         GUIDE,
+        /** Figures read from Ebee just now. */
+        DATA,
         /** Nothing matched. */
         UNKNOWN
+    }
+
+    /** One line of a live answer; {@code route} opens the record and may be null. */
+    public record Row(String label, String detail, String value, String route) {
     }
 
     public record Link(String label, String route) {

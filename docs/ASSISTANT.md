@@ -1,6 +1,6 @@
 # Mr. Buzz (admin assistant)
 
-Finds admin pages and explains workflows. It reads no business data and changes nothing.
+Finds admin pages, explains workflows and answers a fixed set of questions from live data. It changes nothing.
 
 ## How a typed question is answered (RAG)
 
@@ -14,6 +14,7 @@ question -> embed (all-MiniLM-L6-v2, in process) -> in-memory vector search over
 |---|---|
 | HTTP, ADMIN only | `controller/AssistantController` |
 | Orchestration and visibility | `service/AssistantService` |
+| Live answers (read only) | `answers.json`, `service/LiveAnswers`, `service/live/*` |
 | Knowledge: `pages.json`, `guides/*.md` | `service/AssistantCatalog` |
 | Retrieval | `service/KnowledgeIndex`, `service/OnnxEmbeddingModel` |
 | Generation and answer checks | `service/AnswerWriter` |
@@ -21,6 +22,16 @@ question -> embed (all-MiniLM-L6-v2, in process) -> in-memory vector search over
 
 Clicking a suggestion shows that entry directly. If the model is off, slow, busy or gives a doubtful
 answer, the guide is shown without it. If search is off, only suggestions work.
+
+## Live answers
+
+Customers who owe us, a customer by phone, an order by number, low stock, expiring stock, sales for a period,
+trips on the road, commissions ready to pay and expenses waiting. Retrieval picks the question; Java reads the
+data through the existing services and words the result. **Business figures are never sent to the model.**
+Order and phone numbers are read from the question by pattern, because a model cannot be trusted to copy them.
+
+To add one: an entry in `answers.json` and a `LiveAnswer` component with the same id. Handlers skip the other
+controllers' `@PreAuthorize`, so a new one must be safe for every role allowed on `/api/assistant`, or check.
 
 ## Setup
 
@@ -51,7 +62,8 @@ The model's own rules are in `prompts/guidelines.md`. Keep them short: the model
 Rules the **code** must enforce, because a small model cannot be relied on:
 
 - Permissions and visibility are decided in Java before anything reaches the model.
-- Only the retrieved passage and the user's question are sent. No business records, no user details.
+- Only the retrieved guide and the user's question are sent. No business records or user details are added;
+  whatever the user types, including a name or number, is part of the question.
 - Questions are not logged.
 - The model's text is plain text. It is never run, rendered as HTML, or used to choose a link or action.
 - Answers with new numbers, links or mostly unsupported words are dropped. This check is rough: always
@@ -73,7 +85,7 @@ Rules the **code** must enforce, because a small model cannot be relied on:
 ASSISTANT_EMBEDDING_DIR=/path/to/all-MiniLM-L6-v2 ./mvnw test -Dtest=RetrievalQualityTest
 ```
 
-CI skips it (no model files). Measured on 3 Dec 2026:
+CI skips it (no model files). Measured on 3 Dec 2026, before live answers were added:
 
 | Questions | Right entry first | In the first three |
 |---|---|---|
@@ -81,3 +93,7 @@ CI skips it (no model files). Measured on 3 Dec 2026:
 | 14 questions written beforehand and not tuned against | 9/14 | 12/14 |
 
 The second row is the realistic one.
+
+After live answers were added, the answer actually shown was right for 38/38 questions in
+`retrieval-questions.txt`, again tuned against, and all 4 unrelated questions were refused. The untuned set has
+been looked at since, so write new questions before trusting a fresh figure.

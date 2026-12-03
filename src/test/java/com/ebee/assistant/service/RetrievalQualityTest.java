@@ -33,7 +33,7 @@ class RetrievalQualityTest {
                     .readAllBytes()).lines().filter(l -> l.contains("|")).toList()) {
                 String question = line.substring(0, line.indexOf('|')).strip();
                 List<String> expected = List.of(line.substring(line.indexOf('|') + 1).strip().split("\\s*,\\s*"));
-                List<KnowledgeIndex.Hit> hits = index.search(question, e -> true, 3);
+                List<KnowledgeIndex.Hit> hits = index.search(question, e -> true, 4);
                 String found = hits.stream().map(h -> h.entry().id() + "=" + String.format("%.2f", h.score()))
                         .collect(Collectors.joining(" "));
                 if (expected.contains("none")) {
@@ -46,7 +46,7 @@ class RetrievalQualityTest {
                     continue;
                 }
                 total++;
-                if (!hits.isEmpty() && expected.contains(hits.get(0).entry().id())) {
+                if (!hits.isEmpty() && expected.contains(AssistantService.preferred(hits).id())) {
                     top++;
                 } else {
                     misses.add(question + " -> " + found);
@@ -56,7 +56,7 @@ class RetrievalQualityTest {
                 }
             }
             misses.forEach(m -> System.out.println("MISS " + m));
-            System.out.printf("RETRIEVAL top1=%d/%d top3=%d/%d unrelated-refused=%d/%d%n",
+            System.out.printf("RETRIEVAL shown=%d/%d top3=%d/%d unrelated-refused=%d/%d%n",
                     top, total, near, total, refused, unrelated);
             assertThat((double) near / total).isGreaterThanOrEqualTo(0.9);
             assertThat((double) top / total).isGreaterThanOrEqualTo(0.75);

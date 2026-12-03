@@ -72,6 +72,7 @@ public class AnswerWriter {
 
     public Optional<String> answer(String question, CatalogEntry source) {
         ChatModel model = chatModel.getIfAvailable();
+        // Live data entries have no steps either, so their figures never reach the model.
         // A page is only a title and one line: there is nothing to answer from, so its summary is clearer.
         if (model == null || source.steps().isEmpty() || !takeSlot()) {
             return Optional.empty();

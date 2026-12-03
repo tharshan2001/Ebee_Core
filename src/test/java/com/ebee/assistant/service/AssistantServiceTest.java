@@ -9,95 +9,119 @@ import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.security.SecurityService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class AssistantServiceTest {
 
     private final AssistantCatalog catalog = new AssistantCatalog(new ObjectMapper());
     private final SecurityService securityService = mock(SecurityService.class);
+    private final KnowledgeIndex index = mock(KnowledgeIndex.class);
+    private final AnswerWriter writer = mock(AnswerWriter.class);
     private final AssistantService service = service(true);
 
     private AssistantService service(boolean enabled) {
-        return new AssistantService(catalog, new AssistantMatcher(), new AssistantProperties(enabled), securityService);
+        AssistantProperties properties = new AssistantProperties(enabled,
+                new AssistantProperties.Retrieval("", 0.35), new AssistantProperties.Answer(Duration.ofSeconds(1), 8));
+        return new AssistantService(catalog, index, writer, properties, securityService);
     }
 
     private AssistantReply ask(String text) {
         return service.ask(new AssistantAskRequest(text, null));
     }
 
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', textBlock = """
-            how do I place an order?                 | GUIDE | /orders/quick
-            how do commissions get paid?             | GUIDE | /commissions
-            how do I assign orders to a trip         | GUIDE | /trips
-            how to record a customer payment         | GUIDE | /customer-money
-            how do I receive a purchase order        | GUIDE | /purchase-orders
-            how to adjust stock                      | GUIDE | /stock-adjustments
-            explain stock transfer                   | GUIDE | /stock-transfers
-            how is an expense approved?              | GUIDE | /expenses
-            how do I close the month                 | GUIDE | /accounting
-            how do I record a production run         | GUIDE | /production
-            where do I add an expense?               | PAGE  | /expenses
-            who owes us the most                     | PAGE  | /customer-money
-            open live tracking                       | PAGE  | /tracking
-            where are the suppliers                  | PAGE  | /suppliers
-            show me the VAT page                     | PAGE  | /finance/vat
-            where is database backup                 | PAGE  | /database-backup
-            """)
-    void answersCommonQuestions(String question, AssistantReply.Kind kind, String route) {
-        AssistantReply reply = ask(question);
-
-        assertThat(reply.kind()).as(reply.toString()).isEqualTo(kind);
-        assertThat(reply.link().route()).isEqualTo(route);
+    private void retrieves(String... ids) {
+        when(index.available()).thenReturn(true);
+        when(index.search(anyString(), any(), anyInt())).thenAnswer(call -> {
+            Predicate<CatalogEntry> visible = call.getArgument(1);
+            return List.of(ids).stream().map(id -> catalog.find(id).orElseThrow()).filter(visible)
+                    .map(entry -> new KnowledgeIndex.Hit(entry, 0.8)).toList();
+        });
     }
 
     @Test
-    void aRequestToActSaysItCannot() {
-        AssistantReply reply = ask("pay the agent commission");
+    void answersFromTheBestMatchAndOffersTheRest() {
+        retrieves("guide-stock-transfer", "page-stock-transfers");
+        when(writer.answer(anyString(), any())).thenReturn(Optional.of("It leaves when you press Dispatch."));
 
-        assertThat(reply.text()).startsWith("I can't do that for you yet");
+        AssistantReply reply = ask("when does stock leave?");
+
+        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.GUIDE);
+        assertThat(reply.generated()).isTrue();
+        assertThat(reply.text()).isEqualTo("It leaves when you press Dispatch.");
+        assertThat(reply.steps()).isNotEmpty();
+        assertThat(reply.link().route()).isEqualTo("/stock-transfers");
+        assertThat(reply.suggestions()).extracting(AssistantSuggestion::id).containsExactly("page-stock-transfers");
     }
 
     @Test
-    void unknownQuestionOffersStarters() {
+    void aPagesOwnGuideIsShownWhenBothAreFound() {
+        retrieves("page-stock-transfers", "guide-stock-transfer");
+        when(writer.answer(anyString(), any())).thenReturn(Optional.empty());
+
+        AssistantReply reply = ask("when does stock leave during a transfer?");
+
+        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.GUIDE);
+        assertThat(reply.suggestions()).extracting(AssistantSuggestion::id).containsExactly("page-stock-transfers");
+    }
+
+    @Test
+    void showsTheGuideAloneWhenTheModelGivesNothing() {
+        retrieves("guide-expense");
+        when(writer.answer(anyString(), any())).thenReturn(Optional.empty());
+
+        AssistantReply reply = ask("expense approval");
+
+        assertThat(reply.generated()).isFalse();
+        assertThat(reply.text()).isEqualTo(catalog.find("guide-expense").orElseThrow().summary());
+    }
+
+    @Test
+    void nothingRetrievedMeansTheModelIsNotAsked() {
+        retrieves();
+
         AssistantReply reply = ask("tell me a joke");
 
         assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.UNKNOWN);
-        assertThat(reply.link()).isNull();
         assertThat(reply.suggestions()).hasSize(AssistantService.STARTERS.size());
+        verifyNoInteractions(writer);
     }
 
     @Test
-    void closeCallOffersChoicesInsteadOfGuessing() {
-        AssistantReply reply = ask("agents drivers");
-
-        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.CHOICES);
-        assertThat(reply.suggestions()).extracting(AssistantSuggestion::id).contains("page-agents", "page-drivers");
+    void saysSoWhenSearchIsNotSetUp() {
+        assertThat(ask("expense").text()).startsWith("Search isn't set up");
     }
 
     @Test
     void superAdminPagesAreHiddenFromAdmins() {
-        assertThat(ask("where is the ip whitelist").kind()).isEqualTo(AssistantReply.Kind.UNKNOWN);
+        retrieves("page-ip-whitelist");
+        assertThat(ask("ip whitelist").kind()).isEqualTo(AssistantReply.Kind.UNKNOWN);
         assertThatThrownBy(() -> service.ask(new AssistantAskRequest(null, "page-ip-whitelist")))
                 .isInstanceOf(ResourceNotFoundException.class);
 
         when(securityService.isSuperAdmin()).thenReturn(true);
-        assertThat(ask("where is the ip whitelist").link().route()).isEqualTo("/admin/ip-whitelist");
+        assertThat(ask("ip whitelist").link().route()).isEqualTo("/admin/ip-whitelist");
     }
 
     @Test
-    void clickingASuggestionOpensThatEntry() {
+    void clickingASuggestionOpensThatEntryWithoutTheModel() {
         AssistantReply reply = service.ask(new AssistantAskRequest(null, "guide-commissions"));
 
-        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.GUIDE);
         assertThat(reply.steps()).hasSize(4);
-        assertThat(reply.note()).contains("does not move money");
+        assertThat(reply.generated()).isFalse();
+        verifyNoInteractions(writer);
     }
 
     @Test
@@ -111,7 +135,6 @@ class AssistantServiceTest {
         AssistantService off = service(false);
 
         assertThat(off.home().enabled()).isFalse();
-        assertThat(off.home().suggestions()).isEmpty();
         assertThatThrownBy(() -> off.ask(new AssistantAskRequest("orders", null)))
                 .isInstanceOf(IllegalStateException.class);
     }

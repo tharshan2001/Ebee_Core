@@ -12,9 +12,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.regex.Pattern;
+import java.util.Optional;
 
-/** Mr. Buzz as a guide: finds pages and explains workflows. It never changes anything. */
+/** Mr. Buzz as a guide: finds pages and explains workflows. It never changes anything and reads no business data. */
 @Service
 public class AssistantService {
 
@@ -22,25 +22,19 @@ public class AssistantService {
             "guide-place-order", "guide-assign-trip", "guide-customer-payment",
             "guide-commissions", "guide-purchase", "guide-close-month");
 
-    private static final int CHOICE_COUNT = 3;
-    /** A best match this far ahead of the next one is taken as the answer. */
-    private static final int CLEAR_LEAD = 3;
-
-    /** A request to do something, as opposed to a question about how. */
-    private static final Pattern COMMAND = Pattern.compile(
-            "^\\s*(please\\s+)?(pay|create|add|make|place|record|delete|remove|cancel|approve|reject|close|send|"
-                    + "assign|receive|transfer|adjust|refund|update|change|prepare)\\b",
-            Pattern.CASE_INSENSITIVE);
+    private static final int RETRIEVED = 4;
 
     private final AssistantCatalog catalog;
-    private final AssistantMatcher matcher;
+    private final KnowledgeIndex index;
+    private final AnswerWriter answerWriter;
     private final AssistantProperties properties;
     private final SecurityService securityService;
 
-    public AssistantService(AssistantCatalog catalog, AssistantMatcher matcher,
+    public AssistantService(AssistantCatalog catalog, KnowledgeIndex index, AnswerWriter answerWriter,
                             AssistantProperties properties, SecurityService securityService) {
         this.catalog = catalog;
-        this.matcher = matcher;
+        this.index = index;
+        this.answerWriter = answerWriter;
         this.properties = properties;
         this.securityService = securityService;
     }
@@ -60,44 +54,51 @@ public class AssistantService {
             CatalogEntry entry = catalog.find(request.id())
                     .filter(this::visible)
                     .orElseThrow(() -> new ResourceNotFoundException("That suggestion is no longer available."));
-            return answer(entry, null);
+            return show(entry, Optional.empty(), entry.related());
         }
         if (request.text() == null || request.text().isBlank()) {
             throw new IllegalArgumentException("Type a question first.");
         }
-        return reply(request.text().strip());
+        return retrieveAndAnswer(request.text().strip());
     }
 
-    private AssistantReply reply(String text) {
-        List<AssistantMatcher.Match> matches = matcher.rank(text,
-                catalog.all().stream().filter(this::visible).toList());
-        if (matches.isEmpty()) {
-            return new AssistantReply(AssistantReply.Kind.UNKNOWN, null,
-                    "I don't know that one yet. I can find pages and explain how things are done. Try one of these:",
-                    List.of(), null, null, suggest(STARTERS));
+    /** RAG: find the closest pages and guides, then have the model answer from the best one. */
+    private AssistantReply retrieveAndAnswer(String question) {
+        if (!index.available()) {
+            return nothing("Search isn't set up on this server yet. You can still pick a topic:");
         }
-        boolean clear = matches.size() == 1
-                || matches.get(0).score() - matches.get(1).score() >= CLEAR_LEAD;
-        if (!clear) {
-            List<String> ids = matches.stream().limit(CHOICE_COUNT).map(m -> m.entry().id()).toList();
-            return new AssistantReply(AssistantReply.Kind.CHOICES, null, "Which of these do you mean?",
-                    List.of(), null, null, suggest(ids));
+        List<KnowledgeIndex.Hit> hits = index.search(question, this::visible, RETRIEVED);
+        if (hits.isEmpty()) {
+            return nothing("I don't know that one yet. I can find pages and explain how things are done. Try one of these:");
         }
-        String notice = COMMAND.matcher(text).find()
-                ? "I can't do that for you yet, but here is where it's done."
-                : null;
-        return answer(matches.get(0).entry(), notice);
+        CatalogEntry best = preferred(hits);
+        List<String> others = hits.stream().map(hit -> hit.entry().id()).filter(id -> !id.equals(best.id())).toList();
+        return show(best, answerWriter.answer(question, best), others);
     }
 
-    private AssistantReply answer(CatalogEntry entry, String notice) {
+    /** When a page ranks first but its own guide was also retrieved, the guide is shown: it explains and links. */
+    private static CatalogEntry preferred(List<KnowledgeIndex.Hit> hits) {
+        CatalogEntry top = hits.get(0).entry();
+        return hits.stream()
+                .map(KnowledgeIndex.Hit::entry)
+                .filter(entry -> entry.type() == CatalogEntry.Type.GUIDE && top.related().contains(entry.id()))
+                .findFirst()
+                .orElse(top);
+    }
+
+    private AssistantReply nothing(String message) {
+        return new AssistantReply(AssistantReply.Kind.UNKNOWN, null, message, false,
+                List.of(), null, null, suggest(STARTERS));
+    }
+
+    /** The written guide or page is always shown; the model's wording only replaces its one-line summary. */
+    private AssistantReply show(CatalogEntry entry, Optional<String> answer, List<String> next) {
         boolean guide = entry.type() == CatalogEntry.Type.GUIDE;
-        String text = notice == null ? entry.summary() : notice + " " + entry.summary();
-        String linkLabel = guide ? "Take me there" : "Open " + entry.title();
         return new AssistantReply(
                 guide ? AssistantReply.Kind.GUIDE : AssistantReply.Kind.PAGE,
-                entry.title(), text, entry.steps(), entry.note(),
-                new AssistantReply.Link(linkLabel, entry.route()),
-                suggest(entry.related()));
+                entry.title(), answer.orElse(entry.summary()), answer.isPresent(), entry.steps(), entry.note(),
+                new AssistantReply.Link(guide ? "Take me there" : "Open " + entry.title(), entry.route()),
+                suggest(next));
     }
 
     private List<AssistantSuggestion> suggest(List<String> ids) {

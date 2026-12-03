@@ -4,6 +4,7 @@ title: Assigning orders to a trip
 route: /trips
 summary: How to plan a delivery trip and put orders on it.
 keywords: assign order, trip, create trip, plan trip, start trip, assign driver
+about: set up a driver's drop list; put parcels on a vehicle run
 related: page-delivery, page-tracking
 ---
 1. Open **Trips** and press **Create trip**.

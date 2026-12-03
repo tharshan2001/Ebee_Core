@@ -4,6 +4,7 @@ title: Commission stages
 route: /commissions
 summary: How an agent's commission moves from order to payment.
 keywords: commission, pay commission, commission paid, commission stage, agent payment, payout statement
+about: when do sales agents get their earnings
 related: page-commissions, guide-place-order
 ---
 1. **Waiting for delivery**: counted when the order is placed. Approved automatically when the order is delivered.

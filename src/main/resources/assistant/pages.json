@@ -26,6 +26,10 @@
     ],
     "related": [
       "guide-place-order"
+    ],
+    "about": [
+      "look up what a shop ordered",
+      "has this order been delivered yet"
     ]
   },
   {
@@ -41,6 +45,10 @@
     ],
     "related": [
       "guide-place-order"
+    ],
+    "about": [
+      "sell goods to a shop",
+      "a buyer wants products"
     ]
   },
   {
@@ -56,6 +64,9 @@
     ],
     "related": [
       "page-customer-money"
+    ],
+    "about": [
+      "details of the shops and people who buy from us"
     ]
   },
   {
@@ -69,6 +80,9 @@
     ],
     "related": [
       "guide-purchase"
+    ],
+    "about": [
+      "the vendors we buy goods and materials from"
     ]
   },
   {
@@ -93,7 +107,10 @@
       "agent application",
       "applicant"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "new people asking to become sales agents"
+    ]
   },
   {
     "id": "page-drivers",
@@ -106,6 +123,9 @@
     ],
     "related": [
       "guide-assign-trip"
+    ],
+    "about": [
+      "the people who drive our delivery vehicles"
     ]
   },
   {
@@ -119,6 +139,9 @@
     ],
     "related": [
       "guide-assign-trip"
+    ],
+    "about": [
+      "parcels going out to customers and whether they arrived"
     ]
   },
   {
@@ -133,6 +156,9 @@
     ],
     "related": [
       "guide-assign-trip"
+    ],
+    "about": [
+      "a vehicle run with a list of drops for one driver"
     ]
   },
   {
@@ -147,7 +173,10 @@
       "driver location",
       "where driver"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "see on a map where the vehicles are right now"
+    ]
   },
   {
     "id": "page-products",
@@ -184,7 +213,10 @@
       "bundle",
       "offer"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "sell several products together as one bundle"
+    ]
   },
   {
     "id": "page-units",
@@ -221,7 +253,11 @@
       "price group",
       "pack"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "change selling prices",
+      "wholesale prices for a group of buyers"
+    ]
   },
   {
     "id": "page-stock",
@@ -238,6 +274,9 @@
     "related": [
       "guide-stock-adjustment",
       "guide-stock-transfer"
+    ],
+    "about": [
+      "how many items we have in the warehouse"
     ]
   },
   {
@@ -253,7 +292,10 @@
       "batch recall",
       "write off"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "goods close to their expiry date or gone bad"
+    ]
   },
   {
     "id": "page-locations",
@@ -265,7 +307,10 @@
       "warehouse",
       "stock location"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "our warehouses and store rooms"
+    ]
   },
   {
     "id": "page-stock-transfers",
@@ -279,6 +324,9 @@
     ],
     "related": [
       "guide-stock-transfer"
+    ],
+    "about": [
+      "send goods from one warehouse or store room to another"
     ]
   },
   {
@@ -294,6 +342,9 @@
     ],
     "related": [
       "guide-stock-adjustment"
+    ],
+    "about": [
+      "goods broken, damaged, missing or miscounted"
     ]
   },
   {
@@ -336,6 +387,9 @@
     ],
     "related": [
       "guide-purchase"
+    ],
+    "about": [
+      "material we are buying from a vendor and whether it arrived"
     ]
   },
   {
@@ -353,7 +407,7 @@
     "id": "page-customer-money",
     "title": "Customer Balances",
     "route": "/customer-money",
-    "summary": "What customers owe us, and what they hold with us.",
+    "summary": "Money customers still owe us, and advances they hold with us.",
     "keywords": [
       "customer balance",
       "owe",
@@ -366,13 +420,17 @@
     ],
     "related": [
       "guide-customer-payment"
+    ],
+    "about": [
+      "shops that have not paid us yet",
+      "unpaid amounts customers owe"
     ]
   },
   {
     "id": "page-supplier-dues",
     "title": "Supplier Dues",
     "route": "/supplier-dues",
-    "summary": "Suppliers we still owe.",
+    "summary": "Money we still have to pay our suppliers.",
     "keywords": [
       "supplier due",
       "supplier we owe",
@@ -381,6 +439,9 @@
     ],
     "related": [
       "page-purchase-orders"
+    ],
+    "about": [
+      "unpaid bills we must pay to our vendors"
     ]
   },
   {
@@ -396,6 +457,9 @@
     ],
     "related": [
       "guide-expense"
+    ],
+    "about": [
+      "money the business spent such as fuel, food or repairs"
     ]
   },
   {
@@ -409,6 +473,9 @@
     ],
     "related": [
       "guide-commissions"
+    ],
+    "about": [
+      "what sales agents earn from their orders"
     ]
   },
   {
@@ -423,7 +490,10 @@
       "cash account",
       "money account"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "how much money is in the bank and the cash box"
+    ]
   },
   {
     "id": "page-ledgers",
@@ -446,7 +516,10 @@
       "cash flow",
       "financial statement"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "profit, assets and cash reports for the business"
+    ]
   },
   {
     "id": "page-vat",
@@ -472,6 +545,9 @@
     ],
     "related": [
       "guide-close-month"
+    ],
+    "about": [
+      "the accounting months and which are locked"
     ]
   },
   {
@@ -511,7 +587,10 @@
       "broadcast",
       "whatsapp"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "send an sms or announcement to many people"
+    ]
   },
   {
     "id": "page-settings",
@@ -536,7 +615,10 @@
       "log",
       "history"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "find out who changed or edited a record and when"
+    ]
   },
   {
     "id": "page-backup",
@@ -548,7 +630,10 @@
       "database",
       "restore"
     ],
-    "related": []
+    "related": [],
+    "about": [
+      "download a safe copy of all data"
+    ]
   },
   {
     "id": "page-admin-users",
@@ -561,7 +646,10 @@
       "admin management"
     ],
     "related": [],
-    "audience": "SUPER_ADMIN"
+    "audience": "SUPER_ADMIN",
+    "about": [
+      "give a new staff member administrator access"
+    ]
   },
   {
     "id": "page-ip-whitelist",

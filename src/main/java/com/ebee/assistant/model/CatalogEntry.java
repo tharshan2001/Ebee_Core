@@ -8,6 +8,7 @@ import java.util.List;
  * @param route    admin route that the entry opens
  * @param summary  one line saying what it is for
  * @param keywords phrases people use when they mean this
+ * @param about    everyday descriptions of when someone needs this, in their words; searched, never shown
  * @param steps    guide steps; empty for a page
  * @param note     extra line under a guide; may be null
  * @param related  ids of entries worth suggesting next
@@ -20,6 +21,7 @@ public record CatalogEntry(
         String summary,
         Audience audience,
         List<String> keywords,
+        List<String> about,
         List<String> steps,
         String note,
         List<String> related) {

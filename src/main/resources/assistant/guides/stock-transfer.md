@@ -4,6 +4,7 @@ title: Moving stock between locations
 route: /stock-transfers
 summary: How to transfer stock from one location to another.
 keywords: stock transfer, transfer stock, move stock, send stock, dispatch
+about: send goods to another warehouse or store room
 related: page-locations, page-stock
 ---
 1. Open **Stock Transfers** and press **New transfer**.

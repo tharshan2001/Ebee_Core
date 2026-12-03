@@ -51,7 +51,7 @@ public class AssistantCatalog {
     }
 
     private record PageDefinition(String id, String title, String route, String summary, Audience audience,
-                                  List<String> keywords, List<String> related) {
+                                  List<String> keywords, List<String> about, List<String> related) {
     }
 
     private void loadPages(ObjectMapper objectMapper) {
@@ -59,7 +59,7 @@ public class AssistantCatalog {
             for (PageDefinition page : objectMapper.readValue(in, new TypeReference<List<PageDefinition>>() {})) {
                 add(new CatalogEntry(page.id(), CatalogEntry.Type.PAGE, page.title(), page.route(), page.summary(),
                         page.audience() == null ? Audience.ADMIN : page.audience(),
-                        orEmpty(page.keywords()), List.of(), null, orEmpty(page.related())));
+                        orEmpty(page.keywords()), orEmpty(page.about()), List.of(), null, orEmpty(page.related())));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read assistant/pages.json", e);
@@ -113,7 +113,7 @@ public class AssistantCatalog {
                 required(header, "id", fileName), CatalogEntry.Type.GUIDE, required(header, "title", fileName),
                 required(header, "route", fileName), required(header, "summary", fileName),
                 Audience.valueOf(header.getOrDefault("audience", Audience.ADMIN.name())),
-                list(header.get("keywords")), List.copyOf(steps),
+                list(header.get("keywords")), sentences(header.get("about")), List.copyOf(steps),
                 notes.isEmpty() ? null : String.join(" ", notes), list(header.get("related")));
     }
 
@@ -130,6 +130,13 @@ public class AssistantCatalog {
             return List.of();
         }
         return Arrays.stream(commaSeparated.split(",")).map(String::strip).filter(s -> !s.isEmpty()).toList();
+    }
+
+    private static List<String> sentences(String semicolonSeparated) {
+        if (semicolonSeparated == null) {
+            return List.of();
+        }
+        return Arrays.stream(semicolonSeparated.split(";")).map(String::strip).filter(v -> !v.isEmpty()).toList();
     }
 
     private static List<String> orEmpty(List<String> values) {

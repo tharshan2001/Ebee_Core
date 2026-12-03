@@ -4,6 +4,7 @@ title: Adjusting stock
 route: /stock-adjustments
 summary: How to write off, correct or recount stock.
 keywords: stock adjustment, adjust stock, write off, damaged, lost stock, recount, correct stock
+about: items broke or went missing in the warehouse; the counted quantity is wrong
 related: page-stock, page-expiry
 ---
 1. Open **Stock Adjustments** and press **New adjustment**.

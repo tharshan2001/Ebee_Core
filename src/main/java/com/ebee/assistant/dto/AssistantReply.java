@@ -2,10 +2,12 @@ package com.ebee.assistant.dto;
 
 import java.util.List;
 
+/** @param generated true when {@code text} was worded by the model from the guide or page shown */
 public record AssistantReply(
         Kind kind,
         String title,
         String text,
+        boolean generated,
         List<String> steps,
         String note,
         Link link,
@@ -16,8 +18,6 @@ public record AssistantReply(
         PAGE,
         /** A workflow explained as steps. */
         GUIDE,
-        /** Not sure what was meant: pick one. */
-        CHOICES,
         /** Nothing matched. */
         UNKNOWN
     }

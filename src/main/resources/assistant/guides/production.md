@@ -4,6 +4,7 @@ title: Recording a production run
 route: /production
 summary: How to turn ingredients into finished products.
 keywords: production, production run, recipe, make product, manufacture
+about: we made a new batch of finished goods
 related: page-recipes, page-stock
 ---
 1. Open **Recipes** and press **New recipe** if the product has none: choose the finished product, how much one batch makes, and the ingredients.

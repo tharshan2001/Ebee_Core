@@ -4,6 +4,7 @@ title: Closing a month
 route: /accounting
 summary: How to close an accounting month safely.
 keywords: close month, month end, close period, accounting period, reopen month
+about: lock last month's books so nothing more is recorded
 related: page-statements, page-balance-check
 ---
 1. Open **Periods** under Finance and select the month.

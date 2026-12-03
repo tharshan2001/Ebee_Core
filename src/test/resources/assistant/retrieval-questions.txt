@@ -1,0 +1,29 @@
+how do i book a sale for a shop | guide-place-order, page-quick-order
+a customer wants to buy something | guide-place-order, page-quick-order, page-customers
+how do I put parcels on a lorry run | guide-assign-trip, page-trips
+the driver needs today's drop list set up | guide-assign-trip, page-trips, page-delivery
+a shop handed us cash for what they owed | guide-customer-payment, page-customer-money
+which shops have not paid us | page-customer-money, guide-customer-payment
+when does an agent get their cut | guide-commissions, page-commissions
+what happens to commission after delivery | guide-commissions, page-commissions
+goods from our vendor just arrived | guide-purchase, page-purchase-orders
+how to order more material from a supplier | guide-purchase, page-purchase-orders
+some bottles broke in the warehouse | guide-stock-adjustment, page-stock-adjustments, page-expiry
+my count does not match the system | guide-stock-adjustment, page-stock-adjustments, page-balance-check
+send cartons to the other store room | guide-stock-transfer, page-stock-transfers
+I spent money on fuel, where do I enter it | guide-expense, page-expenses
+who signs off a staff claim | guide-expense, page-expenses
+how to lock last month's books | guide-close-month, page-periods
+we made a new batch of product | guide-production, page-production
+where can I see drivers on a map | page-tracking
+change the selling price for wholesalers | page-pricing
+items that are about to go bad | page-expiry
+how much money is in the bank | page-accounts
+download a copy of all our data | page-backup
+who changed this record yesterday | page-activity
+send an sms to all agents | page-messaging
+people applying to sell for us | page-agent-applications
+tell me a joke | none
+what is the weather in Colombo | none
+who won the cricket match | none
+write me a poem about love | none

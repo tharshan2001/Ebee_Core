@@ -4,6 +4,7 @@ title: Placing an order
 route: /orders/quick
 summary: How to place a new order for a customer.
 keywords: place order, create order, new order, take order, make order
+about: sell goods to a shop; book a sale for a customer
 related: page-orders, guide-assign-trip
 ---
 1. Open **New Order**.

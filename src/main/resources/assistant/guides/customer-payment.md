@@ -4,6 +4,7 @@ title: Recording a customer payment
 route: /customer-money
 summary: How to record money a customer pays you.
 keywords: record payment, customer payment, take payment, customer paid, receive payment, collect money
+about: a shop gave us money for what they owed
 related: page-customer-money, page-accounts
 ---
 1. Open **Customer Balances** and stay on **Who owes**.

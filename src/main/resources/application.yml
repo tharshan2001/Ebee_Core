@@ -2,7 +2,7 @@ spring:
   application:
     name: ebee
 
-  # Mr. Buzz. Every Spring AI model is off, so no model server or key is needed.
+  # Mr. Buzz. Models are off unless switched on, so no model server or key is needed by default.
   ai:
     model:
       chat: ${SPRING_AI_CHAT_MODEL:none}
@@ -12,6 +12,8 @@ spring:
       audio:
         speech: none
         transcription: none
+    retry:
+      max-attempts: 1
     openai:
       base-url: ${MYLLM_BASE_URL:http://localhost:18080}
       api-key: ${MYLLM_API_KEY:}
@@ -19,7 +21,7 @@ spring:
         options:
           model: ${MYLLM_MODEL:qwen3-0.6b}
           temperature: 0
-          max-tokens: 20
+          max-tokens: 160
 
   mvc:
     throw-exception-if-no-handler-found: true
@@ -130,6 +132,9 @@ whatsapp:
 app:
   assistant:
     enabled: ${APP_ASSISTANT_ENABLED:false}
+    retrieval:
+      embedding-dir: ${ASSISTANT_EMBEDDING_DIR:}
+      min-score: ${ASSISTANT_MIN_SCORE:0.35}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}
   backup:

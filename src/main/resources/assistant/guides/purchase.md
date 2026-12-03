@@ -4,6 +4,7 @@ title: Purchasing and receiving stock
 route: /purchase-orders
 summary: How to order from a supplier and receive the goods.
 keywords: purchase, purchase order, receive purchase, receive order, receive stock, receive item, receive goods, buy stock, procurement, order supplier
+about: buy material from a vendor; goods from the supplier have arrived
 related: page-suppliers, page-supplier-dues
 ---
 1. Open **Purchase orders** and press **New purchase order**.

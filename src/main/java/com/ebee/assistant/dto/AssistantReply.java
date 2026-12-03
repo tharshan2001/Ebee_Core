@@ -1,9 +1,14 @@
 package com.ebee.assistant.dto;
 
-import java.math.BigDecimal;
 import java.util.List;
 
-/** @param generated true when {@code text} was worded by the model from the guide or page shown */
+/**
+ * One message from Mr. Buzz.
+ *
+ * @param generated true when the model wrote {@code text}
+ * @param task      the task now in progress, to send back with the next message; null when there is none
+ * @param action    something waiting for approval
+ */
 public record AssistantReply(
         Kind kind,
         String title,
@@ -13,8 +18,8 @@ public record AssistantReply(
         List<Row> rows,
         String note,
         Link link,
-        List<AssistantSuggestion> suggestions,
-        Prefill prefill) {
+        TaskState task,
+        ActionPreview action) {
 
     public enum Kind {
         /** A page to open. */
@@ -23,9 +28,11 @@ public record AssistantReply(
         GUIDE,
         /** Figures read from Ebee just now. */
         DATA,
-        /** A purchase form to fill in, preview and approve. */
-        PURCHASE,
-        /** Nothing matched. */
+        /** A question about a task, or a note about it. */
+        TASK,
+        /** The model talking, not from Ebee's own knowledge. */
+        CHAT,
+        /** Nothing to say. */
         UNKNOWN
     }
 
@@ -33,10 +40,15 @@ public record AssistantReply(
     public record Row(String label, String detail, String value, String route) {
     }
 
-    /** Values read from the question to start a form with; any may be null. */
-    public record Prefill(BigDecimal quantity, BigDecimal unitPrice) {
+    public record Link(String label, String route) {
     }
 
-    public record Link(String label, String route) {
+    public static AssistantReply say(Kind kind, String text, boolean generated, String note, TaskState task) {
+        return new AssistantReply(kind, null, text, generated, List.of(), List.of(), note, null, task, null);
+    }
+
+    public AssistantReply withTask(TaskState next, String followUp) {
+        return new AssistantReply(kind, title, text, generated, steps, rows,
+                note == null ? followUp : note + " " + followUp, link, next, action);
     }
 }

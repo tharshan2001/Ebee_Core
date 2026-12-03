@@ -3,7 +3,7 @@
     "id": "action-purchase",
     "title": "Prepare a purchase order",
     "route": "/purchase-orders",
-    "summary": "Fill in the order, check the preview, then approve it.",
+    "summary": "Order stock from a supplier, after you approve it.",
     "keywords": [
       "prepare purchase",
       "create purchase order",
@@ -18,6 +18,29 @@
     "related": [
       "guide-purchase",
       "page-purchase-orders"
+    ]
+  },
+  {
+    "id": "action-add-product",
+    "title": "Add a product",
+    "route": "/products",
+    "summary": "Add a new product to the catalogue, after you approve it.",
+    "keywords": [
+      "add product",
+      "create product",
+      "new product",
+      "add item",
+      "i wanna add product"
+    ],
+    "about": [
+      "I want to add a new product",
+      "put a new item in the catalogue",
+      "register something new that we sell",
+      "add an item in a category, we sell it at a price and it costs us less",
+      "add a 100g powder in a category and sell it at 300"
+    ],
+    "related": [
+      "page-products"
     ]
   }
 ]

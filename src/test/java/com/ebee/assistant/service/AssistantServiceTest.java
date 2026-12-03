@@ -1,17 +1,18 @@
 package com.ebee.assistant.service;
 
 import com.ebee.assistant.config.AssistantProperties;
-import com.ebee.assistant.dto.AssistantAskRequest;
 import com.ebee.assistant.dto.AssistantReply;
-import com.ebee.assistant.dto.AssistantSuggestion;
+import com.ebee.assistant.dto.ChatRequest;
+import com.ebee.assistant.dto.TaskState;
 import com.ebee.assistant.model.CatalogEntry;
-import com.ebee.common.exception.ResourceNotFoundException;
+import com.ebee.assistant.service.live.LiveAnswer;
 import com.ebee.common.security.SecurityService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -21,6 +22,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -31,20 +34,20 @@ class AssistantServiceTest {
     private final KnowledgeIndex index = mock(KnowledgeIndex.class);
     private final AnswerWriter writer = mock(AnswerWriter.class);
     private final LiveAnswers liveAnswers = mock(LiveAnswers.class);
+    private final TaskConversation tasks = mock(TaskConversation.class);
     private final AssistantService service = service(true);
 
     private AssistantService service(boolean enabled) {
         AssistantProperties properties = new AssistantProperties(enabled,
                 new AssistantProperties.Retrieval("", 0.35), new AssistantProperties.Answer(Duration.ofSeconds(1), 8));
-        return new AssistantService(catalog, index, writer, liveAnswers, properties, securityService);
+        return new AssistantService(catalog, index, writer, liveAnswers, tasks, properties, securityService);
     }
 
-    private AssistantReply ask(String text) {
-        return service.ask(new AssistantAskRequest(text, null));
+    private AssistantReply say(String text, TaskState task) {
+        return service.chat(new ChatRequest(text, task));
     }
 
     private void retrieves(String... ids) {
-        when(index.available()).thenReturn(true);
         when(index.search(anyString(), any(), anyInt())).thenAnswer(call -> {
             Predicate<CatalogEntry> visible = call.getArgument(1);
             return List.of(ids).stream().map(id -> catalog.find(id).orElseThrow()).filter(visible)
@@ -52,139 +55,78 @@ class AssistantServiceTest {
         });
     }
 
+    private static AssistantReply asked(String text) {
+        return AssistantReply.say(AssistantReply.Kind.TASK, text, false, null, null);
+    }
+
     @Test
-    void figuresComeFromEbeeAndNeverGoToTheModel() {
-        retrieves("data-low-stock", "page-stock");
-        when(liveAnswers.answer("data-low-stock", "what is running out?"))
-                .thenReturn(new LiveAnswerStub().result("2 stock records are low."));
+    void wantingToDoSomethingStartsTheTask() {
+        retrieves("action-add-product", "page-products");
+        when(tasks.start("action-add-product", "i wanna add product")).thenReturn(asked("What is it called?"));
 
-        AssistantReply reply = ask("what is running out?");
+        assertThat(say("i wanna add product", null).text()).isEqualTo("What is it called?");
+    }
 
-        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.DATA);
-        assertThat(reply.text()).isEqualTo("2 stock records are low.");
-        assertThat(reply.generated()).isFalse();
+    @Test
+    void askingHowDoesNotStartTheTask() {
+        retrieves("action-add-product", "page-products");
+        when(writer.answer(anyString(), any())).thenReturn(Optional.empty());
+
+        assertThat(say("how do I add a product?", null).kind()).isEqualTo(AssistantReply.Kind.PAGE);
+        verify(tasks, never()).start(anyString(), anyString());
+    }
+
+    @Test
+    void anAnswerDuringATaskGoesToTheTask() {
+        TaskState state = new TaskState("action-add-product", Map.of(), "name", null);
+        when(tasks.carryOn(state, "Chilli powder")).thenReturn(asked("Which category?"));
+
+        assertThat(say("Chilli powder", state).text()).isEqualTo("Which category?");
+        verifyNoInteractions(index);
+    }
+
+    @Test
+    void aQuestionDuringATaskIsAnsweredAndTheTaskWaits() {
+        TaskState state = new TaskState("action-add-product", Map.of(), "name", null);
+        retrieves("data-low-stock");
+        when(liveAnswers.answer(anyString(), anyString())).thenReturn(new LiveAnswer.Result("Nothing is low.", List.of()));
+        when(tasks.reminder(state)).thenReturn("Back to your task: What is it called?");
+
+        AssistantReply reply = say("what is running low?", state);
+
+        assertThat(reply.text()).isEqualTo("Nothing is low.");
+        assertThat(reply.task()).isEqualTo(state);
+        assertThat(reply.note()).contains("Back to your task");
         verifyNoInteractions(writer);
     }
 
     @Test
-    void anOrderNumberIsLookedUpWithoutSearching() {
-        String question = "where is COLOMBO-D-20261203-001";
-        when(liveAnswers.lookupFor(question)).thenReturn(Optional.of("data-order"));
-        when(liveAnswers.answer("data-order", question)).thenReturn(new LiveAnswerStub().result("Order found."));
-
-        assertThat(ask(question).text()).isEqualTo("Order found.");
-        verifyNoInteractions(writer, index);
-    }
-
-    private static final class LiveAnswerStub {
-        com.ebee.assistant.service.live.LiveAnswer.Result result(String summary) {
-            return new com.ebee.assistant.service.live.LiveAnswer.Result(summary, List.of());
-        }
-    }
-
-    @Test
-    void askingToPurchaseOnlyOffersAFormWithTheNumbersFilledIn() {
-        retrieves("action-purchase");
-
-        AssistantReply reply = ask("prepare purchase of 500 kg from ABC at 850 per kg");
-
-        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.PURCHASE);
-        assertThat(reply.prefill().quantity()).isEqualByComparingTo("500");
-        assertThat(reply.prefill().unitPrice()).isEqualByComparingTo("850");
-        verifyNoInteractions(writer);
-    }
-
-    @Test
-    void answersFromTheBestMatchAndOffersTheRest() {
-        retrieves("guide-stock-transfer", "page-stock-transfers");
-        when(writer.answer(anyString(), any())).thenReturn(Optional.of("It leaves when you press Dispatch."));
-
-        AssistantReply reply = ask("when does stock leave?");
-
-        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.GUIDE);
-        assertThat(reply.generated()).isTrue();
-        assertThat(reply.text()).isEqualTo("It leaves when you press Dispatch.");
-        assertThat(reply.steps()).isNotEmpty();
-        assertThat(reply.link().route()).isEqualTo("/stock-transfers");
-        assertThat(reply.suggestions()).extracting(AssistantSuggestion::id).containsExactly("page-stock-transfers");
-    }
-
-    @Test
-    void aPagesOwnGuideIsShownWhenBothAreFound() {
-        retrieves("page-stock-transfers", "guide-stock-transfer");
-        when(writer.answer(anyString(), any())).thenReturn(Optional.empty());
-
-        AssistantReply reply = ask("when does stock leave during a transfer?");
-
-        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.GUIDE);
-        assertThat(reply.suggestions()).extracting(AssistantSuggestion::id).containsExactly("page-stock-transfers");
-    }
-
-    @Test
-    void showsTheGuideAloneWhenTheModelGivesNothing() {
-        retrieves("guide-expense");
-        when(writer.answer(anyString(), any())).thenReturn(Optional.empty());
-
-        AssistantReply reply = ask("expense approval");
-
-        assertThat(reply.generated()).isFalse();
-        assertThat(reply.text()).isEqualTo(catalog.find("guide-expense").orElseThrow().summary());
-    }
-
-    @Test
-    void nothingRetrievedMeansTheModelIsNotAsked() {
+    void anythingElseIsTalkedAboutAndLabelled() {
         retrieves();
+        when(writer.chat("tell me a joke")).thenReturn(Optional.of("Why did the bee..."));
 
-        AssistantReply reply = ask("tell me a joke");
+        AssistantReply reply = say("tell me a joke", null);
 
-        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.UNKNOWN);
-        assertThat(reply.suggestions()).hasSize(AssistantService.STARTERS.size());
-        verifyNoInteractions(writer);
-    }
-
-    @Test
-    void saysSoWhenSearchIsNotSetUp() {
-        assertThat(ask("expense").text()).startsWith("Search isn't set up");
+        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.CHAT);
+        assertThat(reply.note()).contains("not from Ebee");
     }
 
     @Test
     void superAdminPagesAreHiddenFromAdmins() {
         retrieves("page-ip-whitelist");
-        assertThat(ask("ip whitelist").kind()).isEqualTo(AssistantReply.Kind.UNKNOWN);
-        assertThatThrownBy(() -> service.ask(new AssistantAskRequest(null, "page-ip-whitelist")))
-                .isInstanceOf(ResourceNotFoundException.class);
+        when(writer.chat(anyString())).thenReturn(Optional.empty());
+        when(writer.answer(anyString(), any())).thenReturn(Optional.empty());
 
+        assertThat(say("ip whitelist", null).kind()).isEqualTo(AssistantReply.Kind.UNKNOWN);
         when(securityService.isSuperAdmin()).thenReturn(true);
-        assertThat(ask("ip whitelist").link().route()).isEqualTo("/admin/ip-whitelist");
-    }
-
-    @Test
-    void clickingASuggestionOpensThatEntryWithoutTheModel() {
-        AssistantReply reply = service.ask(new AssistantAskRequest(null, "guide-commissions"));
-
-        assertThat(reply.steps()).hasSize(4);
-        assertThat(reply.generated()).isFalse();
-        verifyNoInteractions(writer);
-    }
-
-    @Test
-    void everyStarterAndGuideExists() {
-        assertThat(service.home().suggestions()).hasSize(AssistantService.STARTERS.size());
-        assertThat(catalog.all()).filteredOn(e -> e.type() == CatalogEntry.Type.GUIDE).hasSize(10);
+        assertThat(say("ip whitelist", null).link().route()).isEqualTo("/admin/ip-whitelist");
     }
 
     @Test
     void switchedOffByDefault() {
-        AssistantService off = service(false);
-
-        assertThat(off.home().enabled()).isFalse();
-        assertThatThrownBy(() -> off.ask(new AssistantAskRequest("orders", null)))
+        assertThat(service(false).home().enabled()).isFalse();
+        assertThatThrownBy(() -> service(false).chat(new ChatRequest("hi", null)))
                 .isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
-    void emptyQuestionIsRejected() {
-        assertThatThrownBy(() -> ask("   ")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

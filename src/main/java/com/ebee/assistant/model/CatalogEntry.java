@@ -1,0 +1,28 @@
+package com.ebee.assistant.model;
+
+import java.util.List;
+
+/**
+ * One thing Mr. Buzz can point to: an admin page, or a written workflow guide.
+ *
+ * @param route    admin route that the entry opens
+ * @param summary  one line saying what it is for
+ * @param keywords phrases people use when they mean this
+ * @param steps    guide steps; empty for a page
+ * @param note     extra line under a guide; may be null
+ * @param related  ids of entries worth suggesting next
+ */
+public record CatalogEntry(
+        String id,
+        Type type,
+        String title,
+        String route,
+        String summary,
+        Audience audience,
+        List<String> keywords,
+        List<String> steps,
+        String note,
+        List<String> related) {
+
+    public enum Type { PAGE, GUIDE }
+}

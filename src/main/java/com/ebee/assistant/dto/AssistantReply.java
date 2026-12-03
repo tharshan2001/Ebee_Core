@@ -49,6 +49,6 @@ public record AssistantReply(
 
     public AssistantReply withTask(TaskState next, String followUp) {
         return new AssistantReply(kind, title, text, generated, steps, rows,
-                note == null ? followUp : note + " " + followUp, link, next, action);
+                followUp == null ? note : note == null ? followUp : note + " " + followUp, link, next, action);
     }
 }

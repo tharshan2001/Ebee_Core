@@ -12,10 +12,16 @@ import java.util.UUID;
  *
  * @param asking   key of the value just asked for; null when a preview is showing
  * @param actionId the preview now waiting, replaced if a value is changed
+ * @param paused   cancelled: nothing is waiting, but the values are kept in case the person says to continue
  */
 public record TaskState(
         @NotBlank @Size(max = 40) String type,
         @Size(max = 20) Map<String, @Size(max = 600) String> values,
         @Size(max = 40) String asking,
-        UUID actionId) {
+        UUID actionId,
+        boolean paused) {
+
+    public TaskState(String type, Map<String, String> values, String asking, UUID actionId) {
+        this(type, values, asking, actionId, false);
+    }
 }

@@ -6,6 +6,7 @@ import com.ebee.assistant.dto.AssistantHomeResponse;
 import com.ebee.assistant.dto.AssistantReply;
 import com.ebee.assistant.dto.AssistantSuggestion;
 import com.ebee.assistant.model.CatalogEntry;
+import com.ebee.assistant.service.live.Identifiers;
 import com.ebee.assistant.service.live.LiveAnswer;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.security.SecurityService;
@@ -15,12 +16,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Mr. Buzz: finds pages, explains workflows and reads figures from Ebee. It never changes anything. */
+/** Mr. Buzz: finds pages, explains workflows, reads figures and offers forms. Asking never changes anything. */
 @Service
 public class AssistantService {
 
     static final List<String> STARTERS = List.of(
-            "data-customers-owing", "data-sales", "data-low-stock", "data-active-trips",
+            "data-customers-owing", "data-sales", "data-low-stock", "data-active-trips", "action-purchase",
             "guide-place-order", "guide-commissions", "guide-purchase");
 
     private static final int RETRIEVED = 4;
@@ -83,9 +84,10 @@ public class AssistantService {
         }
         CatalogEntry best = preferred(hits);
         List<String> others = hits.stream().map(hit -> hit.entry().id()).filter(id -> !id.equals(best.id())).toList();
-        Optional<String> wording = best.type() == CatalogEntry.Type.DATA
-                ? Optional.empty()
-                : answerWriter.answer(question, best);
+        // Only written knowledge is put to the model: never live figures, never an action.
+        Optional<String> wording = best.type() == CatalogEntry.Type.GUIDE || best.type() == CatalogEntry.Type.PAGE
+                ? answerWriter.answer(question, best)
+                : Optional.empty();
         return show(best, question, wording, others);
     }
 
@@ -113,7 +115,7 @@ public class AssistantService {
 
     private AssistantReply nothing(String message) {
         return new AssistantReply(AssistantReply.Kind.UNKNOWN, null, message, false,
-                List.of(), List.of(), null, null, suggest(STARTERS));
+                List.of(), List.of(), null, null, suggest(STARTERS), null);
     }
 
     /** The written guide or page is always shown; the model's wording only replaces its one-line summary. */
@@ -121,14 +123,20 @@ public class AssistantService {
         if (entry.type() == CatalogEntry.Type.DATA) {
             LiveAnswer.Result result = liveAnswers.answer(entry.id(), question);
             return new AssistantReply(AssistantReply.Kind.DATA, entry.title(), result.summary(), false, List.of(),
-                    result.rows(), null, new AssistantReply.Link("See it in Ebee", entry.route()), suggest(next));
+                    result.rows(), null, new AssistantReply.Link("See it in Ebee", entry.route()), suggest(next), null);
+        }
+        if (entry.type() == CatalogEntry.Type.ACTION) {
+            return new AssistantReply(AssistantReply.Kind.PURCHASE, entry.title(), entry.summary(), false, List.of(),
+                    List.of(), null, null, suggest(next),
+                    new AssistantReply.Prefill(Identifiers.quantity(question).orElse(null),
+                            Identifiers.unitPrice(question).orElse(null)));
         }
         boolean guide = entry.type() == CatalogEntry.Type.GUIDE;
         return new AssistantReply(
                 guide ? AssistantReply.Kind.GUIDE : AssistantReply.Kind.PAGE,
                 entry.title(), wording.orElse(entry.summary()), wording.isPresent(), entry.steps(), List.of(),
                 entry.note(), new AssistantReply.Link(guide ? "Take me there" : "Open " + entry.title(), entry.route()),
-                suggest(next));
+                suggest(next), null);
     }
 
     private List<AssistantSuggestion> suggest(List<String> ids) {

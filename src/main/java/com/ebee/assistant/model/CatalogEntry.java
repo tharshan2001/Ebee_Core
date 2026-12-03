@@ -3,7 +3,7 @@ package com.ebee.assistant.model;
 import java.util.List;
 
 /**
- * One thing Mr. Buzz can offer: an admin page, a written workflow guide, or a live answer from Ebee data.
+ * One thing Mr. Buzz can offer: an admin page, a written workflow guide, a live answer from Ebee data, or something to prepare for approval.
  *
  * @param route    admin route that the entry opens
  * @param summary  one line saying what it is for
@@ -26,5 +26,5 @@ public record CatalogEntry(
         String note,
         List<String> related) {
 
-    public enum Type { PAGE, GUIDE, DATA }
+    public enum Type { PAGE, GUIDE, DATA, ACTION }
 }

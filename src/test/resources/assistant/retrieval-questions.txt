@@ -40,3 +40,6 @@ is there spending I need to approve | data-expenses-waiting
 how do I approve an expense | guide-expense
 how do commissions work | guide-commissions
 how do I record that a shop paid | guide-customer-payment
+prepare a purchase of 500 kg from ABC supplier at 850 per kg | action-purchase
+create a purchase order for me | action-purchase
+how do I receive goods on a purchase order | guide-purchase

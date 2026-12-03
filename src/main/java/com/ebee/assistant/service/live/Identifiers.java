@@ -1,5 +1,6 @@
 package com.ebee.assistant.service.live;
 
+import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -13,6 +14,13 @@ public final class Identifiers {
             Pattern.compile("\\b[A-Z][A-Z_]*-[AD]-\\d{8}-\\d{3,}\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern PHONE = Pattern.compile("(?<![\\d-])(?:\\+94|0)\\d{9}(?![\\d-])");
 
+    private static final Pattern QUANTITY = Pattern.compile(
+            "(?<![\\d.-])(\\d+(?:\\.\\d+)?)\\s*(?:kgs?|g|l|litres?|liters?|units?|pcs|pieces?|bags?|boxes|box|packs?|bottles?)\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern UNIT_PRICE = Pattern.compile(
+            "(?:\\bat|@|\\bprice(?: of)?)\\s*(?:lkr|rs\\.?)?\\s*(\\d+(?:\\.\\d+)?)",
+            Pattern.CASE_INSENSITIVE);
+
     private Identifiers() {
     }
 
@@ -22,6 +30,24 @@ public final class Identifiers {
 
     public static Optional<String> phone(String text) {
         return first(PHONE, text == null ? null : text.replaceAll("(?<=\\d) (?=\\d)", ""));
+    }
+
+    /** A number written with a unit, such as "500 kg" or "20 bags". */
+    public static Optional<BigDecimal> quantity(String text) {
+        return number(QUANTITY, text);
+    }
+
+    /** A number written as a price: "at 850", "@ 850", "for Rs 850 each". */
+    public static Optional<BigDecimal> unitPrice(String text) {
+        return number(UNIT_PRICE, text);
+    }
+
+    private static Optional<BigDecimal> number(Pattern pattern, String text) {
+        if (text == null) {
+            return Optional.empty();
+        }
+        Matcher matcher = pattern.matcher(text.replaceAll("(?<=\\d),(?=\\d{3})", ""));
+        return matcher.find() ? Optional.of(new BigDecimal(matcher.group(1))) : Optional.empty();
     }
 
     /** The reporting period named in the question, as {@code PeriodUtils} spells it; this month if none is. */

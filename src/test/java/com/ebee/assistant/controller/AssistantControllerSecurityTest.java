@@ -29,13 +29,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(AssistantController.class)
+@WebMvcTest({AssistantController.class, AssistantActionController.class})
 @Import({SecurityConfig.class, AuthPropertiesConfig.class, CommonPropertiesConfig.class})
 class AssistantControllerSecurityTest {
 
     @Autowired private MockMvc mockMvc;
 
     @MockBean private AssistantService assistantService;
+    @MockBean private com.ebee.assistant.service.PurchaseActionService purchaseActionService;
     @MockBean private JwtService jwtService;
     @MockBean private UserDetailsServiceImpl userDetailsService;
     @MockBean private RateLimitingService rateLimitingService;
@@ -67,6 +68,17 @@ class AssistantControllerSecurityTest {
         mockMvc.perform(get("/api/assistant")).andExpect(status().isForbidden());
         mockMvc.perform(ask("{\"text\":\"orders\"}")).andExpect(status().isForbidden());
         verifyNoInteractions(assistantService);
+    }
+
+    @Test
+    @WithMockUser(roles = "AGENT")
+    void agentCannotPrepareOrApprove() throws Exception {
+        mockMvc.perform(post("/api/assistant/actions/" + java.util.UUID.randomUUID() + "/approve"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/assistant/actions/purchase").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"supplierId\":\"00000000-0000-0000-0000-000000000001\",\"productId\":\"00000000-0000-0000-0000-000000000002\",\"quantity\":1,\"unitPrice\":1}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(purchaseActionService);
     }
 
     @Test

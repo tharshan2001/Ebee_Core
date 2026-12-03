@@ -1,6 +1,6 @@
 # Mr. Buzz (admin assistant)
 
-Finds admin pages, explains workflows and answers a fixed set of questions from live data. It changes nothing.
+Finds admin pages, explains workflows and answers a fixed set of questions from live data. Asking changes nothing; the one write is a purchase order a person approves.
 
 ## How a typed question is answered (RAG)
 
@@ -32,6 +32,21 @@ Order and phone numbers are read from the question by pattern, because a model c
 
 To add one: an entry in `answers.json` and a `LiveAnswer` component with the same id. Handlers skip the other
 controllers' `@PreAuthorize`, so a new one must be safe for every role allowed on `/api/assistant`, or check.
+
+## Purchase approval
+
+```
+form in the panel -> POST /actions/purchase (checked, saved as PENDING, nothing created)
+                  -> preview -> Approve -> claim PENDING->EXECUTING (one database update)
+                  -> re-check, same total -> PurchaseOrderService.createOrder -> EXECUTED + audit row
+```
+
+- Order only: no payment method, no paid amount, nothing received.
+- Only the admin who prepared it can approve or reject it, once, within 15 minutes. The same person may
+  approve; add a second-admin rule here if that is wanted.
+- A failed creation goes back to PENDING. If the server dies mid-way it stays EXECUTING and is never rerun.
+- The model has no way to call these endpoints. A typed request only opens the form.
+- Table `assistant_purchase_actions` (migration V146).
 
 ## Setup
 

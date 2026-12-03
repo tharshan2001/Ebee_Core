@@ -83,6 +83,18 @@ class AssistantServiceTest {
     }
 
     @Test
+    void askingToPurchaseOnlyOffersAFormWithTheNumbersFilledIn() {
+        retrieves("action-purchase");
+
+        AssistantReply reply = ask("prepare purchase of 500 kg from ABC at 850 per kg");
+
+        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.PURCHASE);
+        assertThat(reply.prefill().quantity()).isEqualByComparingTo("500");
+        assertThat(reply.prefill().unitPrice()).isEqualByComparingTo("850");
+        verifyNoInteractions(writer);
+    }
+
+    @Test
     void answersFromTheBestMatchAndOffersTheRest() {
         retrieves("guide-stock-transfer", "page-stock-transfers");
         when(writer.answer(anyString(), any())).thenReturn(Optional.of("It leaves when you press Dispatch."));

@@ -62,20 +62,19 @@ public class ExpenseService {
                 .dateIncurred(request.getDateIncurred())
                 .createdBy(currentUser);
 
+        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalStateException("Amount must be positive for " + request.getCategory() + " category");
+        }
+        builder.amount(request.getAmount());
+
+        // There is no per-km rate, so a mileage claim carries the amount entered, with the distance alongside it.
         if (request.getCategory() == ExpenseCategory.MILEAGE) {
-            builder.amount(BigDecimal.ZERO);
             if (request.getDistanceKm() == null || request.getDistanceKm().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new IllegalStateException("Distance km is required for MILEAGE category and must be positive");
             }
             builder.distanceKm(request.getDistanceKm());
-        } else {
-            if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new IllegalStateException("Amount must be positive for " + request.getCategory() + " category");
-            }
-            builder.amount(request.getAmount());
-            if (request.getDistanceKm() != null) {
-                throw new IllegalStateException("Distance km should only be set for MILEAGE category");
-            }
+        } else if (request.getDistanceKm() != null) {
+            throw new IllegalStateException("Distance km should only be set for MILEAGE category");
         }
 
         if (request.getDriverId() != null) {

@@ -84,26 +84,26 @@ public class AssistantService {
         String message = request.message().strip();
         TaskState task = request.task();
         if (request.choice() != null) {
-            return chosen(request.choice(), message, task, request.history(), onText);
+            return chosen(message, request, onText);
         }
         if (task == null) {
-            return talk(message, true, request.history(), onText);
+            return talk(message, true, request, onText);
         }
         if (task.paused()) {
-            return afterCancelling(task, message, request.history(), onText);
+            return afterCancelling(task, message, request, onText);
         }
         if (TaskConversation.cancels(message)) {
             return tasks.cancel(task);
         }
         // A question in the middle of a task is answered, and the task waits.
         if (ASKING_HOW.matcher(message).find() || message.endsWith("?")) {
-            return talk(message, false, request.history(), onText).withTask(task, tasks.reminder(task));
+            return talk(message, false, request, onText).withTask(task, tasks.reminder(task));
         }
         return tasks.carryOn(task, message);
     }
 
     /** A cancelled task is out of the way, but stays within reach until another one starts. */
-    private AssistantReply afterCancelling(TaskState task, String message, List<ChatTurn> history,
+    private AssistantReply afterCancelling(TaskState task, String message, ChatRequest request,
                                            Consumer<String> onText) {
         Optional<String> rest = TaskConversation.resumes(message);
         if (rest.isPresent()) {
@@ -113,7 +113,7 @@ public class AssistantService {
             AssistantReply dropped = tasks.cancel(task);
             return AssistantReply.say(dropped.kind(), "Okay. Nothing was changed.", false, null, null);
         }
-        AssistantReply reply = talk(message, true, history, onText);
+        AssistantReply reply = talk(message, true, request, onText);
         return reply.task() == null ? reply.withTask(task, null) : reply;
     }
 
@@ -121,8 +121,8 @@ public class AssistantService {
      * Answers a message that is not part of a task, which may be the start of one. Conversation is the normal
      * case: Ebee's own pages, figures and tasks step in only when the message is clearly about them.
      */
-    private AssistantReply talk(String message, boolean mayStartTask, List<ChatTurn> history,
-                                Consumer<String> onText) {
+    private AssistantReply talk(String message, boolean mayStartTask, ChatRequest request, Consumer<String> onText) {
+        List<ChatTurn> history = request.history();
         if (ASKING_ABOUT_BUZZ.matcher(message).find()) {
             return AssistantReply.say(AssistantReply.Kind.PAGE, ABOUT_BUZZ, false, null, null);
         }
@@ -138,18 +138,24 @@ public class AssistantService {
         }
         List<KnowledgeIndex.Hit> hits = index.search(message, this::visible, RETRIEVED).stream()
                 // "How do I add a product?" wants an explanation, not the task.
-                .filter(hit -> (mayStartTask && !asking) || hit.entry().type() != CatalogEntry.Type.ACTION)
+                .filter(hit -> (mayStartTask && !asking) || !hit.entry().adds())
                 .toList();
         Ranking.Decision decision = Ranking.decide(message, hits);
         if (decision.show() != null) {
-            return open(decision.show(), message);
+            return open(decision.show(), message, request.forms());
         }
         return followedUp(message, history).orElseGet(() -> decision.offer().isEmpty()
                 ? chatFreely(message, history, onText)
                 : ask(decision.offer()));
     }
 
-    private AssistantReply open(CatalogEntry entry, String message) {
+    /** A form where the app can show one; otherwise the conversation, or just the page. */
+    private AssistantReply open(CatalogEntry entry, String message, boolean forms) {
+        Optional<String> form = forms ? Forms.of(entry) : Optional.empty();
+        if (form.isPresent()) {
+            return AssistantReply.form(entry.title(), "Fill this in. You'll see a summary before anything is saved.",
+                    form.get());
+        }
         return entry.type() == CatalogEntry.Type.ACTION ? tasks.start(entry.id(), message) : show(entry, message);
     }
 
@@ -166,17 +172,18 @@ public class AssistantService {
             case PAGE -> "Open " + entry.title();
             case GUIDE -> "How to: " + entry.title();
             case DATA -> "Show: " + entry.title();
-            case ACTION -> entry.title() + " now";
+            case ACTION, FORM -> entry.title() + " now";
         };
     }
 
     /** What the person picked from the choices offered for {@code message}. */
-    private AssistantReply chosen(String choice, String message, TaskState task, List<ChatTurn> history,
-                                  Consumer<String> onText) {
-        AssistantReply reply = JUST_CHAT.equals(choice)
-                ? chatFreely(message, history, onText)
-                : open(catalog.find(choice).filter(this::visible)
-                        .orElseThrow(() -> new IllegalArgumentException("I can't open that.")), message);
+    private AssistantReply chosen(String message, ChatRequest request, Consumer<String> onText) {
+        TaskState task = request.task();
+        AssistantReply reply = JUST_CHAT.equals(request.choice())
+                ? chatFreely(message, request.history(), onText)
+                : open(catalog.find(request.choice()).filter(this::visible)
+                        .orElseThrow(() -> new IllegalArgumentException("I can't open that.")), message,
+                        request.forms());
         if (task == null || reply.task() != null) {
             return reply;
         }
@@ -215,14 +222,14 @@ public class AssistantService {
         if (entry.type() == CatalogEntry.Type.DATA) {
             LiveAnswer.Result result = liveAnswers.answer(entry.id(), message);
             return new AssistantReply(AssistantReply.Kind.DATA, entry.title(), result.summary(), false, List.of(),
-                    result.rows(), null, new AssistantReply.Link("See it in Ebee", entry.route()), null, null, List.of());
+                    result.rows(), null, new AssistantReply.Link("See it in Ebee", entry.route()), null, null, List.of(), null);
         }
         boolean guide = entry.type() == CatalogEntry.Type.GUIDE;
         return new AssistantReply(
                 guide ? AssistantReply.Kind.GUIDE : AssistantReply.Kind.PAGE,
                 entry.title(), entry.summary(), false, entry.steps(), List.of(),
                 entry.note(), new AssistantReply.Link(guide ? "Take me there" : "Open " + entry.title(), entry.route()),
-                null, null, List.of());
+                null, null, List.of(), null);
     }
 
     private boolean visible(CatalogEntry entry) {

@@ -40,6 +40,7 @@ public class AssistantCatalog {
         loadList(objectMapper, "assistant/pages.json", CatalogEntry.Type.PAGE);
         loadList(objectMapper, "assistant/answers.json", CatalogEntry.Type.DATA);
         loadList(objectMapper, "assistant/actions.json", CatalogEntry.Type.ACTION);
+        loadList(objectMapper, "assistant/forms.json", CatalogEntry.Type.FORM);
         loadGuides();
         checkRelated();
     }

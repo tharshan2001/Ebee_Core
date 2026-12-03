@@ -7,6 +7,7 @@ import com.ebee.assistant.service.task.ChatTask;
 import com.ebee.common.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -98,24 +99,34 @@ public class TaskConversation {
     /** Values the message names explicitly, such as "actually make the price 480" or "category is spices". */
     private Map<ChatTask.Slot, String> corrections(List<ChatTask.Slot> slots, String message, String asking) {
         Map<ChatTask.Slot, String> changes = new LinkedHashMap<>();
+        Map<String, Integer> saidAt = new HashMap<>();
+        Map<String, ChatTask.Slot> owner = new HashMap<>();
         for (ChatTask.Slot slot : slots) {
             if (slot.key().equals(asking)) {
                 continue;
             }
-            for (String alias : slot.aliases()) {
+            // Longest first, so "cost price" is read as one name and not as "cost" followed by "price".
+            for (String alias : slot.aliases().stream().sorted(Comparator.comparingInt(String::length).reversed()).toList()) {
                 Matcher said = Pattern.compile("\\b" + Pattern.quote(alias) + "\\b\\s*(?:to|is|=|:|should be|of)?\\s*(.+)$",
                         Pattern.CASE_INSENSITIVE).matcher(message.strip());
                 boolean explicit = CHANGE.matcher(message).find() || message.matches("(?i).*\\b" + Pattern.quote(alias)
                         + "\\b\\s*(to|is|=|:|should be)\\s.*");
-                if (explicit && said.find()) {
-                    changes.put(slot, said.group(1).replaceAll("[.!]+$", ""));
-                    break;
+                if (!explicit || !said.find()) {
+                    continue;
                 }
+                String value = said.group(1).replaceAll("[.!]+$", "");
+                // The same words can name two slots ("contact name", "cost price"): the fuller name wins.
+                Integer earlier = saidAt.get(value);
+                if (earlier == null || said.start() < earlier) {
+                    if (earlier != null) {
+                        changes.remove(owner.get(value));
+                    }
+                    saidAt.put(value, said.start());
+                    owner.put(value, slot);
+                    changes.put(slot, value);
+                }
+                break;
             }
-        }
-        // "cost price 300" must not also change the selling price through the shared word "price".
-        if (changes.keySet().stream().anyMatch(s -> s.key().equals("cost")) && !message.matches("(?i).*sell.*")) {
-            changes.keySet().removeIf(s -> s.key().equals("price"));
         }
         return changes;
     }

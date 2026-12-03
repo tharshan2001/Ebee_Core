@@ -53,3 +53,6 @@ add customer Kumar Perera 0771234567 in Jaffna | action-add-customer
 i wanna add an expense | action-add-expense
 add a petrol expense of 4500 today | action-add-expense
 record that we spent 800 on parking | action-add-expense
+i wanna add a supplier | action-add-supplier
+register a new vendor | action-add-supplier
+add supplier Northern Mills 0212223333 in Jaffna | action-add-supplier

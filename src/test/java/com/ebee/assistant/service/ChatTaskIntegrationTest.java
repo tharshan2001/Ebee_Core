@@ -162,6 +162,32 @@ class ChatTaskIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addsASupplierAndTellsContactNameFromName() {
+        String name = "Mills " + unique;
+        AssistantReply reply = conversation.start("action-add-supplier", "i wanna add a supplier");
+        reply = say(reply, supplier);
+        assertThat(reply.text()).contains("already exists");
+        reply = say(reply, name);
+        reply = say(reply, "abc");
+        assertThat(reply.text()).contains("isn't a phone number");
+        reply = say(reply, "skip");
+        reply = say(reply, "Ravi");
+        reply = say(reply, "4 Mill Road");
+        reply = say(reply, "Jaffna");
+        reply = say(reply, "skip");
+        reply = say(reply, "change the contact name to Kumar");
+
+        assertThat(reply.action().lines()).extracting(l -> l.label() + "=" + l.value())
+                .containsExactly("Name=" + name, "Contact=Kumar", "Address=4 Mill Road", "City=Jaffna");
+        String count = "SELECT count(*) FROM suppliers WHERE name = ?";
+        assertThat(jdbc.queryForObject(count, Integer.class, name)).isZero();
+
+        actions.approve(reply.action().id());
+
+        assertThat(jdbc.queryForObject(count, Integer.class, name)).isEqualTo(1);
+    }
+
+    @Test
     void aCorrectionReplacesThePreview() {
         AssistantReply first = productPreview();
 

@@ -85,5 +85,26 @@
       "guide-expense",
       "page-expenses"
     ]
+  },
+  {
+    "id": "action-add-supplier",
+    "title": "Add a supplier",
+    "route": "/suppliers",
+    "summary": "Add a new supplier, after you approve it.",
+    "keywords": [
+      "add supplier",
+      "add a supplier",
+      "create supplier",
+      "new supplier",
+      "new vendor"
+    ],
+    "about": [
+      "I want to add a new supplier",
+      "register a new vendor we buy materials from",
+      "create a supplier with this phone number"
+    ],
+    "related": [
+      "page-suppliers"
+    ]
   }
 ]

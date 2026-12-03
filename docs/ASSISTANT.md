@@ -9,6 +9,7 @@ Conversation is the normal case; Ebee's own pages, figures and tasks step in whe
 
 ```
 task in progress?  -> cancel | question (answered, task waits) | correction | answer to the open question
+task cancelled?    -> "continue" picks it up; anything else is handled as below, and it stays within reach
 otherwise          -> "who are you", "what can you do": a fixed answer
                    -> greeting, or asking for writing, translation or tips: the model talks
                    -> order or phone number: direct lookup
@@ -40,6 +41,8 @@ Today: add a supplier, add an expense, add a product, add a customer (creating o
 order (order only: nothing received or paid).
 
 - The task travels with the browser, so every value is checked again before a preview and before execution.
+- Cancelling drops the preview but keeps the values. "continue", also with a value ("continue, city is
+  Mannar"), resumes until another task starts, a second cancel, or the chat is cleared.
 - Only the admin who prepared an action can approve it, once, within 15 minutes, and only if it still comes
   to what was shown. A newer preview replaces the older one.
 - The 0.6B model may suggest values from the opening message. A suggestion is kept only if the user typed it

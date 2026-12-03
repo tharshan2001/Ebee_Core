@@ -188,6 +188,40 @@ class ChatTaskIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aCancelledTaskIsPickedUpWhereItStopped() {
+        AssistantReply reply = conversation.start("action-add-supplier", "create supplier");
+        reply = say(reply, "Resumed " + unique);
+        reply = say(reply, "skip");
+        reply = say(reply, "Anton");
+        reply = say(reply, "mannar Main street");
+        assertThat(reply.task().asking()).isEqualTo("city");
+
+        AssistantReply cancelled = conversation.cancel(reply.task());
+        AssistantReply resumed = conversation.resume(cancelled.task(),
+                TaskConversation.resumes("continue from there city is Mannar").orElseThrow());
+
+        assertThat(resumed.task().paused()).isFalse();
+        assertThat(resumed.task().values()).containsEntry("city", "Mannar")
+                .containsEntry("address", "mannar Main street");
+        assertThat(resumed.task().asking()).isEqualTo("district");
+        // Words that name nothing are not taken as the answer.
+        assertThat(conversation.resume(cancelled.task(), "tomorrow maybe").task().asking()).isEqualTo("city");
+        // Naming the value in a plain answer works too.
+        assertThat(say(reply, "city is Mannar").task().values()).containsEntry("city", "Mannar");
+    }
+
+    @Test
+    void aCancelledPreviewComesBackAsANewOne() {
+        AssistantReply preview = productPreview();
+        AssistantReply cancelled = say(preview, "cancel");
+
+        AssistantReply resumed = conversation.resume(cancelled.task(), "");
+
+        assertThat(resumed.action().id()).isNotEqualTo(preview.action().id());
+        assertThatThrownBy(() -> actions.approve(preview.action().id())).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void aCorrectionReplacesThePreview() {
         AssistantReply first = productPreview();
 
@@ -218,7 +252,7 @@ class ChatTaskIntegrationTest extends AbstractIntegrationTest {
     @Test
     void cancellingRejectingAndStrangersChangeNothing() {
         AssistantReply cancelled = productPreview();
-        assertThat(say(cancelled, "cancel").task()).isNull();
+        assertThat(say(cancelled, "cancel").task().paused()).isTrue();
         assertThatThrownBy(() -> actions.approve(cancelled.action().id())).isInstanceOf(IllegalStateException.class);
 
         UUID mine = productPreview().action().id();

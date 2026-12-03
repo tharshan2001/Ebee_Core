@@ -29,6 +29,13 @@ public class TaskConversation {
     private static final Pattern CHANGE =
             Pattern.compile("\\b(change|make|set|actually|instead|correct|wrong|update)\\b", Pattern.CASE_INSENSITIVE);
 
+    /** "Continue from there", with whatever was said after it. */
+    private static final Pattern RESUME = Pattern.compile(
+            "^\\s*(?:(?:ok(?:ay)?|yes|now|please|let'?s)\\b[\\s,]*)*(?:continue|resume|carry on|keep going|go on)\\b"
+                    + "(?:\\s+(?:from there|from where we (?:left off|stopped)|where we (?:left off|stopped)|"
+                    + "(?:with )?(?:it|that|the task)|please)\\b)*[\\s,.:;-]*(?:and\\b\\s*)?(.*)$",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
     private final Map<String, ChatTask> tasks;
     private final ValueExtractor extractor;
     private final ActionService actions;
@@ -66,9 +73,47 @@ public class TaskConversation {
         return CANCEL.matcher(message).find();
     }
 
+    /** Drops the preview but hands the values back, so a change of mind can be changed again. */
     public AssistantReply cancel(TaskState state) {
         actions.discard(state.actionId());
-        return AssistantReply.say(AssistantReply.Kind.TASK, "Okay, cancelled. Nothing was changed.", false, null, null);
+        return reply("Okay, cancelled. Nothing was changed. Say \"continue\" if you want to pick it up again.",
+                new TaskState(state.type(), state.values(), state.asking(), null, true));
+    }
+
+    /** What followed "continue", empty if nothing did; no value when the message does not ask to continue. */
+    public static Optional<String> resumes(String message) {
+        Matcher said = RESUME.matcher(message);
+        return said.matches() ? Optional.of(said.group(1).strip()) : Optional.empty();
+    }
+
+    /** Picks a cancelled task up where it stopped, taking any value that was named along with the request. */
+    public AssistantReply resume(TaskState state, String rest) {
+        ChatTask task = task(state.type());
+        Map<String, String> values = new HashMap<>(state.values() == null ? Map.of() : state.values());
+        try {
+            Map<ChatTask.Slot, String> said = corrections(task.slots(), rest, state.asking());
+            said.forEach((slot, value) -> values.putAll(task.read(slot.key(), value, values)));
+            if (said.isEmpty() && state.asking() != null) {
+                ChatTask.Slot asked = slot(task, state.asking());
+                // Only a value given by name: other words after "continue" are not an answer.
+                Optional<String> named = named(asked, rest);
+                named.ifPresent(value -> values.putAll(task.read(asked.key(), value, values)));
+            }
+        } catch (IllegalArgumentException | ResourceNotFoundException e) {
+            return reply(e.getMessage(), new TaskState(state.type(), values, state.asking(), null));
+        }
+        return next(task, values, null, "Picking up where we stopped.");
+    }
+
+    /** The value in "city is Mannar", when the city is what was asked for. */
+    private static Optional<String> named(ChatTask.Slot slot, String message) {
+        return slot.aliases().stream()
+                .sorted(Comparator.comparingInt(String::length).reversed())
+                .map(alias -> Pattern.compile("^\\s*(?:(?:the|their)\\s+)?" + Pattern.quote(alias)
+                        + "\\s*(?:is\\b|=|:)\\s*(.+?)[.!]*\\s*$", Pattern.CASE_INSENSITIVE).matcher(message))
+                .filter(Matcher::matches)
+                .map(said -> said.group(1))
+                .findFirst();
     }
 
     /** Applies a message to the task in progress: a correction, or the answer to what was asked. */
@@ -84,7 +129,7 @@ public class TaskConversation {
                 if (slot.optional() && SKIP.matcher(message).matches()) {
                     values.put(slot.key(), "");
                 } else {
-                    values.putAll(task.read(slot.key(), message, values));
+                    values.putAll(task.read(slot.key(), named(slot, message).orElse(message), values));
                 }
             } else {
                 return reply("To change something, say for example \"change the price to 500\". Or use the buttons, "

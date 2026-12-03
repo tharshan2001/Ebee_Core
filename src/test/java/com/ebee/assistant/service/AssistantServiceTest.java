@@ -104,6 +104,43 @@ class AssistantServiceTest {
         verifyNoInteractions(writer);
     }
 
+    private static TaskState cancelledSupplier() {
+        return new TaskState("action-add-supplier", Map.of("name", "Anton"), "city", null, true);
+    }
+
+    @Test
+    void continuingPicksUpACancelledTaskWithoutSearching() {
+        TaskState state = cancelledSupplier();
+        when(tasks.resume(state, "city is Mannar")).thenReturn(asked("Which district?"));
+
+        assertThat(say("continue from there city is Mannar", state).text()).isEqualTo("Which district?");
+        verifyNoInteractions(index);
+    }
+
+    @Test
+    void aCancelledTaskStaysWithinReachWhileTalking() {
+        TaskState state = cancelledSupplier();
+        retrieves();
+        when(writer.chat(anyString(), anyList(), isNull())).thenReturn(Optional.of("Sure."));
+
+        AssistantReply reply = say("tell me about bees", state);
+
+        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.CHAT);
+        assertThat(reply.task()).isEqualTo(state);
+        assertThat(reply.note()).doesNotContain("null");
+        verify(tasks, never()).carryOn(any(), anyString());
+    }
+
+    @Test
+    void onlyAskingToContinueResumes() {
+        assertThat(TaskConversation.resumes("continue")).contains("");
+        assertThat(TaskConversation.resumes("ok let's carry on with it")).contains("");
+        assertThat(TaskConversation.resumes("Continue from where we left off, and city is Jaffna"))
+                .contains("city is Jaffna");
+        assertThat(TaskConversation.resumes("how do I continue a trip?")).isEmpty();
+        assertThat(TaskConversation.resumes("continued sales this month")).isEmpty();
+    }
+
     @Test
     void anythingElseIsTalkedAboutAndLabelled() {
         retrieves();

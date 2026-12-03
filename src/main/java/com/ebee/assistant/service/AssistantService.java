@@ -85,6 +85,9 @@ public class AssistantService {
         if (task == null) {
             return talk(message, true, request.history(), onText);
         }
+        if (task.paused()) {
+            return afterCancelling(task, message, request.history(), onText);
+        }
         if (TaskConversation.cancels(message)) {
             return tasks.cancel(task);
         }
@@ -93,6 +96,21 @@ public class AssistantService {
             return talk(message, false, request.history(), onText).withTask(task, tasks.reminder(task));
         }
         return tasks.carryOn(task, message);
+    }
+
+    /** A cancelled task is out of the way, but stays within reach until another one starts. */
+    private AssistantReply afterCancelling(TaskState task, String message, List<ChatTurn> history,
+                                           Consumer<String> onText) {
+        Optional<String> rest = TaskConversation.resumes(message);
+        if (rest.isPresent()) {
+            return tasks.resume(task, rest.get());
+        }
+        if (TaskConversation.cancels(message)) {
+            AssistantReply dropped = tasks.cancel(task);
+            return AssistantReply.say(dropped.kind(), "Okay. Nothing was changed.", false, null, null);
+        }
+        AssistantReply reply = talk(message, true, history, onText);
+        return reply.task() == null ? reply.withTask(task, null) : reply;
     }
 
     /**

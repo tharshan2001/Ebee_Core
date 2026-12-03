@@ -1,8 +1,8 @@
 package com.ebee.assistant.controller;
 
-import com.ebee.assistant.dto.AssistantAskRequest;
 import com.ebee.assistant.dto.AssistantHomeResponse;
 import com.ebee.assistant.dto.AssistantReply;
+import com.ebee.assistant.dto.ChatRequest;
 import com.ebee.assistant.service.AssistantService;
 import com.ebee.common.response.ApiResponse;
 import jakarta.validation.Valid;
@@ -30,8 +30,8 @@ public class AssistantController {
         return ResponseEntity.ok(ApiResponse.success("Assistant ready", assistantService.home()));
     }
 
-    @PostMapping("/ask")
-    public ResponseEntity<ApiResponse<AssistantReply>> ask(@Valid @RequestBody AssistantAskRequest request) {
-        return ResponseEntity.ok(ApiResponse.success("Answered", assistantService.ask(request)));
+    @PostMapping("/chat")
+    public ResponseEntity<ApiResponse<AssistantReply>> chat(@Valid @RequestBody ChatRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Answered", assistantService.chat(request)));
     }
 }

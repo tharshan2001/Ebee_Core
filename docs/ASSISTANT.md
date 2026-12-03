@@ -1,52 +1,46 @@
 # Mr. Buzz (admin assistant)
 
-Finds admin pages, explains workflows and answers a fixed set of questions from live data. Asking changes nothing; the one write is a purchase order a person approves.
+A chat: ask anything, or say what you want to do. It asks for missing details, shows exactly what it will do,
+and acts only when you approve.
 
-## How a typed question is answered (RAG)
+## How a message is handled
 
 ```
-question -> embed (all-MiniLM-L6-v2, in process) -> in-memory vector search over pages and guides
-         -> best match above the score floor -> model (MyLLM, through Spring AI) words an answer from it
-         -> answer is checked against the passage -> reply: answer + the written guide + link + other matches
+task in progress?  -> cancel | question (answered, task waits) | correction | answer to the open question
+otherwise          -> order or phone number: direct lookup
+                   -> search by meaning (all-MiniLM-L6-v2, in memory) over pages, guides, live answers, tasks
+                        guide/page  -> shown, the model words an answer from it
+                        live answer -> read through existing services; figures never go to the model
+                        task        -> conversation starts
+                        nothing     -> the model talks freely, labelled "not from Ebee"
 ```
 
-| Part | Class |
+| Part | Where |
 |---|---|
-| HTTP, ADMIN only | `controller/AssistantController` |
-| Orchestration and visibility | `service/AssistantService` |
-| Live answers (read only) | `answers.json`, `service/LiveAnswers`, `service/live/*` |
-| Knowledge: `pages.json`, `guides/*.md` | `service/AssistantCatalog` |
-| Retrieval | `service/KnowledgeIndex`, `service/OnnxEmbeddingModel` |
-| Generation and answer checks | `service/AnswerWriter` |
-| Model instructions | `resources/assistant/prompts/guidelines.md` |
+| HTTP, ADMIN only | `controller/AssistantController`, `AssistantActionController` |
+| Routing a message | `service/AssistantService` |
+| Collecting values and corrections | `service/TaskConversation`, `service/ValueExtractor` |
+| Tasks | `actions.json`, `service/task/*` |
+| Preview, approve, reject | `service/ActionService`, table `assistant_actions` |
+| Live answers | `answers.json`, `service/LiveAnswers`, `service/live/*` |
+| Search and model | `service/KnowledgeIndex`, `OnnxEmbeddingModel`, `AnswerWriter` |
+| Model instructions | `prompts/guidelines.md` (from a passage), `prompts/chat.md` (free talk) |
 
-Clicking a suggestion shows that entry directly. If the model is off, slow, busy or gives a doubtful
-answer, the guide is shown without it. If search is off, only suggestions work.
+## Tasks
 
-## Live answers
+Today: add a product, prepare a purchase order (order only: nothing received or paid).
 
-Customers who owe us, a customer by phone, an order by number, low stock, expiring stock, sales for a period,
-trips on the road, commissions ready to pay and expenses waiting. Retrieval picks the question; Java reads the
-data through the existing services and words the result. **Business figures are never sent to the model.**
-Order and phone numbers are read from the question by pattern, because a model cannot be trusted to copy them.
+- The task travels with the browser, so every value is checked again before a preview and before execution.
+- Only the admin who prepared an action can approve it, once, within 15 minutes, and only if it still comes
+  to what was shown. A newer preview replaces the older one.
+- The 0.6B model may suggest values from the opening message. A suggestion is kept only if the user typed it
+  word for word. Questions and corrections are handled by code, so unusual phrasing may need rewording.
+- To add a task: an entry in `actions.json` and a `ChatTask` component with the same id.
 
-To add one: an entry in `answers.json` and a `LiveAnswer` component with the same id. Handlers skip the other
-controllers' `@PreAuthorize`, so a new one must be safe for every role allowed on `/api/assistant`, or check.
+## Limits
 
-## Purchase approval
-
-```
-form in the panel -> POST /actions/purchase (checked, saved as PENDING, nothing created)
-                  -> preview -> Approve -> claim PENDING->EXECUTING (one database update)
-                  -> re-check, same total -> PurchaseOrderService.createOrder -> EXECUTED + audit row
-```
-
-- Order only: no payment method, no paid amount, nothing received.
-- Only the admin who prepared it can approve or reject it, once, within 15 minutes. The same person may
-  approve; add a second-admin rule here if that is wanted.
-- A failed creation goes back to PENDING. If the server dies mid-way it stays EXECUTING and is never rerun.
-- The model has no way to call these endpoints. A typed request only opens the form.
-- Table `assistant_purchase_actions` (migration V146).
+The model is small. Free talk is often wrong and is labelled. It has no memory of earlier messages; only the
+task in progress is remembered.
 
 ## Setup
 

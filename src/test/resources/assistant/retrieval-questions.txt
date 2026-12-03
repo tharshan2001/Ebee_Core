@@ -43,3 +43,7 @@ how do I record that a shop paid | guide-customer-payment
 prepare a purchase of 500 kg from ABC supplier at 850 per kg | action-purchase
 create a purchase order for me | action-purchase
 how do I receive goods on a purchase order | guide-purchase
+i wanna add product | action-add-product
+I want to add a new product | action-add-product
+add turmeric powder 100g in Spices, we sell it at 300 and it costs us 200 | action-add-product
+prepare a purchase of 20 kg from Sample Supplier at 850 | action-purchase

@@ -1,4 +1,4 @@
-package com.ebee.assistant.service.action;
+package com.ebee.assistant.service.task;
 
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.product.entity.Product;

@@ -19,7 +19,6 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -36,7 +35,7 @@ class AssistantControllerSecurityTest {
     @Autowired private MockMvc mockMvc;
 
     @MockBean private AssistantService assistantService;
-    @MockBean private com.ebee.assistant.service.PurchaseActionService purchaseActionService;
+    @MockBean private com.ebee.assistant.service.ActionService actionService;
     @MockBean private JwtService jwtService;
     @MockBean private UserDetailsServiceImpl userDetailsService;
     @MockBean private RateLimitingService rateLimitingService;
@@ -46,14 +45,14 @@ class AssistantControllerSecurityTest {
     void setUp() {
         when(rateLimitingService.isIpAllowed(anyString())).thenReturn(true);
         when(ipWhitelistService.isAllowed(any(), anyString())).thenReturn(true);
-        when(assistantService.home()).thenReturn(new AssistantHomeResponse(true, List.of()));
+        when(assistantService.home()).thenReturn(new AssistantHomeResponse(true));
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminCanUseIt() throws Exception {
         mockMvc.perform(get("/api/assistant")).andExpect(status().isOk());
-        mockMvc.perform(ask("{\"text\":\"orders\"}")).andExpect(status().isOk());
+        mockMvc.perform(ask("{\"message\":\"orders\"}")).andExpect(status().isOk());
     }
 
     @Test
@@ -66,7 +65,7 @@ class AssistantControllerSecurityTest {
     @WithMockUser(roles = "AGENT")
     void agentIsRefused() throws Exception {
         mockMvc.perform(get("/api/assistant")).andExpect(status().isForbidden());
-        mockMvc.perform(ask("{\"text\":\"orders\"}")).andExpect(status().isForbidden());
+        mockMvc.perform(ask("{\"message\":\"orders\"}")).andExpect(status().isForbidden());
         verifyNoInteractions(assistantService);
     }
 
@@ -75,10 +74,9 @@ class AssistantControllerSecurityTest {
     void agentCannotPrepareOrApprove() throws Exception {
         mockMvc.perform(post("/api/assistant/actions/" + java.util.UUID.randomUUID() + "/approve"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/assistant/actions/purchase").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"supplierId\":\"00000000-0000-0000-0000-000000000001\",\"productId\":\"00000000-0000-0000-0000-000000000002\",\"quantity\":1,\"unitPrice\":1}"))
+        mockMvc.perform(post("/api/assistant/actions/" + java.util.UUID.randomUUID() + "/reject"))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(purchaseActionService);
+        verifyNoInteractions(actionService);
     }
 
     @Test
@@ -95,10 +93,10 @@ class AssistantControllerSecurityTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void overlongQuestionIsRejected() throws Exception {
-        mockMvc.perform(ask("{\"text\":\"" + "a".repeat(301) + "\"}")).andExpect(status().isBadRequest());
+        mockMvc.perform(ask("{\"message\":\"" + "a".repeat(501) + "\"}")).andExpect(status().isBadRequest());
     }
 
     private static org.springframework.test.web.servlet.RequestBuilder ask(String body) {
-        return post("/api/assistant/ask").contentType(MediaType.APPLICATION_JSON).content(body);
+        return post("/api/assistant/chat").contentType(MediaType.APPLICATION_JSON).content(body);
     }
 }

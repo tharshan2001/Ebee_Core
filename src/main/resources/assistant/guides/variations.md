@@ -4,7 +4,7 @@ title: Using variation templates
 route: /variation-templates
 summary: How to set up reusable lists such as sizes and colours.
 keywords: variation, size, colour, color, template
-about: product sizes and colours; reuse a list of options for variable products
+about: product sizes and colours; reuse a list of options for variable products; add another pack size or weight to an existing product
 related: page-variations, page-products
 ---
 1. Open **Variation templates** and press **Add template**.

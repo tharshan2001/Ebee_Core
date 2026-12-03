@@ -13,7 +13,8 @@
     "about": [
       "prepare an order of 500 kg from a supplier at a price",
       "draft a purchase for me to approve",
-      "buy 20 bags from our vendor now"
+      "buy 20 bags from our vendor now",
+      "order some items from a named supplier for me"
     ],
     "related": [
       "guide-purchase",
@@ -79,7 +80,8 @@
     "about": [
       "I want to add a petrol expense",
       "record that we spent money on repairs",
-      "add a fuel expense of 4500 today"
+      "add a fuel expense of 4500 today",
+      "log some rupees we spent on food or drinks"
     ],
     "related": [
       "guide-expense",
@@ -101,7 +103,8 @@
     "about": [
       "I want to add a new supplier",
       "register a new vendor we buy materials from",
-      "create a supplier with this phone number"
+      "create a supplier with this phone number",
+      "we have a new vendor, keep their details"
     ],
     "related": [
       "page-suppliers"

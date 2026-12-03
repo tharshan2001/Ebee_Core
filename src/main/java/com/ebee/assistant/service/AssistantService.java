@@ -11,6 +11,7 @@ import com.ebee.assistant.service.live.LiveAnswer;
 import com.ebee.common.security.SecurityService;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -20,9 +21,9 @@ import java.util.regex.Pattern;
 @Service
 public class AssistantService {
 
-    private static final int RETRIEVED = 4;
-    /** How far below a page its live figures may score and still be shown instead of it. */
-    private static final double NEARLY_AS_GOOD = 0.05;
+    private static final int RETRIEVED = 6;
+    /** The choice that means none of the offered entries: talk about it instead. */
+    static final String JUST_CHAT = "chat";
     private static final Pattern ASKING_HOW =
             Pattern.compile("^\\s*(how|where|what|why|when|who|explain|can you explain|show me how)\\b",
                     Pattern.CASE_INSENSITIVE);
@@ -30,8 +31,6 @@ public class AssistantService {
     private static final Pattern ADDING =
             Pattern.compile("\\b(add|create|new|register)\\b", Pattern.CASE_INSENSITIVE);
 
-    /** Below this, a match is too loose to interrupt a conversation with a page or a guide. */
-    static final double SHOW_FROM = 0.5;
     private static final Pattern GREETING = Pattern.compile(
             "^\\W*(hi|hello|hey|good (morning|afternoon|evening|night)|thanks|thank you|how are you)"
                     + "( there| buzz| mr\\.? buzz)?\\W*$", Pattern.CASE_INSENSITIVE);
@@ -39,8 +38,10 @@ public class AssistantService {
             "^\\W*(who are you|what are you|what can you do|help)\\W*$", Pattern.CASE_INSENSITIVE);
     /** Asking for words to be written or ideas given, even when they mention something Ebee has a page for. */
     private static final Pattern COMPOSING = Pattern.compile(
-            "^\\s*(please |can you |could you )?(help me (write|draft)|write (me )?(a|an)\\b|draft\\b|compose\\b|"
-                    + "translate\\b|give me (some )?(tips|ideas)|tell me a (joke|story))", Pattern.CASE_INSENSITIVE);
+            "^\\s*(please |can you |could you )?(help me (write|draft)|write (me )?(a|an)\\b|draft\\b(?! a purchase)|"
+                    + "compose\\b|translate\\b|suggest\\b|give me (some |an? )?(tips?|ideas?)|tell me (a |an |some)"
+                    + "(joke|story|thing)|explain .*\\b(means?|simply)\\b|what (do you think|does .* mean))",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern FOLLOWING_UP =
             Pattern.compile("^\\s*(and|what about|how about|same for)\\b", Pattern.CASE_INSENSITIVE);
     private static final String ABOUT_BUZZ = "I'm Mr. Buzz. You can chat with me about anything, ask where things "
@@ -82,6 +83,9 @@ public class AssistantService {
         }
         String message = request.message().strip();
         TaskState task = request.task();
+        if (request.choice() != null) {
+            return chosen(request.choice(), message, task, request.history(), onText);
+        }
         if (task == null) {
             return talk(message, true, request.history(), onText);
         }
@@ -126,23 +130,57 @@ public class AssistantService {
             return chatFreely(message, history, onText);
         }
         boolean asking = ASKING_HOW.matcher(message).find();
-        boolean adding = mayStartTask && !asking && ADDING.matcher(message).find();
+        boolean doing = mayStartTask && !asking && Ranking.intent(message) == Ranking.Intent.DOING;
         Optional<CatalogEntry> lookup = liveAnswers.lookupFor(message).flatMap(catalog::find);
         // "Add customer ... 0771234567" is a request to add, not to look that number up.
-        if (lookup.isPresent() && !adding) {
+        if (lookup.isPresent() && !doing) {
             return show(lookup.get(), message);
         }
         List<KnowledgeIndex.Hit> hits = index.search(message, this::visible, RETRIEVED).stream()
                 // "How do I add a product?" wants an explanation, not the task.
                 .filter(hit -> (mayStartTask && !asking) || hit.entry().type() != CatalogEntry.Type.ACTION)
                 .toList();
-        boolean clear = !hits.isEmpty() && (hits.get(0).score() >= SHOW_FROM
-                || (adding && hits.get(0).entry().type() == CatalogEntry.Type.ACTION));
-        if (!clear) {
-            return followedUp(message, history).orElseGet(() -> chatFreely(message, history, onText));
+        Ranking.Decision decision = Ranking.decide(message, hits);
+        if (decision.show() != null) {
+            return open(decision.show(), message);
         }
-        CatalogEntry best = preferred(hits);
-        return best.type() == CatalogEntry.Type.ACTION ? tasks.start(best.id(), message) : show(best, message);
+        return followedUp(message, history).orElseGet(() -> decision.offer().isEmpty()
+                ? chatFreely(message, history, onText)
+                : ask(decision.offer()));
+    }
+
+    private AssistantReply open(CatalogEntry entry, String message) {
+        return entry.type() == CatalogEntry.Type.ACTION ? tasks.start(entry.id(), message) : show(entry, message);
+    }
+
+    /** Not sure enough to pick: the person picks, or says it was only talk. */
+    private static AssistantReply ask(List<CatalogEntry> entries) {
+        List<AssistantReply.Choice> choices = new ArrayList<>(entries.stream()
+                .map(entry -> new AssistantReply.Choice(entry.id(), label(entry))).toList());
+        choices.add(new AssistantReply.Choice(JUST_CHAT, "None of these, just chat"));
+        return AssistantReply.ask("I'm not sure what you mean. Is it one of these?", choices);
+    }
+
+    private static String label(CatalogEntry entry) {
+        return switch (entry.type()) {
+            case PAGE -> "Open " + entry.title();
+            case GUIDE -> "How to: " + entry.title();
+            case DATA -> "Show: " + entry.title();
+            case ACTION -> entry.title() + " now";
+        };
+    }
+
+    /** What the person picked from the choices offered for {@code message}. */
+    private AssistantReply chosen(String choice, String message, TaskState task, List<ChatTurn> history,
+                                  Consumer<String> onText) {
+        AssistantReply reply = JUST_CHAT.equals(choice)
+                ? chatFreely(message, history, onText)
+                : open(catalog.find(choice).filter(this::visible)
+                        .orElseThrow(() -> new IllegalArgumentException("I can't open that.")), message);
+        if (task == null || reply.task() != null) {
+            return reply;
+        }
+        return reply.withTask(task, task.paused() ? null : tasks.reminder(task));
     }
 
     /** "And last month?" after a question about figures asks for the same figures again, read afresh. */
@@ -155,12 +193,10 @@ public class AssistantService {
             if (turn.speaker() != ChatTurn.Speaker.USER || FOLLOWING_UP.matcher(turn.text()).find()) {
                 continue;
             }
-            List<KnowledgeIndex.Hit> hits = index.search(turn.text(), this::visible, RETRIEVED);
-            if (hits.isEmpty() || hits.get(0).score() < SHOW_FROM) {
-                return Optional.empty();
-            }
-            CatalogEntry before = preferred(hits);
-            return before.type() == CatalogEntry.Type.DATA ? Optional.of(show(before, message)) : Optional.empty();
+            CatalogEntry before = Ranking.decide(turn.text(), index.search(turn.text(), this::visible, RETRIEVED)).show();
+            return before != null && before.type() == CatalogEntry.Type.DATA
+                    ? Optional.of(show(before, message))
+                    : Optional.empty();
         }
         return Optional.empty();
     }
@@ -179,34 +215,14 @@ public class AssistantService {
         if (entry.type() == CatalogEntry.Type.DATA) {
             LiveAnswer.Result result = liveAnswers.answer(entry.id(), message);
             return new AssistantReply(AssistantReply.Kind.DATA, entry.title(), result.summary(), false, List.of(),
-                    result.rows(), null, new AssistantReply.Link("See it in Ebee", entry.route()), null, null);
+                    result.rows(), null, new AssistantReply.Link("See it in Ebee", entry.route()), null, null, List.of());
         }
-        // Only written knowledge is put to the model: never live figures.
-        Optional<String> wording = answerWriter.answer(message, entry);
         boolean guide = entry.type() == CatalogEntry.Type.GUIDE;
         return new AssistantReply(
                 guide ? AssistantReply.Kind.GUIDE : AssistantReply.Kind.PAGE,
-                entry.title(), wording.orElse(entry.summary()), wording.isPresent(), entry.steps(), List.of(),
+                entry.title(), entry.summary(), false, entry.steps(), List.of(),
                 entry.note(), new AssistantReply.Link(guide ? "Take me there" : "Open " + entry.title(), entry.route()),
-                null, null);
-    }
-
-    /** When a page ranks first, its live figures or its guide say more, if either was also retrieved. */
-    static CatalogEntry preferred(List<KnowledgeIndex.Hit> hits) {
-        CatalogEntry top = hits.get(0).entry();
-        if (top.type() != CatalogEntry.Type.PAGE) {
-            return top;
-        }
-        Optional<CatalogEntry> figures = hits.stream()
-                .filter(hit -> hit.score() >= hits.get(0).score() - NEARLY_AS_GOOD)
-                .map(KnowledgeIndex.Hit::entry)
-                .filter(entry -> entry.type() == CatalogEntry.Type.DATA && entry.related().contains(top.id()))
-                .findFirst();
-        return figures.orElseGet(() -> hits.stream()
-                .map(KnowledgeIndex.Hit::entry)
-                .filter(entry -> entry.type() == CatalogEntry.Type.GUIDE && top.related().contains(entry.id()))
-                .findFirst()
-                .orElse(top));
+                null, null, List.of());
     }
 
     private boolean visible(CatalogEntry entry) {

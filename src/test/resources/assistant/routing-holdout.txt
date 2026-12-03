@@ -1,0 +1,38 @@
+how do I take an order over the phone|how|guide-place-order,page-quick-order
+where can I put a new delivery run together|how|guide-assign-trip,page-trips
+how to note down money received from a customer|how|guide-customer-payment,page-customer-money
+how do I count and correct damaged cartons|how|guide-stock-adjustment,page-stock-adjustments
+how can I send items to another location|how|guide-stock-transfer,page-stock-transfers
+where do I enter a diesel receipt|how|guide-expense,page-expenses
+how do I raise the price for one product|how|guide-pricing,page-pricing
+how to add a new category|how|guide-categories,page-categories
+where do I approve people who want to be agents|how|guide-agent-applications,page-agent-applications
+how can I download a backup|how|guide-backup,page-backup
+how do I send a text to customers|how|guide-messaging,page-messaging
+how to record a production batch|how|guide-production,page-production
+drivers on map|short|page-tracking,guide-live-tracking
+pay supplier|short|guide-supplier-dues,page-supplier-dues
+units|short|page-units,guide-units
+comission rates|short|guide-commission-config,page-commission-config
+how much have we sold today|data|data-sales
+which customers still have to pay|data|data-customers-owing
+is anything running out|data|data-low-stock
+anything going to expire this month|data|data-expiring
+how many trips are on the road|data|data-active-trips
+are there expenses pending approval|data|data-expenses-waiting
+which commissions can be paid now|data|data-commissions-ready
+add a new customer|task|action-add-customer
+please create a product|task|action-add-product
+I need to register a supplier|task|action-add-supplier
+record an expense of 800 for stationery|task|action-add-expense
+prepare a purchase order|task|action-purchase
+tell me something interesting about bees|chat|none
+how do I stay healthy|chat|none
+what is a good gift for a friend|chat|none
+explain inflation simply|chat|none
+how should I deal with an angry person|chat|none
+what is the tallest mountain|chat|none
+give me an idea for dinner|chat|none
+I had a long day at work|chat|none
+how can I learn English faster|chat|none
+what do you think about music|chat|none

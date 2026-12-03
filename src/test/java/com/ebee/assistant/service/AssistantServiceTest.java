@@ -74,7 +74,6 @@ class AssistantServiceTest {
     @Test
     void askingHowDoesNotStartTheTask() {
         retrieves("action-add-product", "page-products");
-        when(writer.answer(anyString(), any())).thenReturn(Optional.empty());
 
         assertThat(say("how do I add a product?", null).kind()).isEqualTo(AssistantReply.Kind.PAGE);
         verify(tasks, never()).start(anyString(), anyString());
@@ -156,7 +155,6 @@ class AssistantServiceTest {
     void superAdminPagesAreHiddenFromAdmins() {
         retrieves("page-ip-whitelist");
         when(writer.chat(anyString(), anyList(), any())).thenReturn(Optional.empty());
-        when(writer.answer(anyString(), any())).thenReturn(Optional.empty());
 
         assertThat(say("ip whitelist", null).kind()).isEqualTo(AssistantReply.Kind.UNKNOWN);
         when(securityService.isSuperAdmin()).thenReturn(true);
@@ -166,6 +164,69 @@ class AssistantServiceTest {
     private void retrievesAt(double score, String id) {
         when(index.search(anyString(), any(), anyInt()))
                 .thenReturn(List.of(new KnowledgeIndex.Hit(catalog.find(id).orElseThrow(), score)));
+    }
+
+    private void scores(Map<String, Double> found) {
+        when(index.search(anyString(), any(), anyInt())).thenReturn(found.entrySet().stream()
+                .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+                .map(hit -> new KnowledgeIndex.Hit(catalog.find(hit.getKey()).orElseThrow(), hit.getValue()))
+                .toList());
+    }
+
+    @Test
+    void anUnsureMatchIsAskedAboutInsteadOfGuessed() {
+        scores(Map.of("page-accounts", 0.49, "guide-finance-overview", 0.47));
+
+        AssistantReply reply = say("bank balnce", null);
+
+        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.CHOICES);
+        assertThat(reply.choices()).extracting(AssistantReply.Choice::id)
+                .containsExactly("page-accounts", "guide-finance-overview", "chat");
+        verifyNoInteractions(writer);
+    }
+
+    @Test
+    void theKindOfQuestionDecidesBetweenCloseMatches() {
+        scores(Map.of("guide-dashboard", 0.55, "data-sales", 0.52));
+        when(liveAnswers.answer(anyString(), anyString())).thenReturn(new LiveAnswer.Result("Rs 10.", List.of()));
+
+        assertThat(say("how much did we take", null).kind()).isEqualTo(AssistantReply.Kind.DATA);
+    }
+
+    @Test
+    void aTaskStartsOnlyWhenDoingSomethingWasAskedFor() {
+        scores(Map.of("action-add-product", 0.8));
+
+        assertThat(say("a new name would be nice for our product", null).kind())
+                .isEqualTo(AssistantReply.Kind.CHOICES);
+        verify(tasks, never()).start(anyString(), anyString());
+    }
+
+    @Test
+    void theChosenEntryIsOpenedWithoutSearchingAgain() {
+        AssistantReply reply = service.chat(new ChatRequest("bank balnce", null, List.of(), "guide-bank-accounts"));
+
+        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.GUIDE);
+        assertThat(reply.generated()).isFalse();
+        verifyNoInteractions(index, writer);
+    }
+
+    @Test
+    void choosingToChatTalksAndKeepsAWaitingTask() {
+        TaskState state = new TaskState("action-add-product", Map.of(), "name", null);
+        when(writer.chat(eq("bees?"), anyList(), isNull())).thenReturn(Optional.of("Buzz."));
+        when(tasks.reminder(state)).thenReturn("Back to your task.");
+
+        AssistantReply reply = service.chat(new ChatRequest("bees?", state, List.of(), "chat"));
+
+        assertThat(reply.text()).isEqualTo("Buzz.");
+        assertThat(reply.task()).isEqualTo(state);
+    }
+
+    @Test
+    void aChoiceThePersonMayNotSeeIsRefused() {
+        assertThatThrownBy(() -> service.chat(new ChatRequest("ip", null, List.of(), "page-ip-whitelist")))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

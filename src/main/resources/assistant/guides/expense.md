@@ -4,7 +4,7 @@ title: Submitting and approving an expense
 route: /expenses
 summary: How an expense is entered and approved.
 keywords: expense, approve expense, add expense, submit expense, reject expense, claim
-about: enter money spent on fuel, food or repairs; get a staff claim signed off
+about: enter money spent on fuel, food or repairs; get a staff claim signed off; record a utility bill or rent that we paid
 related: page-expenses, page-accounts
 ---
 1. Open **Expenses** and press **New Expense**.

@@ -1,8 +1,6 @@
 package com.ebee.assistant.service;
 
 import com.ebee.assistant.config.AssistantProperties;
-import com.ebee.assistant.model.CatalogEntry;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -14,7 +12,6 @@ import org.springframework.beans.factory.ObjectProvider;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -25,8 +22,6 @@ import static org.mockito.Mockito.when;
 
 class AnswerWriterTest {
 
-    private final CatalogEntry transfer =
-            new AssistantCatalog(new ObjectMapper()).find("guide-stock-transfer").orElseThrow();
     private final ChatModel model = mock(ChatModel.class);
 
     @SuppressWarnings("unchecked")
@@ -44,59 +39,35 @@ class AnswerWriterTest {
     }
 
     @Test
-    void sendsTheGuidelinesAndTheRetrievedPassage() {
-        modelSays("<think></think>The stock leaves when you press Dispatch.");
+    void sendsTheInstructionsAndWhatWasTyped() {
+        modelSays("{}");
 
-        Optional<String> answer = writer(model, 8).answer("when does stock leave? {x}", transfer);
+        writer(model, 8).complete("Copy details out.", "add rice {x}");
 
-        assertThat(answer).contains("The stock leaves when you press Dispatch.");
         ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
         verify(model).call(prompt.capture());
-        assertThat(prompt.getValue().getContents())
-                .contains("Answer only from CONTEXT")
-                .contains("Press Dispatch when the stock leaves.")
-                .contains("when does stock leave? {x}");
-    }
-
-    @Test
-    void dropsAnswersThePassageDoesNotSupport() {
-        String passage = AnswerWriter.passage(transfer);
-
-        assertThat(AnswerWriter.check("NOT_FOUND", passage, "q")).isEmpty();
-        assertThat(AnswerWriter.check("Where do I move stock?", passage, "where do I move stock?")).isEmpty();
-        assertThat(AnswerWriter.check("The stock leaves after 14 days.", passage, "q")).isEmpty();
-        assertThat(AnswerWriter.check("See http://example.com", passage, "q")).isEmpty();
-        assertThat(AnswerWriter.check("Drivers receive monthly salary bonuses.", passage, "q")).isEmpty();
-        assertThat(AnswerWriter.check("x".repeat(700), passage, "q")).isEmpty();
-    }
-
-    @Test
-    void doesNotAskTheModelAboutABarePage() {
-        CatalogEntry page = new AssistantCatalog(new ObjectMapper()).find("page-expenses").orElseThrow();
-
-        assertThat(writer(model, 8).answer("q", page)).isEmpty();
-        org.mockito.Mockito.verifyNoInteractions(model);
+        assertThat(prompt.getValue().getContents()).contains("Copy details out.").contains("add rice {x}");
     }
 
     @Test
     void worksWithoutAModel() {
-        assertThat(writer(null, 8).answer("q", transfer)).isEmpty();
+        assertThat(writer(null, 8).complete("s", "q")).isEmpty();
     }
 
     @Test
     void aFailingModelIsNotAnError() {
         when(model.call(any(Prompt.class))).thenThrow(new IllegalStateException("down"));
 
-        assertThat(writer(model, 8).answer("q", transfer)).isEmpty();
+        assertThat(writer(model, 8).complete("s", "q")).isEmpty();
     }
 
     @Test
     void staysUnderTheModelServersRateLimit() {
-        modelSays("Press Dispatch when the stock leaves.");
+        modelSays("fine");
         AnswerWriter writer = writer(model, 2);
 
         for (int i = 0; i < 5; i++) {
-            writer.answer("q", transfer);
+            writer.complete("s", "q");
         }
 
         verify(model, times(2)).call(any(Prompt.class));

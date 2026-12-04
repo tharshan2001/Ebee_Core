@@ -20,10 +20,25 @@ final class NewRecords {
             "(?!\\s+(?:application|commission|payment|expense|location|report|invoice|status|note|count|list|today|"
                     + "image|photo|(?:to|from|on|in) (?:a|an|the|this|that) (?:trip|order))\\w*)";
 
-    private record Offer(String form, String title, Pattern asked) {
+    private static final String FILL = "Fill this in. You'll see a summary before anything is saved.";
+
+    private record Offer(String form, String title, String text, Pattern asked) {
+        Offer(String form, String title, Pattern asked) {
+            this(form, title, FILL, asked);
+        }
     }
 
+    /** "Assign orders", "add order to it", "put these orders on the Monday trip": not placing a new order. */
+    private static final Offer TRIP_ORDERS = new Offer("trip-orders", "Assign orders to a trip",
+            "Pick the trip and the orders. You'll see a summary before anything is saved.",
+            Pattern.compile(ASKING + "(?:assign\\s+(?:(?:an|the|some|more|these|those)\\s+)*orders?(?=\\s*[.!?]*$)"
+                    + "|(?:assign|add|put|attach)\\s+(?:(?:an|the|some|more|these|those|new)\\s+)*orders?\\s+"
+                    + "(?:to|on|onto|into)\\s+(?:it\\b|(?:(?:a|an|the|this|that|my)\\s+)?(?:[\\w-]+\\s+)?trip\\b))",
+                    Pattern.CASE_INSENSITIVE));
+
     private static final List<Offer> OFFERS = List.of(
+            // First: "add order to it" must not read as placing an order.
+            TRIP_ORDERS,
             offer("purchase-order", "Create a purchase order", "purchase order"),
             offer("agent", "Add an agent", "agent"),
             offer("driver", "Add a driver", "driver"),
@@ -45,8 +60,7 @@ final class NewRecords {
 
     static Optional<AssistantReply> reply(String message) {
         return OFFERS.stream().filter(offer -> offer.asked().matcher(message).find()).findFirst()
-                .map(offer -> AssistantReply.form(offer.title(),
-                        "Fill this in. You'll see a summary before anything is saved.", offer.form()));
+                .map(offer -> AssistantReply.form(offer.title(), offer.text(), offer.form()));
     }
 
     private static Offer offer(String form, String title, String noun) {

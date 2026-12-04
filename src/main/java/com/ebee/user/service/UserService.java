@@ -89,7 +89,7 @@ public class UserService {
     public UserResponse getUserById(UUID id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
-        assertAdminNotManagingAdmin(user);
+        assertMayManage(user);
         return userMapper.toResponse(user);
     }
 
@@ -116,7 +116,7 @@ public class UserService {
     public UserResponse updateUser(UUID id, UserUpdateRequest request) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
-        assertAdminNotManagingAdmin(user);
+        assertMayManage(user);
 
         request.setPhoneNumber(PhoneUtils.normalize(request.getPhoneNumber()));
         if (!user.getEmail().equals(request.getEmail()) &&
@@ -138,7 +138,7 @@ public class UserService {
     public void deleteUser(UUID id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
-        assertAdminNotManagingAdmin(user);
+        assertMayManage(user);
         if (user.getRole() == RoleType.ADMIN) {
             throw new AccessDeniedException("Cannot deactivate ADMIN users");
         }
@@ -150,15 +150,16 @@ public class UserService {
     public UserResponse activateUser(UUID id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
-        assertAdminNotManagingAdmin(user);
+        assertMayManage(user);
         user.setStatus(UserStatus.ACTIVE);
         user.setIsActive(true);
         return userMapper.toResponse(userRepository.save(user));
     }
 
-    private void assertAdminNotManagingAdmin(User user) {
-        if (!securityService.isSuperAdmin() && user.getRole() == RoleType.ADMIN) {
-            throw new AccessDeniedException("Only super admin can manage ADMIN users");
+    private void assertMayManage(User user) {
+        boolean adminAccount = user.getRole() == RoleType.ADMIN || user.getRole() == RoleType.SUPER_ADMIN;
+        if (adminAccount && !securityService.isSuperAdmin()) {
+            throw new AccessDeniedException("Only super admin can manage ADMIN and SUPER_ADMIN users");
         }
     }
 

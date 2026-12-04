@@ -10,6 +10,7 @@ import java.util.List;
  * @param action    something waiting for approval
  * @param choices   what the message might have meant, when Mr. Buzz is asking; empty otherwise
  * @param form      the form to show, such as {@code product}; null otherwise
+ * @param query     what the form should search for to begin with; null or empty when nothing was named
  */
 public record AssistantReply(
         Kind kind,
@@ -23,7 +24,8 @@ public record AssistantReply(
         TaskState task,
         ActionPreview action,
         List<Choice> choices,
-        String form) {
+        String form,
+        String query) {
 
     public enum Kind {
         /** A page to open. */
@@ -57,20 +59,26 @@ public record AssistantReply(
 
     public static AssistantReply ask(String text, List<Choice> choices) {
         return new AssistantReply(Kind.CHOICES, null, text, false, List.of(), List.of(), null, null, null, null, choices,
-                null);
+                null, null);
     }
 
     public static AssistantReply form(String title, String text, String form) {
+        return lookup(title, text, form, null);
+    }
+
+    public static AssistantReply lookup(String title, String text, String form, String query) {
         return new AssistantReply(Kind.FORM, title, text, false, List.of(), List.of(), null, null, null, null, List.of(),
-                form);
+                form, query);
     }
 
     public static AssistantReply say(Kind kind, String text, boolean generated, String note, TaskState task) {
-        return new AssistantReply(kind, null, text, generated, List.of(), List.of(), note, null, task, null, List.of(), null);
+        return new AssistantReply(kind, null, text, generated, List.of(), List.of(), note, null, task, null, List.of(), null,
+                null);
     }
 
     public AssistantReply withTask(TaskState next, String followUp) {
         return new AssistantReply(kind, title, text, generated, steps, rows,
-                followUp == null ? note : note == null ? followUp : note + " " + followUp, link, next, action, choices, form);
+                followUp == null ? note : note == null ? followUp : note + " " + followUp, link, next, action, choices, form,
+                query);
     }
 }

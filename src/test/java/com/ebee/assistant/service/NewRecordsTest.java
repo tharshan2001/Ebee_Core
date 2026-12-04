@@ -29,13 +29,21 @@ class NewRecordsTest {
             "place an order                        | order",
             "can you create a new order?           | order",
             "prepare a purchase order              | purchase-order",
+            "assign order to it                    | trip-orders",
+            "assign orders                         | trip-orders",
+            "add order to it                       | trip-orders",
+            "add orders to the trip                | trip-orders",
+            "please assign some orders to a trip   | trip-orders",
+            "put these orders on the Monday trip   | trip-orders",
+            "can you add orders to trip Siva?      | trip-orders",
     })
     void namesTheForm(String message, String form) {
         assertThat(NewRecords.reply(message)).get().extracting(AssistantReply::form).isEqualTo(form);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"how do I add a driver", "add a driver to the trip", "new orders today", "new order count",
+    @ValueSource(strings = {"how do I add a driver", "add a driver to the trip",
+            "how do I assign orders to a trip", "assign order to a driver", "assign orders to Ravi", "new orders today", "new order count",
             "add agent commission", "show drivers", "where is my order", "add a product", "add a supplier",
             "record an order payment", "I made an order yesterday"})
     void leavesOtherMessagesAlone(String message) {

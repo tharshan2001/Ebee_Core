@@ -54,7 +54,8 @@ categories, units and locations are covered, as far as each has an endpoint; exp
 
 `service/NewRecords` reads "add / create / place ..." the same way for agents, drivers, price groups, VAT rates,
 bank accounts, reminders, variation templates, stock transfers and adjustments, recipes, production runs, combos,
-trips, orders and purchase orders. Apps without forms are unaffected.
+trips, orders and purchase orders. Apps without forms are unaffected. "Assign orders to a trip"
+(also "add order to it") gets its own form, offering the trip just created in the chat.
 
 ## Tasks
 

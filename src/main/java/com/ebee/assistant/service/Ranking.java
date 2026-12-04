@@ -69,7 +69,7 @@ final class Ranking {
         KnowledgeIndex.Hit best = ranked.get(0);
         CatalogEntry entry = preferred(ranked);
         boolean suits = suits(best.entry(), intent);
-        if (best.entry().type() == CatalogEntry.Type.ACTION) {
+        if (best.entry().adds()) {
             // A task takes over the conversation, so it starts only when doing something was clearly asked.
             if (intent == Intent.DOING) {
                 return new Decision(entry, List.of());
@@ -106,7 +106,7 @@ final class Ranking {
         return switch (intent) {
             case FIGURES -> entry.type() == CatalogEntry.Type.DATA;
             case HOW -> entry.type() == CatalogEntry.Type.GUIDE;
-            case DOING -> entry.type() == CatalogEntry.Type.ACTION;
+            case DOING -> entry.adds();
             case OTHER -> false;
         };
     }

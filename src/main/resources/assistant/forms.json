@@ -1,0 +1,56 @@
+[
+  {
+    "id": "form-add-category",
+    "title": "Add a category",
+    "route": "/categories",
+    "summary": "Add a product category.",
+    "keywords": [
+      "add category",
+      "create category",
+      "new category"
+    ],
+    "about": [
+      "I want to add a new category"
+    ],
+    "related": [
+      "page-categories",
+      "guide-categories"
+    ]
+  },
+  {
+    "id": "form-add-unit",
+    "title": "Add a unit",
+    "route": "/units",
+    "summary": "Add a unit of measure or a pack.",
+    "keywords": [
+      "add unit",
+      "create unit",
+      "new unit"
+    ],
+    "about": [
+      "I want to add a new unit of measure"
+    ],
+    "related": [
+      "page-units",
+      "guide-units"
+    ]
+  },
+  {
+    "id": "form-add-location",
+    "title": "Add a location",
+    "route": "/locations",
+    "summary": "Add a shop or warehouse.",
+    "keywords": [
+      "add location",
+      "add warehouse",
+      "new warehouse"
+    ],
+    "about": [
+      "I want to add a new warehouse or shop location"
+    ],
+    "related": [
+      "page-locations",
+      "guide-locations"
+    ]
+  }
+]

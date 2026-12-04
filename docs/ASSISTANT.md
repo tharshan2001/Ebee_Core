@@ -38,6 +38,15 @@ otherwise          -> "who are you", "what can you do": a fixed answer
 | Search and model | `service/KnowledgeIndex`, `OnnxEmbeddingModel`, `AnswerWriter` |
 | Model instructions | `prompts/chat.md` (free talk) |
 
+## Forms
+
+For product, supplier, customer, expense, category, unit and location, an app that sends `forms: true` gets a
+`FORM` reply naming the form. The admin fills it in, sees a summary, and the browser saves it through the page's
+own endpoint with the admin's sign-in. The assistant writes nothing, so that endpoint's `@PreAuthorize` and
+validation are what apply. Older apps keep the conversation below. To add a form: its key in `service/Forms`, an
+entry in `forms.json` (unless a task already exists), and a definition in the admin's `components/assistant/forms`.
+Only creating is covered.
+
 ## Tasks
 
 Today: add a supplier, add an expense, add a product, add a customer (creating one sends them the usual welcome message), prepare a purchase

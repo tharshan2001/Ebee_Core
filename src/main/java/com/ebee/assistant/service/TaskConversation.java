@@ -187,7 +187,7 @@ public class TaskConversation {
             ActionPreview preview = actions.prepare(task, values);
             return new AssistantReply(AssistantReply.Kind.TASK, null,
                     opening + "Here is what I'll do. Check it, then approve.", false, List.of(), List.of(), null, null,
-                    new TaskState(task.type(), values, null, preview.id()), preview, List.of());
+                    new TaskState(task.type(), values, null, preview.id()), preview, List.of(), null);
         } catch (IllegalArgumentException | ResourceNotFoundException e) {
             return reply(e.getMessage() + " Tell me what to change, or say \"cancel\".",
                     new TaskState(task.type(), values, null, null));

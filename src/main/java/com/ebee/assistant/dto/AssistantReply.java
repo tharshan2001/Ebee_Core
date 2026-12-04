@@ -9,6 +9,7 @@ import java.util.List;
  * @param task      the task now in progress, to send back with the next message; null when there is none
  * @param action    something waiting for approval
  * @param choices   what the message might have meant, when Mr. Buzz is asking; empty otherwise
+ * @param form      the form to show, such as {@code product}; null otherwise
  */
 public record AssistantReply(
         Kind kind,
@@ -21,7 +22,8 @@ public record AssistantReply(
         Link link,
         TaskState task,
         ActionPreview action,
-        List<Choice> choices) {
+        List<Choice> choices,
+        String form) {
 
     public enum Kind {
         /** A page to open. */
@@ -32,6 +34,8 @@ public record AssistantReply(
         DATA,
         /** A question about a task, or a note about it. */
         TASK,
+        /** A form to fill in; the app saves it through the page's own endpoint. */
+        FORM,
         /** The model talking, not from Ebee's own knowledge. */
         CHAT,
         /** Not sure what was meant: here are the likely ones. */
@@ -52,15 +56,21 @@ public record AssistantReply(
     }
 
     public static AssistantReply ask(String text, List<Choice> choices) {
-        return new AssistantReply(Kind.CHOICES, null, text, false, List.of(), List.of(), null, null, null, null, choices);
+        return new AssistantReply(Kind.CHOICES, null, text, false, List.of(), List.of(), null, null, null, null, choices,
+                null);
+    }
+
+    public static AssistantReply form(String title, String text, String form) {
+        return new AssistantReply(Kind.FORM, title, text, false, List.of(), List.of(), null, null, null, null, List.of(),
+                form);
     }
 
     public static AssistantReply say(Kind kind, String text, boolean generated, String note, TaskState task) {
-        return new AssistantReply(kind, null, text, generated, List.of(), List.of(), note, null, task, null, List.of());
+        return new AssistantReply(kind, null, text, generated, List.of(), List.of(), note, null, task, null, List.of(), null);
     }
 
     public AssistantReply withTask(TaskState next, String followUp) {
         return new AssistantReply(kind, title, text, generated, steps, rows,
-                followUp == null ? note : note == null ? followUp : note + " " + followUp, link, next, action, choices);
+                followUp == null ? note : note == null ? followUp : note + " " + followUp, link, next, action, choices, form);
     }
 }

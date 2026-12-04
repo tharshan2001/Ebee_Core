@@ -230,6 +230,39 @@ class AssistantServiceTest {
     }
 
     @Test
+    void anAppThatShowsFormsGetsOneAndNothingIsStarted() {
+        retrieves("action-add-product", "page-products");
+
+        AssistantReply reply = service.chat(new ChatRequest("add a product", null, List.of(), null, true));
+
+        assertThat(reply.kind()).isEqualTo(AssistantReply.Kind.FORM);
+        assertThat(reply.form()).isEqualTo("product");
+        verifyNoInteractions(tasks, writer);
+    }
+
+    @Test
+    void anOlderAppStillAddsByConversation() {
+        retrieves("action-add-product");
+        when(tasks.start("action-add-product", "add a product")).thenReturn(asked("What is it called?"));
+        assertThat(say("add a product", null).text()).isEqualTo("What is it called?");
+    }
+
+    @Test
+    void anOlderAppIsSentToThePageWhereThereIsOnlyAForm() {
+        retrieves("form-add-unit");
+
+        assertThat(say("add a unit", null).link().route()).isEqualTo("/units");
+    }
+
+    @Test
+    void everyFormEntryNamesAFormAndPurchaseOrdersHaveNone() {
+        assertThat(catalog.all()).filteredOn(entry -> entry.type() == CatalogEntry.Type.FORM)
+                .allMatch(entry -> Forms.of(entry).isPresent());
+        assertThat(Forms.of(catalog.find("action-purchase").orElseThrow())).isEmpty();
+        assertThat(Forms.of(catalog.find("guide-units").orElseThrow())).isEmpty();
+    }
+
+    @Test
     void aLooseMatchIsTalkedAboutInstead() {
         retrievesAt(0.4, "page-products");
         when(writer.chat(anyString(), anyList(), any())).thenReturn(Optional.of("Sure."));

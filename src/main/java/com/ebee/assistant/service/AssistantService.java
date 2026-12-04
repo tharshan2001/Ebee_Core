@@ -130,6 +130,12 @@ public class AssistantService {
             return chatFreely(message, history, onText);
         }
         boolean asking = ASKING_HOW.matcher(message).find();
+        if (mayStartTask && request.forms()) {
+            Optional<AssistantReply> change = Changes.reply(message);
+            if (change.isPresent()) {
+                return change.get();
+            }
+        }
         boolean doing = mayStartTask && !asking && Ranking.intent(message) == Ranking.Intent.DOING;
         Optional<CatalogEntry> lookup = liveAnswers.lookupFor(message).flatMap(catalog::find);
         // "Add customer ... 0771234567" is a request to add, not to look that number up.

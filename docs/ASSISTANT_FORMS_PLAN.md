@@ -28,10 +28,15 @@ Product images and an expense receipt were saved through the forms on 4 December
 
 Left on the page: product image removal and stock unit, customer credit limit and price group, expense approval.
 
-## Not built yet
-- Create: agent (photo), driver, combo, variation template, recipe, production run, price group, tax rate, bank
-  account, reminder, order, trip, purchase order (form), stock adjustment, stock transfer, commission rate, message.
-- Update, delete, activate and deactivate beyond the records below.
+## Built later: more create forms (all ADMIN endpoints; order also allows AGENT)
+Agent, driver, price group, VAT rate, bank or cash account, reminder, variation template, stock transfer (draft),
+stock adjustment, recipe, production run, combo, trip, order, purchase order.
+
+Left on the pages: order discounts, packs and combos; combo offers; receiving or paying a purchase order.
+
+## Not built
+- Create: messages (sends SMS or email to many people), commission settings (one default rate, edited on its page).
+- Update, delete, activate and deactivate beyond the records above.
 - Admin accounts and IP whitelist (SUPER_ADMIN matters).
 - Money movements (payments, refunds, payouts, period close, database restore): recommended to stay on their pages.
 

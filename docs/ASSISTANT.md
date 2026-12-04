@@ -52,6 +52,10 @@ from the words (search by meaning confuses adding with deleting) and names a for
 then has the admin pick the record, change or confirm it, and check a summary. Products, suppliers, customers,
 categories, units and locations are covered, as far as each has an endpoint; expenses stay on their page.
 
+`service/NewRecords` reads "add / create / place ..." the same way for agents, drivers, price groups, VAT rates,
+bank accounts, reminders, variation templates, stock transfers and adjustments, recipes, production runs, combos,
+trips, orders and purchase orders. Apps without forms are unaffected.
+
 ## Tasks
 
 Today: add a supplier, add an expense, add a product, add a customer (creating one sends them the usual welcome message), prepare a purchase

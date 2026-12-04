@@ -249,6 +249,14 @@ class AssistantServiceTest {
     }
 
     @Test
+    void aRequestToPlaceAnOrderGetsItsFormWithoutSearching() {
+        AssistantReply reply = service.chat(new ChatRequest("place an order", null, List.of(), null, true));
+
+        assertThat(reply.form()).isEqualTo("order");
+        verifyNoInteractions(tasks, writer, index);
+    }
+
+    @Test
     void anOlderAppIsNotOfferedAChangeForm() {
         retrieves("page-products");
         assertThat(say("delete a product", null).form()).isNull();

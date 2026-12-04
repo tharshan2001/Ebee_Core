@@ -131,9 +131,9 @@ public class AssistantService {
         }
         boolean asking = ASKING_HOW.matcher(message).find();
         if (mayStartTask && request.forms()) {
-            Optional<AssistantReply> change = Changes.reply(message);
-            if (change.isPresent()) {
-                return change.get();
+            Optional<AssistantReply> named = Changes.reply(message).or(() -> NewRecords.reply(message));
+            if (named.isPresent()) {
+                return named.get();
             }
         }
         boolean doing = mayStartTask && !asking && Ranking.intent(message) == Ranking.Intent.DOING;

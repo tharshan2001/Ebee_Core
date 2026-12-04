@@ -6,8 +6,14 @@ import java.util.List;
 public enum ImportType {
 
     PRODUCTS(List.of("name", "category", "price"),
-            List.of("item_code", "cost_price", "brand", "description", "vat", "vat_rate", "tracks_expiry"),
-            List.of("Coconut oil 1L", "Grocery", "1250.00", "ITEM-001", "900.00", "Kandy Gold", "Cold pressed", "1", "", "false")),
+            List.of("item_code", "cost_price", "brand", "description", "vat", "vat_rate", "tracks_expiry",
+                    "sub_category", "unit", "discount_type", "discount_value", "max_discount_type", "max_discount_value",
+                    "alert_quantity", "shelf_life_days", "weight", "tags", "not_for_selling",
+                    "quantity", "location_code", "lot_number", "expiry_date", "manufactured_date"),
+            // Cells naming something that must already exist, or that would add stock, are left blank.
+            List.of("Coconut oil 1L", "Grocery", "1250.00", "ITEM-001", "900.00", "Kandy Gold", "Cold pressed", "1", "", "false",
+                    "", "", "percentage", "5", "", "", "10", "365", "1", "oil", "false",
+                    "", "", "", "", "")),
 
     OPENING_STOCK(List.of("item_code", "quantity", "unit_cost"),
             List.of("location_code", "lot_number", "expiry_date", "manufactured_date"),
@@ -15,14 +21,15 @@ public enum ImportType {
 
     CUSTOMERS(List.of("phone", "first_name", "district"),
             List.of("phone_2", "last_name", "street", "city", "email", "vat_number", "credit_limit", "opening_balance",
-                    "address_line2", "postal_code", "book_no"),
+                    "address_line2", "postal_code", "book_no", "country", "price_group"),
             List.of("0771234567", "Nimal", "JF", "0212345678", "Perera", "12 Main Street", "Jaffna", "nimal@example.com",
-                    "", "50000", "12500.00", "", "40000", "")),
+                    "", "50000", "12500.00", "", "40000", "", "Sri Lanka", "")),
 
     SUPPLIERS(List.of("name", "address_line1", "city"),
-            List.of("contact_person", "email", "phone", "district", "opening_balance"),
+            List.of("contact_person", "email", "phone", "district", "opening_balance", "address_line2", "postal_code",
+                    "country"),
             List.of("Lanka Oils (Pvt) Ltd", "45 Factory Road", "Jaffna", "Sunil", "sales@lankaoils.lk", "0212345678",
-                    "JF", "250000.00"));
+                    "JF", "250000.00", "", "40000", "Sri Lanka"));
 
     private final List<String> requiredColumns;
     private final List<String> optionalColumns;

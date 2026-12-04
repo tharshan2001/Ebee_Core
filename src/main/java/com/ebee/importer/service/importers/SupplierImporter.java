@@ -73,6 +73,9 @@ public class SupplierImporter implements RowImporter {
             row.maxLength("name", 255, errors);
             row.maxLength("address_line1", 255, errors);
             row.maxLength("city", 100, errors);
+            row.maxLength("address_line2", 255, errors);
+            row.maxLength("postal_code", 20, errors);
+            row.maxLength("country", 100, errors);
             row.maxLength("contact_person", 255, errors);
             row.maxLength("email", 255, errors);
             String district = row.text("district");
@@ -130,8 +133,8 @@ public class SupplierImporter implements RowImporter {
                 skipped++;
             } else {
                 id = supplierService.createSupplier(new SupplierRequest(row.text("name"), row.text("contact_person"),
-                        row.text("email"), row.text("phone"), row.text("address_line1"), null, row.text("city"),
-                        null, row.text("district"), "Sri Lanka")).id();
+                        row.text("email"), row.text("phone"), row.text("address_line1"), row.text("address_line2"),
+                        row.text("city"), row.text("postal_code"), row.text("district"), row.text("country"))).id();
                 created++;
             }
             BigDecimal opening = row.decimal("opening_balance", false, true, ignored);

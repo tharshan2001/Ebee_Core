@@ -48,7 +48,9 @@ public final class TabularFileReader {
         if (h == null) {
             return "";
         }
-        return h.replace("﻿", "").trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
+        String name = h.replace("﻿", "").trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
+        // "Qty" is how spreadsheets usually head the column.
+        return name.equals("qty") ? "quantity" : name;
     }
 
     private static Parsed readCsv(InputStream in) throws IOException {

@@ -1,5 +1,10 @@
 package com.ebee.importer.service.importers;
 
+import java.util.Map;
+import java.util.Locale;
+import java.util.HashMap;
+import com.ebee.pricing.service.PricingService;
+import com.ebee.pricing.entity.PriceGroup;
 import com.ebee.accounting.repository.CustomerLedgerRepository;
 import com.ebee.accounting.service.AccountingPeriodService;
 import com.ebee.accounting.service.LedgerService;
@@ -41,7 +46,7 @@ public class CustomerImporter implements RowImporter {
     static final String OPENING_BALANCE = "Opening balance (import)";
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999.99");
     private static final List<String> ADDRESS_COLUMNS = List.of("district", "city", "street", "address_line2",
-            "postal_code");
+            "postal_code", "country");
 
     private final CustomerRepository customerRepository;
     private final CustomerService customerService;
@@ -50,11 +55,13 @@ public class CustomerImporter implements RowImporter {
     private final LedgerService ledgerService;
     private final SecurityService securityService;
     private final AccountingPeriodService accountingPeriodService;
+    private final PricingService pricingService;
 
     public CustomerImporter(CustomerRepository customerRepository, CustomerService customerService,
                             CustomerLedgerRepository customerLedgerRepository,
                             CustomerAdvanceTransactionRepository advanceRepository, LedgerService ledgerService,
-                            SecurityService securityService, AccountingPeriodService accountingPeriodService) {
+                            SecurityService securityService, AccountingPeriodService accountingPeriodService,
+                            PricingService pricingService) {
         this.customerRepository = customerRepository;
         this.customerService = customerService;
         this.customerLedgerRepository = customerLedgerRepository;
@@ -62,6 +69,15 @@ public class CustomerImporter implements RowImporter {
         this.ledgerService = ledgerService;
         this.securityService = securityService;
         this.accountingPeriodService = accountingPeriodService;
+        this.pricingService = pricingService;
+    }
+
+    /** Active price groups by lower-case name. */
+    private Map<String, UUID> priceGroups() {
+        Map<String, UUID> groups = new HashMap<>();
+        pricingService.listGroups().stream().filter(PriceGroup::isActive)
+                .forEach(g -> groups.put(g.getName().toLowerCase(Locale.ROOT), g.getId()));
+        return groups;
     }
 
     @Override
@@ -81,6 +97,7 @@ public class CustomerImporter implements RowImporter {
         int created = 0;
         int updated = 0;
         int skipped = 0;
+        Map<String, UUID> groups = priceGroups();
         for (ImportRow row : rows) {
             int n = row.rowNumber();
             String phone = row.requiredText("phone", errors);
@@ -98,6 +115,11 @@ public class CustomerImporter implements RowImporter {
             row.maxLength("email", 255, errors);
             row.maxLength("vat_number", 50, errors);
             row.maxLength("book_no", 50, errors);
+            row.maxLength("country", 100, errors);
+            String group = row.text("price_group");
+            if (group != null && !groups.containsKey(group.toLowerCase(Locale.ROOT))) {
+                errors.add(new RowError(n, "price_group", "'" + group + "' isn't an active price group (see Pricing)"));
+            }
             BigDecimal limit = row.decimal("credit_limit", false, false, errors);
             row.maxValue("credit_limit", limit, MAX_AMOUNT, errors);
             BigDecimal opening = row.decimal("opening_balance", false, true, errors);
@@ -175,6 +197,7 @@ public class CustomerImporter implements RowImporter {
         int created = 0;
         int updated = 0;
         int balancesSkipped = 0;
+        Map<String, UUID> groups = priceGroups();
         for (ImportRow row : rows) {
             CustomerRequest r = new CustomerRequest();
             r.setPhoneNumber(row.text("phone"));
@@ -198,12 +221,15 @@ public class CustomerImporter implements RowImporter {
                 a.setCity(row.text("city"));
                 a.setDistrict(row.text("district"));
                 a.setPostalCode(row.text("postal_code"));
-                a.setCountry("Sri Lanka");
+                a.setCountry(row.text("country") == null ? "Sri Lanka" : row.text("country"));
                 r.setAddress(a);
                 id = customerService.createCustomer(r, false).getId();
                 created++;
             }
 
+            if (row.text("price_group") != null) {
+                pricingService.setCustomerGroup(id, groups.get(row.text("price_group").toLowerCase(Locale.ROOT)));
+            }
             BigDecimal limit = row.decimal("credit_limit", false, false, ignored);
             if (limit != null) {
                 customerService.updateCreditLimit(id, new CreditLimitRequest(limit));

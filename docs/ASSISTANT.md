@@ -57,6 +57,10 @@ bank accounts, reminders, variation templates, stock transfers and adjustments, 
 trips, orders and purchase orders. Apps without forms are unaffected. "Assign orders to a trip"
 (also "add order to it") gets its own form, offering the trip just created in the chat.
 
+`service/Lookups` reads "get Nimal's complete details" or "I want a customer's details" and names a view with what
+to search for (`query`). The app searches customers, suppliers, agents and drivers (and products when named) and
+shows the record. Nothing about it is sent back to the assistant or the model.
+
 ## Tasks
 
 Today: add a supplier, add an expense, add a product, add a customer (creating one sends them the usual welcome message), prepare a purchase

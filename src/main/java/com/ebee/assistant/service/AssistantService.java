@@ -131,7 +131,8 @@ public class AssistantService {
         }
         boolean asking = ASKING_HOW.matcher(message).find();
         if (mayStartTask && request.forms()) {
-            Optional<AssistantReply> named = Changes.reply(message).or(() -> NewRecords.reply(message));
+            Optional<AssistantReply> named = Changes.reply(message).or(() -> NewRecords.reply(message))
+                    .or(() -> Lookups.reply(message));
             if (named.isPresent()) {
                 return named.get();
             }
@@ -228,14 +229,14 @@ public class AssistantService {
         if (entry.type() == CatalogEntry.Type.DATA) {
             LiveAnswer.Result result = liveAnswers.answer(entry.id(), message);
             return new AssistantReply(AssistantReply.Kind.DATA, entry.title(), result.summary(), false, List.of(),
-                    result.rows(), null, new AssistantReply.Link("See it in Ebee", entry.route()), null, null, List.of(), null);
+                    result.rows(), null, new AssistantReply.Link("See it in Ebee", entry.route()), null, null, List.of(), null, null);
         }
         boolean guide = entry.type() == CatalogEntry.Type.GUIDE;
         return new AssistantReply(
                 guide ? AssistantReply.Kind.GUIDE : AssistantReply.Kind.PAGE,
                 entry.title(), entry.summary(), false, entry.steps(), List.of(),
                 entry.note(), new AssistantReply.Link(guide ? "Take me there" : "Open " + entry.title(), entry.route()),
-                null, null, List.of(), null);
+                null, null, List.of(), null, null);
     }
 
     private boolean visible(CatalogEntry entry) {

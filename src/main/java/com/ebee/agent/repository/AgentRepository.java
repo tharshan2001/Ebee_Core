@@ -46,10 +46,10 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
     @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user")
     Page<Agent> findAllWithUser(Pageable pageable);
 
-    @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user WHERE a.agentCode LIKE %:search% OR a.user.firstName LIKE %:search% OR a.user.lastName LIKE %:search% OR a.user.phoneNumber LIKE %:search% OR a.nicNumber LIKE %:search% OR a.district LIKE %:search% OR a.user.email LIKE %:search%")
+    @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user WHERE LOWER(a.agentCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.nicNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR a.district LIKE %:search% OR LOWER(a.user.email) LIKE LOWER(CONCAT('%', :search, '%'))")
     Page<Agent> findBySearchTerm(@Param("search") String search, Pageable pageable);
 
-    @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user WHERE a.agentCode LIKE %:search% OR a.user.firstName LIKE %:search% OR a.user.lastName LIKE %:search% OR a.user.phoneNumber LIKE %:search% OR a.nicNumber LIKE %:search% OR a.district LIKE %:search% OR a.user.email LIKE %:search%")
+    @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user WHERE LOWER(a.agentCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.nicNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR a.district LIKE %:search% OR LOWER(a.user.email) LIKE LOWER(CONCAT('%', :search, '%'))")
     List<Agent> findBySearchTerm(@Param("search") String search);
 
     @Query("SELECT COUNT(a) FROM Agent a WHERE a.isActive = true")

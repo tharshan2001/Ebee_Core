@@ -257,6 +257,15 @@ class AssistantServiceTest {
     }
 
     @Test
+    void aRequestForSomebodysDetailsNeverReachesTheModel() {
+        AssistantReply reply = service.chat(new ChatRequest("get the sutharshan complete details", null, List.of(), null, true));
+
+        assertThat(reply.form()).isEqualTo("find-view");
+        assertThat(reply.query()).isEqualTo("sutharshan");
+        verifyNoInteractions(tasks, writer, index);
+    }
+
+    @Test
     void anOlderAppIsNotOfferedAChangeForm() {
         retrieves("page-products");
         assertThat(say("delete a product", null).form()).isNull();

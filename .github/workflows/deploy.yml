@@ -6,10 +6,15 @@ on:
     types: [completed]
     branches: [main]
 
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     permissions:
       contents: read
@@ -22,17 +27,57 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
         run: |
-          set -e
+          set -euo pipefail
           mkdir -p ~/.ssh
           echo "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" '
-            set -e
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 "${SSH_USER}@${SSH_HOST}" '
+            set -euo pipefail
             cd /opt/ebee-core
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
             docker compose pull app
-            docker compose up -d --force-recreate --no-deps app
+
+            started=0
+            for attempt in 1 2 3; do
+              if docker compose up -d --force-recreate --no-deps app; then
+                started=1
+                break
+              fi
+              echo "Compose recreate failed (attempt $attempt); cleaning up app container"
+              docker rm -f ebee-core-app-1 || true
+              sleep 5
+            done
+            if [ "$started" -ne 1 ]; then
+              docker compose logs --tail=100 app || true
+              exit 1
+            fi
+
+            healthy=0
+            for i in $(seq 1 40); do
+              status=$(docker inspect -f "{{.State.Health.Status}}" ebee-core-app-1 2>/dev/null || echo missing)
+              if [ "$status" = "healthy" ]; then
+                healthy=1
+                break
+              fi
+              sleep 5
+            done
+            if [ "$healthy" -ne 1 ]; then
+              docker compose logs --tail=100 app || true
+              exit 1
+            fi
+
+            for i in 1 2 3; do
+              if curl -fsS -o /dev/null --max-time 10 "https://ebee.lk/api/products?size=1"; then
+                break
+              fi
+              if [ "$i" -eq 3 ]; then
+                docker compose logs --tail=100 app || true
+                exit 1
+              fi
+              sleep 5
+            done
+
             docker image prune -f
             echo "Deploy complete"
           '

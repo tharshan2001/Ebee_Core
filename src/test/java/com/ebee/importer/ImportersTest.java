@@ -60,6 +60,20 @@ class ImportersTest {
         return new ImportRow(n, m);
     }
 
+    private static com.ebee.importer.service.importers.ProductDetailColumns noDetails() {
+        return mock(com.ebee.importer.service.importers.ProductDetailColumns.class);
+    }
+
+    private static com.ebee.importer.service.importers.ProductStockColumns noStock() {
+        return mock(com.ebee.importer.service.importers.ProductStockColumns.class);
+    }
+
+    private static com.ebee.product.service.ProductService productServiceThatCreates() {
+        var service = mock(com.ebee.product.service.ProductService.class);
+        when(service.createProduct(any())).thenReturn(mock(com.ebee.product.dto.ProductResponse.class));
+        return service;
+    }
+
     private static List<String> messages(List<RowError> errors) {
         return errors.stream().map(e -> e.column() + ": " + e.message()).toList();
     }
@@ -90,7 +104,6 @@ class ImportersTest {
         assertThat(messages(errors)).anyMatch(m -> m.contains("already has stock at Main"))
                 .anyMatch(m -> m.startsWith("expiry_date") && m.contains("tracks expiry"))
                 .anyMatch(m -> m.contains("no product with item code 'NOPE'"))
-                .anyMatch(m -> m.startsWith("quantity") && m.contains("whole number"))
                 .anyMatch(m -> m.startsWith("unit_cost") && m.contains("negative"));
     }
 
@@ -115,7 +128,7 @@ class ImportersTest {
         when(ledgerRepo.existsByCustomerId(id)).thenReturn(hasHistory);
         return new CustomerFixture(new CustomerImporter(repo, service, ledgerRepo,
                 mock(CustomerAdvanceTransactionRepository.class), ledger, mock(SecurityService.class),
-                mock(AccountingPeriodService.class)), service, ledger, repo, id);
+                mock(AccountingPeriodService.class), mock(com.ebee.pricing.service.PricingService.class)), service, ledger, repo, id);
     }
 
     @Test
@@ -243,7 +256,7 @@ class ImportersTest {
     @Test
     void products_unknownVatRateAndDuplicateCodes_areErrors_missingCategoryIsCreatedOnApply() {
         var productRepo = mock(ProductRepository.class);
-        var productService = mock(com.ebee.product.service.ProductService.class);
+        var productService = productServiceThatCreates();
         var categoryRepo = mock(com.ebee.category.repository.CategoryRepository.class);
         var categoryService = mock(com.ebee.category.service.CategoryService.class);
         var taxService = mock(com.ebee.tax.service.TaxService.class);
@@ -251,7 +264,7 @@ class ImportersTest {
         ReflectionTestUtils.setField(vat, "id", UUID.randomUUID());
         when(taxService.listRates()).thenReturn(List.of(vat));
         var importer = new com.ebee.importer.service.importers.ProductImporter(productRepo, productService, categoryRepo,
-                categoryService, taxService, mock(InventoryService.class));
+                categoryService, taxService, mock(InventoryService.class), noDetails(), noStock());
         List<RowError> errors = new ArrayList<>();
 
         importer.validate(List.of(
@@ -283,7 +296,7 @@ class ImportersTest {
         when(inventory.hasAnyStockHistory(oil.getId())).thenReturn(true);
         var importer = new com.ebee.importer.service.importers.ProductImporter(productRepo, productService, categoryRepo,
                 mock(com.ebee.category.service.CategoryService.class), mock(com.ebee.tax.service.TaxService.class),
-                inventory);
+                inventory, noDetails(), noStock());
 
         importer.apply(List.of(row(2, "item_code", "sku-1", "name", "Oil", "category", "grocery", "price", "100",
                 "cost_price", "5")));
@@ -296,7 +309,7 @@ class ImportersTest {
     @Test
     void productVatFlag_picksTheRate_andZeroRemovesItFromAnExistingProduct() {
         var productRepo = mock(ProductRepository.class);
-        var productService = mock(com.ebee.product.service.ProductService.class);
+        var productService = productServiceThatCreates();
         var taxService = mock(com.ebee.tax.service.TaxService.class);
         var vat = new com.ebee.tax.entity.TaxRate("VAT 18%", new BigDecimal("18"));
         var exempt = new com.ebee.tax.entity.TaxRate("Exempt", BigDecimal.ZERO);
@@ -307,7 +320,8 @@ class ImportersTest {
         when(productRepo.findByItemCodeIgnoreCase("OLD")).thenReturn(List.of(taxed));
         var importer = new com.ebee.importer.service.importers.ProductImporter(productRepo, productService,
                 mock(com.ebee.category.repository.CategoryRepository.class),
-                mock(com.ebee.category.service.CategoryService.class), taxService, mock(InventoryService.class));
+                mock(com.ebee.category.service.CategoryService.class), taxService, mock(InventoryService.class), noDetails(),
+                noStock());
 
         importer.apply(List.of(
                 row(2, "item_code", "YES", "name", "A", "category", "C", "vat", "1"),

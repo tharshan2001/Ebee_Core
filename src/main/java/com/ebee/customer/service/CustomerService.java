@@ -150,7 +150,7 @@ public class CustomerService {
                 .phoneNumber(request.getPhoneNumber())
                 .phoneNumber2(secondPhone(request.getPhoneNumber2(), request.getPhoneNumber()))
                 .email(request.getEmail())
-                .bookNo(request.getBookNo())
+                .bookNo(unusedBookNo(request.getBookNo(), null))
                 .vatNumber(blankToNull(request.getVatNumber()))
                 .customerCode(generateCustomerCode(request))
                 .build();
@@ -200,7 +200,7 @@ public class CustomerService {
             customer.setVatNumber(blankToNull(request.getVatNumber()));
         }
         if (request.getBookNo() != null) {
-            customer.setBookNo(request.getBookNo());
+            customer.setBookNo(unusedBookNo(request.getBookNo(), customer.getBookNo()));
         }
 
         if (request.getAddress() != null) {
@@ -423,6 +423,15 @@ public class CustomerService {
             throw new IllegalArgumentException("Phone 2 must be different from the main phone number");
         }
         return phone;
+    }
+
+    /** Book numbers are unique, so a blank one is stored as none rather than as empty text. */
+    private String unusedBookNo(String typed, String current) {
+        String bookNo = blankToNull(typed);
+        if (bookNo != null && !bookNo.equals(current) && customerRepository.existsByBookNo(bookNo)) {
+            throw new IllegalArgumentException("Book number '" + bookNo + "' belongs to another customer");
+        }
+        return bookNo;
     }
 
     private static String blankToNull(String v) {

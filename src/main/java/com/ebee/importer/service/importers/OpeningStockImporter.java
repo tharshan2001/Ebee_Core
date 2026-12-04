@@ -62,7 +62,7 @@ public class OpeningStockImporter implements RowImporter {
         Set<String> seen = new HashSet<>();
         for (ImportRow row : rows) {
             String code = row.requiredText("item_code", errors);
-            row.positiveInt("quantity", errors);
+            row.positiveQuantity("quantity", errors);
             row.maxValue("unit_cost", row.decimal("unit_cost", true, false, errors), MAX_UNIT_COST, errors);
             row.maxLength("lot_number", 50, errors);
             var expiry = row.date("expiry_date", errors);

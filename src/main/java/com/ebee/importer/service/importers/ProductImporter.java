@@ -30,7 +30,8 @@ import java.util.UUID;
 /**
  * Creates products, or updates them when the item code already exists (blank cells leave the stored
  * value). A row without an item code always creates a product, which gets a generated code. Missing or deleted categories are created. A product with stock keeps the cost its stock
- * gives it. VAT is optional: {@code vat} is 1 or 0, and {@code vat_rate} names the rate when there is
+ * gives it. The other product form fields are in {@link ProductDetailColumns}, and opening stock in
+ * {@link ProductStockColumns}. VAT is optional: {@code vat} is 1 or 0, and {@code vat_rate} names the rate when there is
  * more than one.
  */
 @Component
@@ -44,16 +45,21 @@ public class ProductImporter implements RowImporter {
     private final CategoryService categoryService;
     private final TaxService taxService;
     private final InventoryService inventoryService;
+    private final ProductDetailColumns details;
+    private final ProductStockColumns stock;
 
     public ProductImporter(ProductRepository productRepository, ProductService productService,
                            CategoryRepository categoryRepository, CategoryService categoryService, TaxService taxService,
-                           InventoryService inventoryService) {
+                           InventoryService inventoryService,
+                           ProductDetailColumns details, ProductStockColumns stock) {
         this.productRepository = productRepository;
         this.productService = productService;
         this.categoryRepository = categoryRepository;
         this.categoryService = categoryService;
         this.taxService = taxService;
         this.inventoryService = inventoryService;
+        this.details = details;
+        this.stock = stock;
     }
 
     @Override
@@ -128,6 +134,7 @@ public class ProductImporter implements RowImporter {
     @Override
     public Counts validate(List<ImportRow> rows, List<RowError> errors, List<RowError> notices) {
         Map<String, TaxRate> rates = activeTaxRatesByName();
+        Map<String, UUID> units = details.units();
         Set<String> seen = new HashSet<>();
         Set<String> newCategories = new HashSet<>();
         Set<String> uncodedNames = new HashSet<>();
@@ -151,6 +158,9 @@ public class ProductImporter implements RowImporter {
                     && newCategories.add(category.toLowerCase(Locale.ROOT))) {
                 notices.add(new RowError(n, "category", "'" + category + "' will be added to your categories"));
             }
+            Product existing = code == null ? null : ItemCodes.find(productRepository, code).orElse(null);
+            details.validate(row, existing, units, errors, notices);
+            stock.validate(row, existing, errors, notices);
             if (code == null) {
                 taxRateFor(row, null, rates, errors);
                 created++;
@@ -187,7 +197,8 @@ public class ProductImporter implements RowImporter {
             if (cost != null && inventoryService.hasAnyStockHistory(p.getId())) {
                 notices.add(new RowError(n, "cost_price", "ignored: this product has stock, which sets its cost"));
             }
-            if (price != null && "FIXED".equals(p.getMaxDiscountType()) && p.getMaxDiscountValue() != null
+            if (price != null && row.text("max_discount_type") == null
+                    && "FIXED".equals(p.getMaxDiscountType()) && p.getMaxDiscountValue() != null
                     && p.getMaxDiscountValue().compareTo(price) > 0) {
                 errors.add(new RowError(n, "price", "is below this product's maximum discount of "
                         + p.getMaxDiscountValue()));
@@ -213,6 +224,8 @@ public class ProductImporter implements RowImporter {
     public Counts apply(List<ImportRow> rows) {
         Map<String, TaxRate> rates = activeTaxRatesByName();
         List<RowError> ignored = new java.util.ArrayList<>();
+        Map<String, UUID> units = details.units();
+        List<ProductStockColumns.Opening> openings = new java.util.ArrayList<>();
         int created = 0;
         int updated = 0;
         for (ImportRow row : rows) {
@@ -229,6 +242,9 @@ public class ProductImporter implements RowImporter {
             Optional<Product> existing = r.getItemCode() == null
                     ? Optional.empty() : ItemCodes.find(productRepository, r.getItemCode());
             r.setTaxRateId(taxRateFor(row, existing.orElse(null), rates, ignored));
+            details.fill(r, row);
+            Optional<ProductStockColumns.Opening> opening = stock.opening(row, existing.orElse(null));
+            UUID saved;
             if (existing.isPresent()) {
                 UUID id = existing.get().getId();
                 r.setItemCode(existing.get().getItemCode());
@@ -236,12 +252,17 @@ public class ProductImporter implements RowImporter {
                     r.setCostPrice(null);
                 }
                 productService.updateProduct(id, r);
+                saved = id;
                 updated++;
             } else {
-                productService.createProduct(r);
+                saved = productService.createProduct(r).getId();
                 created++;
             }
+            details.setUnit(saved, row, units);
+            opening.ifPresent(o -> openings.add(new ProductStockColumns.Opening(o.locationId(), saved, o.quantity(),
+                    o.unitCost(), o.lot())));
         }
+        stock.add(openings);
         return new Counts(created, updated, 0);
     }
 }

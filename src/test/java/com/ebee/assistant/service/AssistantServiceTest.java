@@ -241,6 +241,28 @@ class AssistantServiceTest {
     }
 
     @Test
+    void aRequestToChangeARecordGetsItsFormWithoutSearching() {
+        AssistantReply reply = service.chat(new ChatRequest("delete a product", null, List.of(), null, true));
+
+        assertThat(reply.form()).isEqualTo("product-delete");
+        verifyNoInteractions(tasks, writer, index);
+    }
+
+    @Test
+    void aRequestToPlaceAnOrderGetsItsFormWithoutSearching() {
+        AssistantReply reply = service.chat(new ChatRequest("place an order", null, List.of(), null, true));
+
+        assertThat(reply.form()).isEqualTo("order");
+        verifyNoInteractions(tasks, writer, index);
+    }
+
+    @Test
+    void anOlderAppIsNotOfferedAChangeForm() {
+        retrieves("page-products");
+        assertThat(say("delete a product", null).form()).isNull();
+    }
+
+    @Test
     void anOlderAppStillAddsByConversation() {
         retrieves("action-add-product");
         when(tasks.start("action-add-product", "add a product")).thenReturn(asked("What is it called?"));

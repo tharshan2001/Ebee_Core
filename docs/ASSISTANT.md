@@ -45,7 +45,16 @@ For product, supplier, customer, expense, category, unit and location, an app th
 own endpoint with the admin's sign-in. The assistant writes nothing, so that endpoint's `@PreAuthorize` and
 validation are what apply. Older apps keep the conversation below. To add a form: its key in `service/Forms`, an
 entry in `forms.json` (unless a task already exists), and a definition in the admin's `components/assistant/forms`.
-Only creating is covered.
+
+
+Changing what exists is also by form: `service/Changes` reads "edit / delete / deactivate / activate <record>"
+from the words (search by meaning confuses adding with deleting) and names a form such as `supplier-edit`. The app
+then has the admin pick the record, change or confirm it, and check a summary. Products, suppliers, customers,
+categories, units and locations are covered, as far as each has an endpoint; expenses stay on their page.
+
+`service/NewRecords` reads "add / create / place ..." the same way for agents, drivers, price groups, VAT rates,
+bank accounts, reminders, variation templates, stock transfers and adjustments, recipes, production runs, combos,
+trips, orders and purchase orders. Apps without forms are unaffected.
 
 ## Tasks
 

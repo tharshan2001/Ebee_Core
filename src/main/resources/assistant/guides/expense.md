@@ -9,5 +9,5 @@ related: page-expenses, page-accounts
 ---
 1. Open **Expenses** and press **New Expense**.
 2. Choose the **category**, enter the **amount**, **date** and **description**, attach a receipt if you have one, and press **Submit Expense**.
-3. An admin opens **To approve** and chooses the account under **Pay from**.
+3. An expense an admin enters is approved at once and paid from the default expense account. For the others, an admin opens **To approve** and chooses the account under **Pay from**.
 4. Press **Approve**, which records the money as paid out of that account, or **Reject** with a reason.

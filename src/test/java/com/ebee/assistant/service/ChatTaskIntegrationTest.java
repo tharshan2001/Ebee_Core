@@ -135,6 +135,7 @@ class ChatTaskIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(reply.action().lines()).extracting(l -> l.value()).containsExactly(
                 "Petrol", "LKR 4,500.00", "Van to Kilinochchi " + unique, java.time.LocalDate.now().minusDays(1).toString());
+        assertThat(reply.action().note()).contains("paid from", "default expense account");
         reply = say(reply, "change the amount to 5000");
         String saved = "SELECT count(*) FROM expenses WHERE description = ? AND amount = 5000";
         assertThat(jdbc.queryForObject(saved, Integer.class, "Van to Kilinochchi " + unique)).isZero();

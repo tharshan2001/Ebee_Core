@@ -32,7 +32,7 @@
 		<jjwt.version>0.13.0</jjwt.version>
 		<lombok.version>1.18.48</lombok.version>
 		<mockito.version>5.5.0</mockito.version>
-		<awssdk.version>2.20.0</awssdk.version>
+		<awssdk.version>2.59.16</awssdk.version>
 		<testcontainers.version>1.21.4</testcontainers.version>
 		<awaitility.version>4.2.2</awaitility.version>
 		<flying-saucer.version>10.2.2</flying-saucer.version>

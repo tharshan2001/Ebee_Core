@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jdk-alpine AS builder
+FROM eclipse-temurin:25-jdk-alpine AS builder
 WORKDIR /build
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
@@ -6,7 +6,7 @@ RUN ./mvnw dependency:resolve -q --batch-mode --no-transfer-progress
 COPY src src
 RUN ./mvnw package -DskipTests -q --batch-mode --no-transfer-progress
 
-FROM eclipse-temurin:21-jre-noble
+FROM eclipse-temurin:25-jre-noble
 RUN apt-get update && \
     apt-get install -y --no-install-recommends curl postgresql-client && \
     rm -rf /var/lib/apt/lists/* && \

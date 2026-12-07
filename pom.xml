@@ -253,7 +253,7 @@
 		<dependency>
 			<groupId>ognl</groupId>
 			<artifactId>ognl</artifactId>
-			<version>3.3.4</version>
+			<version>3.4.18</version>
 		</dependency>
 		<dependency>
 			<groupId>org.xhtmlrenderer</groupId>

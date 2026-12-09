@@ -68,6 +68,7 @@ public class CustomerService {
     private final NotificationPort notificationPort;
     private final CodeGenerationService codeGenerationService;
     private final CustomerAccountService customerAccountService;
+    private final com.ebee.common.security.SecurityService securityService;
 
     // ── balances, advance wallet, ledger, payments (CustomerAccountService) ──
 
@@ -153,6 +154,7 @@ public class CustomerService {
                 .bookNo(unusedBookNo(request.getBookNo(), null))
                 .vatNumber(blankToNull(request.getVatNumber()))
                 .customerCode(generateCustomerCode(request))
+                .createdByUserId(securityService.getCurrentUserId())
                 .build();
 
         if (request.getAddress() != null) {
@@ -172,6 +174,10 @@ public class CustomerService {
     public CustomerResponse updateCustomer(UUID id, CustomerRequest request) {
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", id));
+        if (!visible(customer, agentScope())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "You can only edit customers you created or have sold to");
+        }
 
         request.setPhoneNumber(PhoneUtils.normalize(request.getPhoneNumber()));
         if (request.getFirstName() != null) {
@@ -239,9 +245,27 @@ public class CustomerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "phoneNumber", phoneNumber));
     }
 
+    /**
+     * The signed-in user's id when they are an agent (not an admin) who must only see their own
+     * customers: those they created or have an order with. Null means no restriction (admins, and
+     * system work with nobody signed in).
+     */
+    private UUID agentScope() {
+        if (securityService.isAdmin()) {
+            return null;
+        }
+        return securityService.getCurrentUserId();
+    }
+
+    private boolean visible(Customer customer, UUID scope) {
+        return scope == null || customerRepository.isVisibleToAgent(customer.getId(), scope);
+    }
+
     @Transactional(readOnly = true)
     public Result<CustomerResponse> getCustomerById(UUID id) {
+        UUID scope = agentScope();
         return customerRepository.findById(id)
+                .filter(c -> visible(c, scope))
                 .map(c -> Result.<CustomerResponse>ok(toResponse(c)))
                 .orElseGet(() -> Result.<CustomerResponse>notFound("Customer", "id", id));
     }
@@ -256,14 +280,18 @@ public class CustomerService {
     @Transactional(readOnly = true)
     public Result<CustomerResponse> getCustomerByPhone(String phoneNumber) {
         String normalized = PhoneUtils.normalize(phoneNumber);
+        UUID scope = agentScope();
         return customerRepository.findByPhoneNumber(normalized)
+                .filter(c -> visible(c, scope))
                 .map(c -> Result.<CustomerResponse>ok(toResponse(c)))
                 .orElseGet(() -> Result.<CustomerResponse>notFound("Customer", "phoneNumber", phoneNumber));
     }
 
     @Transactional(readOnly = true)
     public Result<CustomerResponse> getCustomerByBookNo(String bookNo) {
+        UUID scope = agentScope();
         return customerRepository.findByBookNo(bookNo)
+                .filter(c -> visible(c, scope))
                 .map(c -> Result.<CustomerResponse>ok(toResponse(c)))
                 .orElseGet(() -> Result.<CustomerResponse>notFound("Customer", "bookNo", bookNo));
     }
@@ -277,19 +305,27 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public Page<CustomerResponse> getAllCustomersPaginated(Pageable pageable) {
-        Page<Customer> customers = customerRepository.findAll(pageable);
+        UUID scope = agentScope();
+        Page<Customer> customers = scope == null
+                ? customerRepository.findAll(pageable)
+                : customerRepository.findVisibleToAgent(scope, pageable);
         return customers.map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
     public Page<CustomerResponse> searchCustomersPaginated(String search, Pageable pageable) {
-        Page<Customer> customers = customerRepository.findBySearchTerm(search, pageable);
+        UUID scope = agentScope();
+        Page<Customer> customers = scope == null
+                ? customerRepository.findBySearchTerm(search, pageable)
+                : customerRepository.searchVisibleToAgent(search, scope, pageable);
         return customers.map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
     public List<CustomerResponse> searchCustomers(String search) {
-        return customerRepository.findBySearchTerm(search).stream()
+        UUID scope = agentScope();
+        return (scope == null ? customerRepository.findBySearchTerm(search)
+                        : customerRepository.searchVisibleToAgent(search, scope)).stream()
                 .map(this::toResponse)
                 .toList();
     }

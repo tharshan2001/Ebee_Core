@@ -74,4 +74,27 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
     @Query("SELECT COUNT(c), COALESCE(SUM(c.outstandingBalance), 0), COALESCE(SUM(c.advanceBalance), 0) FROM Customer c "
             + "WHERE (:dues = false OR c.outstandingBalance > 0) AND (:advance = false OR c.advanceBalance > 0)")
     List<Object[]> balanceTotals(@Param("dues") boolean dues, @Param("advance") boolean advance);
+
+    // ── what an agent may see: customers they created or have an order with ──
+
+    String VISIBLE_TO_AGENT = "(c.createdByUserId = :userId OR EXISTS "
+            + "(SELECT 1 FROM Order o WHERE o.customer = c AND o.agent.user.id = :userId))";
+    String MATCHES_SEARCH = "(LOWER(c.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.phoneNumber2) LIKE LOWER(CONCAT('%', :search, '%')) "
+            + "OR LOWER(c.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.lastName) LIKE LOWER(CONCAT('%', :search, '%')) "
+            + "OR LOWER(c.email) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.customerCode) LIKE LOWER(CONCAT('%', :search, '%')) "
+            + "OR LOWER(c.bookNo) LIKE LOWER(CONCAT('%', :search, '%')))";
+
+    @Query("SELECT COUNT(c) > 0 FROM Customer c WHERE c.id = :id AND " + VISIBLE_TO_AGENT)
+    boolean isVisibleToAgent(@Param("id") UUID id, @Param("userId") UUID userId);
+
+    @Query(value = "SELECT c FROM Customer c LEFT JOIN FETCH c.address WHERE " + VISIBLE_TO_AGENT,
+           countQuery = "SELECT COUNT(c) FROM Customer c WHERE " + VISIBLE_TO_AGENT)
+    Page<Customer> findVisibleToAgent(@Param("userId") UUID userId, Pageable pageable);
+
+    @Query(value = "SELECT c FROM Customer c LEFT JOIN FETCH c.address WHERE " + VISIBLE_TO_AGENT + " AND " + MATCHES_SEARCH,
+           countQuery = "SELECT COUNT(c) FROM Customer c WHERE " + VISIBLE_TO_AGENT + " AND " + MATCHES_SEARCH)
+    Page<Customer> searchVisibleToAgent(@Param("search") String search, @Param("userId") UUID userId, Pageable pageable);
+
+    @Query("SELECT c FROM Customer c LEFT JOIN FETCH c.address WHERE " + VISIBLE_TO_AGENT + " AND " + MATCHES_SEARCH)
+    List<Customer> searchVisibleToAgent(@Param("search") String search, @Param("userId") UUID userId);
 }

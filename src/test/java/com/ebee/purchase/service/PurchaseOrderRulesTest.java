@@ -108,6 +108,21 @@ class PurchaseOrderRulesTest {
     }
 
     @Test
+    void closeShort_roundsEachLineToTwoDecimals() {
+        PurchaseOrder po = po(PurchaseOrderStatus.PARTIALLY_RECEIVED);
+        // 3 x 10.555 = 31.665 -> 31.67; tax 3 x 0.1055 = 0.3165 -> 0.32. Total is stored as exactly 31.99.
+        po.getItems().add(item(5, 3, "10.555", "0.1055"));
+        po.setTotalAmount(new BigDecimal("60.00"));
+        po.setOutstandingBalance(new BigDecimal("60.00"));
+
+        service.closeShort(po.getId(), null);
+
+        assertThat(po.getTotalAmount()).isEqualByComparingTo("31.99");
+        assertThat(po.getTotalAmount().scale()).isEqualTo(2);
+        assertThat(po.getTaxTotal()).isEqualByComparingTo("0.32");
+    }
+
+    @Test
     void closeShort_onlyForPartiallyReceived_andNotWhenOverpaid() {
         PurchaseOrder approved = po(PurchaseOrderStatus.ORDERED);
         assertThatThrownBy(() -> service.closeShort(approved.getId(), null)).hasMessageContaining("PARTIALLY_RECEIVED");

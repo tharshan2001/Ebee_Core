@@ -152,7 +152,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             if (product != null && product.isVariableHeader()) {
                 throw new IllegalArgumentException("'" + product.getName() + "' has variations. Choose one of them.");
             }
-            BigDecimal subtotal = itemRequest.unitPrice().multiply(itemRequest.quantity());
+            BigDecimal subtotal = money(itemRequest.unitPrice().multiply(itemRequest.quantity()));
 
             PurchaseOrderItem item = new PurchaseOrderItem();
             item.setPurchaseOrder(order);
@@ -166,7 +166,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             BigDecimal unitTax = com.ebee.tax.service.TaxCalculator.taxOnNet(itemRequest.unitPrice(), rate);
             item.setTaxRate(unitTax.signum() > 0 ? rate : null);
             item.setUnitTax(unitTax);
-            BigDecimal lineTax = unitTax.multiply(itemRequest.quantity());
+            BigDecimal lineTax = money(unitTax.multiply(itemRequest.quantity()));
             taxTotal = taxTotal.add(lineTax);
             totalAmount = totalAmount.add(lineTax);
 
@@ -245,7 +245,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             if (product != null && product.isVariableHeader()) {
                 throw new IllegalArgumentException("'" + product.getName() + "' has variations. Choose one of them.");
             }
-            BigDecimal subtotal = itemRequest.unitPrice().multiply(itemRequest.quantity());
+            BigDecimal subtotal = money(itemRequest.unitPrice().multiply(itemRequest.quantity()));
 
             PurchaseOrderItem item = new PurchaseOrderItem();
             item.setPurchaseOrder(order);
@@ -259,7 +259,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             BigDecimal unitTax = com.ebee.tax.service.TaxCalculator.taxOnNet(itemRequest.unitPrice(), rate);
             item.setTaxRate(unitTax.signum() > 0 ? rate : null);
             item.setUnitTax(unitTax);
-            BigDecimal lineTax = unitTax.multiply(itemRequest.quantity());
+            BigDecimal lineTax = money(unitTax.multiply(itemRequest.quantity()));
             taxTotal = taxTotal.add(lineTax);
             totalAmount = totalAmount.add(lineTax);
 
@@ -371,9 +371,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             notes.add("PO " + order.getPoNumber() + " - " + item.getProduct().getName());
 
             BigDecimal receiptTax = item.getUnitTax().multiply(receipt.receivedQuantity());
-            receivedTax = receivedTax.add(receiptTax);
+            receivedTax = receivedTax.add(money(receiptTax));
             // Owed to the supplier = net cost + input VAT.
-            receivedTotal = receivedTotal.add(uc.multiply(receipt.receivedQuantity())).add(receiptTax);
+            receivedTotal = receivedTotal.add(money(uc.multiply(receipt.receivedQuantity()))).add(money(receiptTax));
 
             if (newReceived.compareTo(item.getQuantity()) < 0) {
                 allFullyReceived = false;
@@ -423,8 +423,8 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             BigDecimal received = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : BigDecimal.ZERO;
             BigDecimal unit = item.getUnitPrice() != null ? item.getUnitPrice() : ZERO;
             BigDecimal tax = item.getUnitTax().multiply(received);
-            receivedTax = receivedTax.add(tax);
-            receivedTotal = receivedTotal.add(unit.multiply(received)).add(tax);
+            receivedTax = receivedTax.add(money(tax));
+            receivedTotal = receivedTotal.add(money(unit.multiply(received))).add(money(tax));
         }
         BigDecimal keptTotal = receivedTotal.subtract(order.getReturnedAmount());
         if (order.getPaidAmount().compareTo(keptTotal) > 0) {
@@ -491,8 +491,8 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
             BigDecimal uc = item.getUnitPrice() != null ? item.getUnitPrice() : ZERO;
             BigDecimal lineReturnTax = item.getUnitTax().multiply(ret.returnQuantity());
-            returnTax = returnTax.add(lineReturnTax);
-            returnTotal = returnTotal.add(uc.multiply(ret.returnQuantity())).add(lineReturnTax);
+            returnTax = returnTax.add(money(lineReturnTax));
+            returnTotal = returnTotal.add(money(uc.multiply(ret.returnQuantity()))).add(money(lineReturnTax));
 
         }
 
@@ -674,4 +674,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         throw ex;
     }
 
+
+    /** Money is kept to 2 decimals (what the database stores), rounded per line so every total adds up. */
+    private static BigDecimal money(BigDecimal value) {
+        return value.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
 }

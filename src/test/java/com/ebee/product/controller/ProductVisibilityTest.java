@@ -124,4 +124,41 @@ class ProductVisibilityTest {
         mockMvc.perform(get("/api/products/{id}", id).header("Authorization", "Bearer old"))
                 .andExpect(status().isUnauthorized());
     }
+
+    private java.util.Map<String, Object> stats() {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("minPrice", 100);
+        m.put("maxPrice", 9000);
+        m.put("total", 250);
+        m.put("active", 240);
+        m.put("lowStock", 12);
+        return m;
+    }
+
+    @Test
+    void anonymousStatsShowOnlyThePriceRange() throws Exception {
+        when(productService.getProductStats()).thenAnswer(call -> stats());
+        mockMvc.perform(get("/api/products/stats"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.maxPrice").value(9000))
+                .andExpect(jsonPath("$.data.lowStock").doesNotExist())
+                .andExpect(jsonPath("$.data.total").doesNotExist())
+                .andExpect(jsonPath("$.data.active").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(roles = "AGENT")
+    void agentStatsAreTrimmedToo() throws Exception {
+        when(productService.getProductStats()).thenAnswer(call -> stats());
+        mockMvc.perform(get("/api/products/stats")).andExpect(jsonPath("$.data.lowStock").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminStatsKeepTheCounts() throws Exception {
+        when(productService.getProductStats()).thenAnswer(call -> stats());
+        mockMvc.perform(get("/api/products/stats"))
+                .andExpect(jsonPath("$.data.lowStock").value(12))
+                .andExpect(jsonPath("$.data.total").value(250));
+    }
 }

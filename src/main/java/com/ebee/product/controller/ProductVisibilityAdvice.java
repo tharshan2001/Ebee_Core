@@ -45,8 +45,19 @@ public class ProductVisibilityAdvice implements ResponseBodyAdvice<Object> {
             page.getContent().forEach(item -> trim(item, caller));
         } else if (data instanceof ProductSearchResponse search) {
             search.getProducts().forEach(item -> trim(item, caller));
+        } else if (data instanceof java.util.Map<?, ?> stats) {
+            trimStats(stats, caller);
         } else if (data instanceof Iterable<?> items) {
             items.forEach(item -> trim(item, caller));
+        }
+    }
+
+    /** The catalogue only needs the price range; catalogue size and low-stock counts are for admins. */
+    private void trimStats(java.util.Map<?, ?> stats, Authentication caller) {
+        boolean admin = caller != null && caller.isAuthenticated() && caller.getAuthorities().stream().anyMatch(a ->
+                a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"));
+        if (!admin) {
+            stats.keySet().removeAll(java.util.Set.of("total", "active", "lowStock"));
         }
     }
 

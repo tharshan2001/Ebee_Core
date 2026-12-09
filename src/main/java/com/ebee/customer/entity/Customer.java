@@ -42,6 +42,10 @@ public class Customer {
     @Column(name = "phone_number_2", length = 20)
     private String phoneNumber2;
 
+    /** The user who created the customer (null for customers created before V149 or by imports). */
+    @Column(name = "created_by_user_id")
+    private UUID createdByUserId;
+
     @Column(name = "customer_code", nullable = false, unique = true, length = 20)
     private String customerCode;
 

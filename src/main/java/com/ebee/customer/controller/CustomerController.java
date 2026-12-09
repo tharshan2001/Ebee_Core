@@ -11,6 +11,7 @@ import com.ebee.common.util.SortableFields;
 import com.ebee.customer.dto.AdjustAdvanceRequest;
 import com.ebee.customer.dto.AdjustOutstandingRequest;
 import com.ebee.customer.dto.AdvanceTransactionResponse;
+import com.ebee.customer.dto.AssignCustomerAgentRequest;
 import com.ebee.customer.dto.CreditLimitRequest;
 import com.ebee.customer.dto.CustomerBalanceResponse;
 import com.ebee.customer.dto.CustomerPaymentResponse;
@@ -92,6 +93,15 @@ public class CustomerController {
             @Valid @RequestBody CustomerRequest request) {
         CustomerResponse response = customerService.updateCustomer(id, request);
         return ResponseEntity.ok(ApiResponse.success("Customer updated successfully", response));
+    }
+
+    @PatchMapping("/{id}/assigned-agent")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<CustomerResponse>> assignAgent(
+            @PathVariable UUID id,
+            @Valid @RequestBody AssignCustomerAgentRequest request) {
+        CustomerResponse response = customerService.assignToAgent(id, request.agentId());
+        return ResponseEntity.ok(ApiResponse.success("Customer assigned to agent", response));
     }
 
     @GetMapping("/search")

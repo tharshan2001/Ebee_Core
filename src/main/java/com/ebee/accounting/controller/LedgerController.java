@@ -30,7 +30,7 @@ public class LedgerController {
     private final SecurityService securityService;
 
     @GetMapping("/customer/{customerId}/balance")
-    @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BigDecimal> getCustomerBalance(@PathVariable UUID customerId) {
         return ResponseEntity.ok(ledgerService.getCustomerBalance(customerId));
     }

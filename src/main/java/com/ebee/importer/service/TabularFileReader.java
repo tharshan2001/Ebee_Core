@@ -25,7 +25,7 @@ import java.util.Map;
 /** Reads the first sheet of an .xlsx, or a .csv, into rows keyed by normalised header (snake_case). */
 public final class TabularFileReader {
 
-    public static final int MAX_ROWS = 5000;
+    public static final int MAX_ROWS = 20000;
 
     private TabularFileReader() {
     }

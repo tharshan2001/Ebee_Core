@@ -43,7 +43,8 @@ public class ProductStockColumns {
     record Opening(UUID locationId, UUID productId, BigDecimal quantity, BigDecimal unitCost, LotInfo lot) {
     }
 
-    void validate(ImportRow row, Product existing, List<RowError> errors, List<RowError> notices) {
+    void validate(ImportRow row, Product existing, List<RowError> errors, List<RowError> notices,
+                  Map<String, Optional<Location>> locations) {
         int n = row.rowNumber();
         if (row.text("quantity") == null) {
             DETAILS.stream().filter(column -> row.text(column) != null).findFirst().ifPresent(column ->
@@ -57,7 +58,7 @@ public class ProductStockColumns {
         row.maxLength("lot_number", 50, errors);
         var expiry = row.date("expiry_date", errors);
         row.date("manufactured_date", errors);
-        Optional<Location> location = location(row);
+        Optional<Location> location = location(row, locations);
         if (location.isEmpty()) {
             errors.add(new RowError(n, "location_code", "no location with code '" + row.text("location_code") + "'"));
             return;
@@ -82,11 +83,11 @@ public class ProductStockColumns {
     }
 
     /** What this row adds. Ask before the product is saved: saving must not change the answer. */
-    Optional<Opening> opening(ImportRow row, Product existing) {
+    Optional<Opening> opening(ImportRow row, Product existing, Map<String, Optional<Location>> locations) {
         if (row.text("quantity") == null || isZero(row)) {
             return Optional.empty();
         }
-        Location location = location(row).orElseThrow();
+        Location location = location(row, locations).orElseThrow();
         if (refusal(existing, location).isPresent()) {
             return Optional.empty();
         }
@@ -115,9 +116,12 @@ public class ProductStockColumns {
         return quantity != null && quantity.signum() == 0;
     }
 
-    private Optional<Location> location(ImportRow row) {
+    /** The location a row names, or the default one. Looked up once per code, in {@code known}. */
+    private Optional<Location> location(ImportRow row, Map<String, Optional<Location>> known) {
         String code = row.text("location_code");
-        return code == null ? Optional.of(locationService.defaultLocation()) : locationRepository.findByCodeIgnoreCase(code);
+        String key = code == null ? "" : code.toLowerCase(java.util.Locale.ROOT);
+        return known.computeIfAbsent(key, k -> code == null ? Optional.of(locationService.defaultLocation())
+                : locationRepository.findByCodeIgnoreCase(code));
     }
 
     private Optional<String> refusal(Product existing, Location location) {

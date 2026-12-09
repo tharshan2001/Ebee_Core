@@ -9,4 +9,6 @@ import java.util.UUID;
 
 public interface ImportJobRepository extends JpaRepository<ImportJob, UUID> {
     Page<ImportJob> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
+    java.util.List<ImportJob> findByStatus(ImportJob.Status status);
 }

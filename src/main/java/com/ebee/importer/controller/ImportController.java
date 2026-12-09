@@ -44,8 +44,9 @@ public class ImportController {
                                                             @RequestParam(defaultValue = "true") boolean dryRun,
                                                             @RequestParam(defaultValue = "false") boolean skipInvalid)
             throws IOException {
-        ImportResult result = importService.run(ImportType.fromPath(type), file, dryRun, skipInvalid);
+        ImportResult result = importService.submit(ImportType.fromPath(type), file, dryRun, skipInvalid);
         String message = switch (result.status()) {
+            case RUNNING -> "Working on " + result.totalRows() + " rows";
             case VALID -> "File is valid: " + result.totalRows() + " rows ready to import";
             case INVALID -> result.errorCount() + " problem(s) found; nothing was imported";
             case APPLIED -> "Imported " + (result.totalRows() - result.invalidRows()) + " rows"
@@ -53,6 +54,12 @@ public class ImportController {
             case FAILED -> "Import failed; nothing was imported";
         };
         return ResponseEntity.ok(ApiResponse.success(message, result));
+    }
+
+    /** How a large import is getting on, or its result. */
+    @GetMapping("/jobs/{id}")
+    public ResponseEntity<ApiResponse<ImportResult>> status(@PathVariable java.util.UUID id) {
+        return ResponseEntity.ok(ApiResponse.success("Import status", importService.status(id)));
     }
 
     @GetMapping("/{type}/template")

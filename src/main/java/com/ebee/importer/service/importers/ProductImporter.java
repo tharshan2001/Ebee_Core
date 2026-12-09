@@ -137,6 +137,9 @@ public class ProductImporter implements RowImporter {
         Map<String, UUID> units = details.units();
         Set<String> seen = new HashSet<>();
         Set<String> newCategories = new HashSet<>();
+        // A file repeats the same few categories and locations; each is looked up once.
+        Map<String, Boolean> knownCategories = new HashMap<>();
+        Map<String, Optional<com.ebee.location.entity.Location>> locations = new HashMap<>();
         Set<String> uncodedNames = new HashSet<>();
         int created = 0;
         int updated = 0;
@@ -154,13 +157,14 @@ public class ProductImporter implements RowImporter {
             BigDecimal cost = row.decimal("cost_price", false, false, errors);
             row.maxValue("cost_price", cost, MAX_PRICE, errors);
             row.bool("tracks_expiry", errors);
-            if (category != null && categoryRepository.findByNameIgnoreCaseAndIsActiveTrue(category).isEmpty()
+            if (category != null && !knownCategories.computeIfAbsent(category.toLowerCase(Locale.ROOT),
+                    k -> categoryRepository.findByNameIgnoreCaseAndIsActiveTrue(category).isPresent())
                     && newCategories.add(category.toLowerCase(Locale.ROOT))) {
                 notices.add(new RowError(n, "category", "'" + category + "' will be added to your categories"));
             }
             Product existing = code == null ? null : ItemCodes.find(productRepository, code).orElse(null);
             details.validate(row, existing, units, errors, notices);
-            stock.validate(row, existing, errors, notices);
+            stock.validate(row, existing, errors, notices, locations);
             if (code == null) {
                 taxRateFor(row, null, rates, errors);
                 created++;
@@ -226,13 +230,16 @@ public class ProductImporter implements RowImporter {
         List<RowError> ignored = new java.util.ArrayList<>();
         Map<String, UUID> units = details.units();
         List<ProductStockColumns.Opening> openings = new java.util.ArrayList<>();
+        Map<String, String> categoryNames = new HashMap<>();
+        Map<String, Optional<com.ebee.location.entity.Location>> locations = new HashMap<>();
         int created = 0;
         int updated = 0;
         for (ImportRow row : rows) {
             ProductRequest r = new ProductRequest();
             r.setItemCode(row.text("item_code"));
             r.setName(row.text("name"));
-            r.setCategory(categoryName(row.text("category")));
+            r.setCategory(categoryNames.computeIfAbsent(row.text("category").toLowerCase(Locale.ROOT),
+                    k -> categoryName(row.text("category"))));
             r.setPrice(row.decimal("price", false, false, ignored));
             r.setCostPrice(row.decimal("cost_price", false, false, ignored));
             r.setBrand(row.text("brand"));
@@ -243,7 +250,7 @@ public class ProductImporter implements RowImporter {
                     ? Optional.empty() : ItemCodes.find(productRepository, r.getItemCode());
             r.setTaxRateId(taxRateFor(row, existing.orElse(null), rates, ignored));
             details.fill(r, row);
-            Optional<ProductStockColumns.Opening> opening = stock.opening(row, existing.orElse(null));
+            Optional<ProductStockColumns.Opening> opening = stock.opening(row, existing.orElse(null), locations);
             UUID saved;
             if (existing.isPresent()) {
                 UUID id = existing.get().getId();

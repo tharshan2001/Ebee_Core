@@ -17,7 +17,7 @@ import java.util.UUID;
 public record ImportResult(UUID jobId, ImportType type, boolean dryRun, ImportJob.Status status, int totalRows,
                            int created, int updated, int skipped, int errorCount, List<RowError> errors,
                            List<RowError> notices, List<String> ignoredColumns, int invalidRows,
-                           List<String> columns, List<PreviewRow> rows, int sampleRows) {
+                           List<String> columns, List<PreviewRow> rows, int sampleRows, int processed) {
 
     public record PreviewRow(int row, Map<String, String> values) {
     }

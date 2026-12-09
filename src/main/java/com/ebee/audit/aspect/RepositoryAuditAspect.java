@@ -1,6 +1,7 @@
 package com.ebee.audit.aspect;
 
 import com.ebee.audit.entity.AuditLog;
+import com.ebee.common.bulk.BulkRun;
 import com.ebee.audit.enums.AuditAction;
 import com.ebee.audit.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,11 @@ public class RepositoryAuditAspect {
         if (auditing.get() || entity instanceof AuditLog) {
             return jp.proceed();
         }
+        if (BulkRun.active()) {
+            // A bulk run writes one audit row for the whole run instead of one for every record.
+            BulkRun.auditRowSkipped();
+            return jp.proceed();
+        }
         UUID entityId = extractId(entity);
         boolean isNew = entityId == null;
         Object result = jp.proceed();
@@ -56,6 +62,10 @@ public class RepositoryAuditAspect {
             return jp.proceed();
         }
         if (auditing.get() || entity instanceof AuditLog) {
+            return jp.proceed();
+        }
+        if (BulkRun.active()) {
+            BulkRun.auditRowSkipped();
             return jp.proceed();
         }
         UUID entityId = extractId(entity);

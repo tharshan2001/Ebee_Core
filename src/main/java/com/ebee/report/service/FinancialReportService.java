@@ -36,6 +36,7 @@ public class FinancialReportService {
     private final CommissionRepository commissionRepository;
     private final ProductRepository productRepository;
     private final ExpenseRepository expenseRepository;
+    private final com.ebee.adjustment.service.StockAdjustmentService stockAdjustmentService;
 
     public FinancialReport getProfitLoss(PeriodRange range) {
         LocalDateTime start = DateUtils.toStartDateTime(range.startDate());
@@ -57,7 +58,8 @@ public class FinancialReportService {
 
         BigDecimal commissions = commissionRepository.sumCommissionLockedByDateRange(start, end);
         BigDecimal expenses = expenseRepository.sumApprovedByDateRange(range.startDate(), range.endDate());
-        BigDecimal netProfit = grossProfit.subtract(commissions).subtract(expenses);
+        BigDecimal stockLosses = stockAdjustmentService.sumStockLosses(range.startDate(), range.endDate());
+        BigDecimal netProfit = grossProfit.subtract(commissions).subtract(expenses).subtract(stockLosses);
 
         return FinancialReport.builder()
                 .totalRevenue(revenue)
@@ -69,6 +71,7 @@ public class FinancialReportService {
                 .grossMargin(grossMargin.setScale(2, RoundingMode.HALF_UP))
                 .totalCommissions(commissions)
                 .totalExpenses(expenses)
+                .stockLosses(stockLosses)
                 .netProfit(netProfit)
                 .period(range)
                 .build();

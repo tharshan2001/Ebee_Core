@@ -18,6 +18,8 @@ public class FinancialReport {
     private BigDecimal grossMargin;
     private BigDecimal totalCommissions;
     private BigDecimal totalExpenses;
+    /** Cost of stock lost to damage and other abnormal adjustments in the period, net of recoveries. */
+    private BigDecimal stockLosses;
     private BigDecimal netProfit;
     private PeriodRange period;
 }

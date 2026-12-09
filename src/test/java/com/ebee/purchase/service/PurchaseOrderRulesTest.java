@@ -6,6 +6,7 @@ import com.ebee.purchase.entity.PurchaseOrderItem;
 import com.ebee.purchase.enums.PurchaseOrderStatus;
 import com.ebee.purchase.mapper.PurchaseOrderMapper;
 import com.ebee.purchase.repository.PurchaseOrderRepository;
+import com.ebee.purchase.enums.PurchasePaymentStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -169,5 +170,43 @@ class PurchaseOrderRulesTest {
                 new com.ebee.purchase.dto.ReturnItemsRequest.ItemReturn(b.getId(), new BigDecimal("5"))), null));
 
         assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.RETURNED);
+    }
+
+    @Test
+    void returnItems_recordsReturnedAmount_keepsTotal_andOwedIsNetOfReturnsAndPayments() {
+        PurchaseOrderItem a = receivedLine("A", 10);
+        PurchaseOrderItem b = receivedLine("B", 5);
+        PurchaseOrder po = receivedPoWithTwoLines(a, b);
+        po.setPaidAmount(new BigDecimal("300.00"));
+        po.setOutstandingBalance(new BigDecimal("1200.00"));
+        po.setPaymentStatus(PurchasePaymentStatus.PARTIALLY_PAID);
+
+        service.returnItems(po.getId(), new com.ebee.purchase.dto.ReturnItemsRequest(
+                List.of(new com.ebee.purchase.dto.ReturnItemsRequest.ItemReturn(a.getId(), new BigDecimal("5"))), null));
+
+        assertThat(po.getTotalAmount()).isEqualByComparingTo("1500.00");
+        assertThat(po.getReturnedAmount()).isEqualByComparingTo("500.00");
+        assertThat(po.getPaidAmount()).isEqualByComparingTo("300.00");
+        // total 1500 - returned 500 - paid 300
+        assertThat(po.getOutstandingBalance()).isEqualByComparingTo("700.00");
+        assertThat(po.getPaymentStatus()).isEqualTo(PurchasePaymentStatus.PARTIALLY_PAID);
+    }
+
+    @Test
+    void returnItems_onAPaidOrder_keepsPaidAmount_soTheRefundDueIsVisible() {
+        PurchaseOrderItem a = receivedLine("A", 10);
+        PurchaseOrderItem b = receivedLine("B", 5);
+        PurchaseOrder po = receivedPoWithTwoLines(a, b);
+        po.setPaidAmount(new BigDecimal("1500.00"));
+        po.setOutstandingBalance(BigDecimal.ZERO);
+        po.setPaymentStatus(PurchasePaymentStatus.PAID);
+
+        service.returnItems(po.getId(), new com.ebee.purchase.dto.ReturnItemsRequest(
+                List.of(new com.ebee.purchase.dto.ReturnItemsRequest.ItemReturn(a.getId(), BigDecimal.TEN)), null));
+
+        assertThat(po.getReturnedAmount()).isEqualByComparingTo("1000.00");
+        assertThat(po.getPaidAmount()).isEqualByComparingTo("1500.00");
+        assertThat(po.getOutstandingBalance()).isEqualByComparingTo("0");
+        assertThat(po.getPaymentStatus()).isEqualTo(PurchasePaymentStatus.PAID);
     }
 }

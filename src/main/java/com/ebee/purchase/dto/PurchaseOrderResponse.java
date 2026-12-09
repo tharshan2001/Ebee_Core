@@ -21,6 +21,7 @@ public record PurchaseOrderResponse(
         PurchasePaymentMethod paymentMethod,
         PurchasePaymentStatus paymentStatus,
         BigDecimal paidAmount,
+        BigDecimal returnedAmount,
         BigDecimal outstandingBalance,
         LocalDateTime paidAt,
         LocalDateTime receivedAt,

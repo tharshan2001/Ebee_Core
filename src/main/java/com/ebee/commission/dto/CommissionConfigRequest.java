@@ -1,6 +1,7 @@
 package com.ebee.commission.dto;
 
 import com.ebee.commission.enums.CommissionType;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.Data;
@@ -13,6 +14,7 @@ public class CommissionConfigRequest {
 
     @NotNull
     @Positive(message = "Commission rate must be positive")
+    @DecimalMax(value = "100", message = "Commission rate cannot be more than 100 percent")
     private java.math.BigDecimal commissionRate;
 
     private CommissionType type;

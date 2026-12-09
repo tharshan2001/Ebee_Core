@@ -1,6 +1,8 @@
 package com.ebee.agent.dto;
 
 import com.ebee.agent.enums.AgentCommissionType;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -16,6 +18,8 @@ public class AgentUpdateRequest {
     @Pattern(regexp = "^0\\d{9}$", message = "Phone must be 10 digits starting with 0")
     private String phoneNumber;
 
+    @DecimalMin(value = "0", message = "Commission rate cannot be negative")
+    @DecimalMax(value = "100", message = "Commission rate cannot be more than 100 percent")
     private java.math.BigDecimal commissionRate;
 
     private AgentCommissionType commissionType;

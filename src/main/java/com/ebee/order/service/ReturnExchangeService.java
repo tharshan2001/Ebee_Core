@@ -65,8 +65,8 @@ public class ReturnExchangeService {
             throw new IllegalArgumentException("Can only initiate return exchange for DELIVERED orders");
         }
 
-        if (returnExchangeRepository.existsActiveByOrderId(orderId)) {
-            throw new IllegalArgumentException("Return exchange already requested for this order");
+        if (returnExchangeRepository.existsPendingByOrderId(orderId)) {
+            throw new IllegalArgumentException("A return request for this order is already waiting for review");
         }
 
         Map<UUID, OrderItem> orderItemMap = order.getItems().stream()
@@ -124,7 +124,7 @@ public class ReturnExchangeService {
 
     @Transactional
     public ReturnExchangeResponse reviewReturnExchange(UUID returnExchangeId, ReviewReturnExchangeRequest request, UUID reviewedByUserId) {
-        ReturnExchangeRequest returnRequest = returnExchangeRepository.findById(returnExchangeId)
+        ReturnExchangeRequest returnRequest = returnExchangeRepository.findByIdForUpdate(returnExchangeId)
                 .orElseThrow(() -> new ResourceNotFoundException("ReturnExchangeRequest", "id", returnExchangeId));
 
         if (returnRequest.getStatus() != ReturnExchangeStatus.PENDING_REVIEW) {
@@ -140,6 +140,14 @@ public class ReturnExchangeService {
             throw new IllegalArgumentException("Order has no customer assigned");
         }
 
+        if (request.resolutionType() != ReturnExchangeResolution.REJECTED
+                && request.approvedAmount().compareTo(returnRequest.getRequestedAmount()) != 0) {
+            // The refund is worked out from the returned lines at their sold prices; there is no
+            // partial-amount settlement, so a different figure would be recorded but never paid.
+            throw new IllegalArgumentException("Approved amount must equal the requested amount ("
+                    + returnRequest.getRequestedAmount() + "). To refund less, reject this request and "
+                    + "raise a new one for the items that qualify.");
+        }
         returnRequest.setApprovedAmount(request.approvedAmount());
         returnRequest.setResolutionType(request.resolutionType());
         returnRequest.setNotes(request.notes());
@@ -222,7 +230,7 @@ public class ReturnExchangeService {
         Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
         OrderAccess.require(order, securityService);
-        ReturnExchangeRequest request = returnExchangeRepository.findByOrderId(orderId)
+        ReturnExchangeRequest request = returnExchangeRepository.findFirstByOrderIdOrderByCreatedAtDesc(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("ReturnExchangeRequest", "orderId", orderId));
         return toResponse(request);
     }

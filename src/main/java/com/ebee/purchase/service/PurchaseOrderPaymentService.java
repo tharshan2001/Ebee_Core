@@ -104,12 +104,28 @@ public class PurchaseOrderPaymentService {
                             + order.getOutstandingBalance());
         }
 
-        BigDecimal newPaidAmount = order.getPaidAmount().add(request.amount());
-        BigDecimal newOutstanding = order.getOutstandingBalance().subtract(request.amount());
+        applyToOrder(order, request.amount(), request.paymentMethod(),
+                "Payment for PO " + order.getPoNumber() + " via " + request.paymentMethod());
+        moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.OUT, request.amount(), request.paymentMethod().name(),
+                request.accountId(), com.ebee.finance.entity.AccountTransaction.Type.SUPPLIER_PAYMENT, "PURCHASE_ORDER", order.getId(),
+                "Payment for PO " + order.getPoNumber());
+
+        return purchaseOrderRepository.save(order);
+    }
+
+
+    /**
+     * Applies part of a supplier payment to one PO: paid amount, outstanding, status and the supplier
+     * ledger row. Does not touch the money account; the caller books the cash movement. The order must
+     * already be locked by the caller and the amount must not exceed its outstanding balance.
+     */
+    public void applyToOrder(PurchaseOrder order, BigDecimal amount, PurchasePaymentMethod method, String description) {
+        BigDecimal newPaidAmount = order.getPaidAmount().add(amount);
+        BigDecimal newOutstanding = order.getOutstandingBalance().subtract(amount);
 
         order.setPaidAmount(newPaidAmount);
         order.setOutstandingBalance(newOutstanding);
-        order.setPaymentMethod(request.paymentMethod());
+        order.setPaymentMethod(method);
 
         if (newOutstanding.compareTo(BigDecimal.ZERO) <= 0) {
             order.setPaymentStatus(PurchasePaymentStatus.PAID);
@@ -119,19 +135,10 @@ public class PurchaseOrderPaymentService {
             order.setPaymentStatus(PurchasePaymentStatus.PARTIALLY_PAID);
         }
 
-        subtractSupplierOutstandingWithLedger(
-                order.getSupplier(), request.amount(), order.getId(),
-                "Payment for PO " + order.getPoNumber() + " via " + request.paymentMethod(),
+        subtractSupplierOutstandingWithLedger(order.getSupplier(), amount, order.getId(), description,
                 "PO Payment: " + order.getPoNumber());
-        moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.OUT, request.amount(), request.paymentMethod().name(),
-                request.accountId(), com.ebee.finance.entity.AccountTransaction.Type.SUPPLIER_PAYMENT, "PURCHASE_ORDER", order.getId(),
-                "Payment for PO " + order.getPoNumber());
-
-        return purchaseOrderRepository.save(order);
+        purchaseOrderRepository.save(order);
     }
-
-
-
 
     public Supplier addSupplierOutstandingWithLedger(Supplier supplier, BigDecimal amount, UUID purchaseOrderId,
                                                      String poNumber, String description) {

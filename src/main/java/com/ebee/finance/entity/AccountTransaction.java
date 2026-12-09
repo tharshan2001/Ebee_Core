@@ -28,7 +28,7 @@ public class AccountTransaction {
     /** Why money moved. Transfers and cheque deposits are internal and don't count as cash flow. */
     public enum Type {
         OPENING, CUSTOMER_RECEIPT, CUSTOMER_REFUND, SUPPLIER_PAYMENT, SUPPLIER_REFUND, EXPENSE, COMMISSION_PAYOUT,
-        TRANSFER, CHEQUE_DEPOSIT, OWNER_DEPOSIT, OWNER_WITHDRAWAL, ADJUSTMENT;
+        VAT_PAYMENT, TRANSFER, CHEQUE_DEPOSIT, OWNER_DEPOSIT, OWNER_WITHDRAWAL, ADJUSTMENT;
 
         public boolean isInternal() {
             return this == TRANSFER || this == CHEQUE_DEPOSIT;

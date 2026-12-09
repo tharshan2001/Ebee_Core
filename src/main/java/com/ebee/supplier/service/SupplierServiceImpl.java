@@ -140,7 +140,9 @@ public class SupplierServiceImpl implements SupplierService {
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier", "id", supplierId));
 
         List<PurchaseOrder> unpaidOrders = purchaseOrderRepository.findBySupplierIdAndPaymentStatusInOrderByReceivedAtAsc(
-                supplierId, List.of(PurchasePaymentStatus.UNPAID, PurchasePaymentStatus.PARTIALLY_PAID));
+                supplierId, List.of(PurchasePaymentStatus.UNPAID, PurchasePaymentStatus.PARTIALLY_PAID)).stream()
+                .filter(po -> po.getStatus() != com.ebee.purchase.enums.PurchaseOrderStatus.CANCELLED)
+                .toList();
 
         List<SupplierOutstandingOrdersResponse.PurchaseOrderOutstanding> orderOutstandings = unpaidOrders.stream()
                 .map(po -> new SupplierOutstandingOrdersResponse.PurchaseOrderOutstanding(
@@ -172,7 +174,9 @@ public class SupplierServiceImpl implements SupplierService {
 
         BigDecimal requested = amount;
         List<PurchaseOrder> unpaidOrders = purchaseOrderRepository.findBySupplierIdAndPaymentStatusInOrderByReceivedAtAsc(
-                supplierId, List.of(PurchasePaymentStatus.UNPAID, PurchasePaymentStatus.PARTIALLY_PAID));
+                supplierId, List.of(PurchasePaymentStatus.UNPAID, PurchasePaymentStatus.PARTIALLY_PAID)).stream()
+                .filter(po -> po.getStatus() != com.ebee.purchase.enums.PurchaseOrderStatus.CANCELLED)
+                .toList();
 
         if (unpaidOrders.isEmpty()) {
             BigDecimal outstanding = supplierLedgerRepository.calculateBalance(supplierId);

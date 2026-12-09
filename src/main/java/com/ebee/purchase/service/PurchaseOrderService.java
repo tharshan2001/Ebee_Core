@@ -41,4 +41,7 @@ public interface PurchaseOrderService {
     List<PurchaseOrderResponse> findBySupplier(UUID supplierId);
 
     PurchaseOrderResponse recordPayment(UUID id, RecordPaymentRequest request);
+
+    /** The supplier gave money back for this order (a return, or a cancelled order we had paid). */
+    PurchaseOrderResponse recordRefund(UUID id, com.ebee.purchase.dto.RecordRefundRequest request);
 }

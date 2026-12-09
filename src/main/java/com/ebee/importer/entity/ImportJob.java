@@ -15,7 +15,7 @@ import java.util.UUID;
 @Table(name = "import_jobs")
 public class ImportJob {
 
-    public enum Status { VALID, INVALID, APPLIED, FAILED }
+    public enum Status { RUNNING, VALID, INVALID, APPLIED, FAILED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -62,6 +62,17 @@ public class ImportJob {
         this.errorCount = errorCount;
         this.errors = errors;
         this.createdBy = createdBy;
+    }
+
+    /** Records how a job that was RUNNING ended. */
+    public void finishWith(Status status, int createdCount, int updatedCount, int skippedCount, int errorCount,
+                           String errors) {
+        this.status = status;
+        this.createdCount = createdCount;
+        this.updatedCount = updatedCount;
+        this.skippedCount = skippedCount;
+        this.errorCount = errorCount;
+        this.errors = errors;
     }
 
     @PrePersist

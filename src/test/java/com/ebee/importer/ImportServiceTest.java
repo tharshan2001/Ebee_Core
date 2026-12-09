@@ -28,7 +28,14 @@ import static org.mockito.Mockito.when;
 class ImportServiceTest {
 
     private final RowImporter importer = mock(RowImporter.class);
+    private static ImportApplier.Applied applied(int created, int updated, int skipped) {
+        return new ImportApplier.Applied(new RowImporter.Counts(created, updated, skipped),
+                new com.ebee.common.bulk.BulkRun.Summary(0, java.util.Map.of()));
+    }
+
     private final ImportApplier applier = mock(ImportApplier.class);
+    private final com.ebee.audit.service.AuditLogService audit = mock(com.ebee.audit.service.AuditLogService.class);
+    private final com.ebee.inventory.service.InventoryAlertService alerts = mock(com.ebee.inventory.service.InventoryAlertService.class);
     private final ImportJobRepository jobs = mock(ImportJobRepository.class);
     private ImportService service;
 
@@ -36,7 +43,8 @@ class ImportServiceTest {
     void setUp() {
         when(importer.type()).thenReturn(ImportType.SUPPLIERS);
         when(jobs.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        service = new ImportService(List.of(importer), applier, jobs, mock(SecurityService.class), new ObjectMapper());
+        service = new ImportService(List.of(importer), applier, jobs, mock(SecurityService.class), new ObjectMapper(),
+                audit, alerts, new com.ebee.importer.service.ImportRuns());
     }
 
     private static MockMultipartFile file(String csv) {
@@ -85,7 +93,7 @@ class ImportServiceTest {
 
     @Test
     void validFile_isAppliedOnce_andCountsReturned() throws Exception {
-        when(applier.apply(any(), anyList())).thenReturn(new RowImporter.Counts(1, 0, 0));
+        when(applier.apply(any(), anyList(), any())).thenReturn(applied(1, 0, 0));
 
         var r = service.run(ImportType.SUPPLIERS, file(GOOD), false);
 
@@ -95,7 +103,7 @@ class ImportServiceTest {
 
     @Test
     void failureWhileApplying_isReportedAsFailed_nothingImported() throws Exception {
-        when(applier.apply(any(), anyList())).thenThrow(new IllegalStateException("database down"));
+        when(applier.apply(any(), anyList(), any())).thenThrow(new IllegalStateException("database down"));
 
         var r = service.run(ImportType.SUPPLIERS, file(GOOD), false);
 
@@ -113,7 +121,7 @@ class ImportServiceTest {
                     .forEach(r -> errors.add(new RowError(r.rowNumber(), "city", "is required")));
             return new RowImporter.Counts(rows.size() - errors.size(), 0, 0);
         }).when(importer).validate(anyList(), anyList(), anyList());
-        when(applier.apply(any(), anyList())).thenReturn(new RowImporter.Counts(1, 0, 0));
+        when(applier.apply(any(), anyList(), any())).thenReturn(applied(1, 0, 0));
         var csv = file("name,address_line1,city\nAcme,1 Road,Jaffna\nBad,2 Road,\n");
 
         var check = service.run(ImportType.SUPPLIERS, csv, true, false);
@@ -126,7 +134,7 @@ class ImportServiceTest {
         assertThat(applied.status()).isEqualTo(ImportJob.Status.APPLIED);
         assertThat(applied.invalidRows()).isEqualTo(1);
         assertThat(applied.errors()).extracting(RowError::row).containsExactly(3);
-        verify(applier).apply(any(), org.mockito.ArgumentMatchers.argThat((List<ImportRow> r) -> r.size() == 1));
+        verify(applier).apply(any(), org.mockito.ArgumentMatchers.argThat((List<ImportRow> r) -> r.size() == 1), any());
     }
 
     @Test

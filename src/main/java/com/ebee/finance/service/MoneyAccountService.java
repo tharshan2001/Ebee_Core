@@ -32,6 +32,8 @@ import java.util.UUID;
 @Service
 public class MoneyAccountService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MoneyAccountService.class);
+
     private final PaymentAccountRepository accountRepository;
     private final AccountTransactionRepository transactionRepository;
     private final PaymentAccountDefaultRepository defaultRepository;
@@ -63,6 +65,12 @@ public class MoneyAccountService {
         }
         PaymentAccount account = accountId != null ? requireActive(accountId) : defaultAccount(purpose);
         if (account == null) {
+            // CREDIT legitimately moves no money; anything else with no account means the cash/bank
+            // books will be short of a movement the ledgers already show.
+            if (!"CREDIT".equals(purpose)) {
+                log.warn("No active account for purpose '{}': {} {} ({} {}) was NOT recorded in the money accounts",
+                        purpose, direction, amount, referenceType, referenceId);
+            }
             return null;
         }
         return transactionRepository.save(new AccountTransaction(account, LocalDate.now(), direction, amount, type,

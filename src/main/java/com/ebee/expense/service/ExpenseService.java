@@ -241,8 +241,9 @@ public class ExpenseService {
                 com.ebee.finance.entity.AccountTransaction.Type.EXPENSE, "EXPENSE", expense.getId(), "Expense " + expense.getCategory());
     }
 
+    /** Row-locked: approve and reject check the status and then pay out, so two requests must queue. */
     private Expense findExpense(UUID id) {
-        return expenseRepository.findById(id)
+        return expenseRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense", "id", id));
     }
 }

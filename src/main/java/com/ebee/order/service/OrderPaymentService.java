@@ -128,7 +128,8 @@ public class OrderPaymentService {
 
     @Transactional
     public OrderResponse recordPayment(UUID id, RecordPaymentRequest request, boolean syncCustomer) {
-        Order order = orderRepository.findByIdWithDetails(id)
+        // Locked: two parallel payments must not both pass the outstanding-balance check below.
+        Order order = orderRepository.findByIdForUpdateWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
 
         if (order.getPaymentStatus() == PaymentStatus.PAID) {

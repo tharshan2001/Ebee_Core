@@ -259,7 +259,8 @@ public class CommissionLifecycleService {
     }
 
     private Commission getCommissionEntity(UUID id) {
-        return commissionRepository.findByIdWithDetails(id)
+        // Row-locked: approve and reject check the status before changing it.
+        return commissionRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Commission not found: " + id));
     }
 }

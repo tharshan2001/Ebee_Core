@@ -103,4 +103,9 @@ public class Expense {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    /** Optimistic lock: a concurrent update of the same row fails instead of overwriting (column added in V71). */
+    @jakarta.persistence.Version
+    @Column(nullable = false)
+    private Long version;
 }

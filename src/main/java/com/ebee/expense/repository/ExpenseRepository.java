@@ -18,6 +18,10 @@ import java.util.UUID;
 @Repository
 public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM Expense e WHERE e.id = :id")
+    java.util.Optional<Expense> findByIdForUpdate(@Param("id") UUID id);
+
     @Query("SELECT e FROM Expense e LEFT JOIN FETCH e.createdBy LEFT JOIN FETCH e.driver d LEFT JOIN FETCH d.user LEFT JOIN FETCH e.approvedBy WHERE e.createdBy.id = :createdById ORDER BY e.createdAt DESC")
     List<Expense> findByCreatedByIdOrderByCreatedAtDesc(@Param("createdById") UUID createdById);
 

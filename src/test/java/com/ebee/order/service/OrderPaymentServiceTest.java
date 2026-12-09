@@ -76,7 +76,7 @@ class OrderPaymentServiceTest {
     void recordPayment_onUnpaidOrder_marksAsPaid() {
         Order order = unpaidOrder(new BigDecimal("2000.00"), PaymentMethod.COD);
 
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
         when(ledgerService.getCustomerBalance(customer.getId())).thenReturn(BigDecimal.ZERO);
@@ -103,7 +103,7 @@ class OrderPaymentServiceTest {
     void recordPayment_partialPaymentOnUnpaidOrder_setsPartiallyPaid() {
         Order order = unpaidOrder(new BigDecimal("2000.00"), PaymentMethod.COD);
 
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
         when(ledgerService.getCustomerBalance(customer.getId())).thenReturn(new BigDecimal("1200.00"));
@@ -125,7 +125,7 @@ class OrderPaymentServiceTest {
     void recordPayment_onCodOrder_syncsCustomerBalanceFromOrders() {
         Order order = unpaidOrder(new BigDecimal("2000.00"), PaymentMethod.COD);
 
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
         when(ledgerService.getCustomerBalance(customer.getId())).thenReturn(new BigDecimal("1200.00"));
@@ -157,7 +157,7 @@ class OrderPaymentServiceTest {
                 .outstandingBalance(new BigDecimal("1200.00"))
                 .build();
 
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
         when(ledgerService.getCustomerBalance(customer.getId())).thenReturn(BigDecimal.ZERO);
@@ -180,7 +180,7 @@ class OrderPaymentServiceTest {
     void recordPayment_amountExceedsOutstandingBalance_throws() {
         Order order = unpaidOrder(new BigDecimal("500.00"), PaymentMethod.COD);
 
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         RecordPaymentRequest request = new RecordPaymentRequest(new BigDecimal("600.00"), PaymentMethod.CASH, null, null);
 
@@ -200,7 +200,7 @@ class OrderPaymentServiceTest {
                 .outstandingBalance(BigDecimal.ZERO)
                 .build();
 
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         RecordPaymentRequest request = new RecordPaymentRequest(new BigDecimal("500.00"), PaymentMethod.CASH, null, null);
 
@@ -212,7 +212,7 @@ class OrderPaymentServiceTest {
     @Test
     void recordPayment_orderNotFound_throws() {
         UUID orderId = UUID.randomUUID();
-        when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.empty());
+        when(orderRepository.findByIdForUpdateWithDetails(orderId)).thenReturn(Optional.empty());
 
         RecordPaymentRequest request = new RecordPaymentRequest(new BigDecimal("500.00"), PaymentMethod.CASH, null, null);
 
@@ -226,7 +226,7 @@ class OrderPaymentServiceTest {
         Order order = unpaidOrder(new BigDecimal("2000.00"), PaymentMethod.COD);
         order.setOrderNumber("ORD-TEST-001");
 
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
         when(ledgerService.getCustomerBalance(customer.getId())).thenReturn(BigDecimal.ZERO);

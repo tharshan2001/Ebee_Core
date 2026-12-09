@@ -31,6 +31,7 @@ public class CommissionConfigService {
 
     @Transactional
     public CommissionConfigResponse createConfig(CommissionConfigRequest request) {
+        CommissionRates.require(request.getCommissionRate());
         if (request.getType() == CommissionType.DEFAULT &&
             configRepository.findFirstByTypeAndIsActiveTrue(CommissionType.DEFAULT).isPresent()) {
             throw new IllegalStateException("A default commission config already exists. Use PUT /api/commission-configs/default to update it.");
@@ -42,6 +43,9 @@ public class CommissionConfigService {
 
     @Transactional
     public CommissionConfigResponse updateConfig(UUID id, CommissionConfigRequest request) {
+        if (request.getCommissionRate() != null) {
+            CommissionRates.require(request.getCommissionRate());
+        }
         CommissionConfig config = getConfigEntity(id);
         BigDecimal previousRate = config.getCommissionRate();
         mapper.updateConfigFromRequest(request, config);
@@ -95,6 +99,9 @@ public class CommissionConfigService {
 
     @Transactional
     public CommissionConfigResponse updateDefaultConfig(CommissionConfigRequest request) {
+        if (request.getCommissionRate() != null) {
+            CommissionRates.require(request.getCommissionRate());
+        }
         Optional<CommissionConfig> existing = configRepository.findFirstByTypeAndIsActiveTrue(CommissionType.DEFAULT);
         CommissionConfig config;
         if (existing.isPresent()) {

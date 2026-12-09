@@ -86,4 +86,17 @@ class AccountingPeriodPostingTest {
         verify(fiscalYears, never()).findByFiscalYear(today.getMonthValue());
         verify(periods).save(argThat(p -> p.getYear() == today.getYear() && p.getMonth() == today.getMonthValue()));
     }
+
+    @Test
+    void openPeriod_cannotReopenAClosedOrArchivedPeriod() {
+        when(fiscalYears.findByFiscalYear(2026)).thenReturn(Optional.of(FiscalYear.builder().fiscalYear(2026).build()));
+        for (PeriodStatus status : new PeriodStatus[]{PeriodStatus.CLOSED, PeriodStatus.ARCHIVED}) {
+            AccountingPeriod p = AccountingPeriod.builder().year(2026).month(3).status(status).build();
+            when(periods.findByMonthAndYear(3, 2026)).thenReturn(Optional.of(p));
+
+            assertThatThrownBy(() -> service.openPeriod(2026, 3, UUID.randomUUID()))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("super admin");
+            assertThat(p.getStatus()).isEqualTo(status);
+        }
+    }
 }

@@ -86,12 +86,9 @@ public class AccountingPeriodService {
                 log.warn("Period {}/{} is already open", month, year);
                 return period;
             }
-            period.setStatus(PeriodStatus.OPEN);
-            period.setOpenedAt(LocalDateTime.now());
-            period = accountingPeriodRepository.save(period);
-            auditPeriodChange(period.getId(), null, PeriodStatus.OPEN, openedBy, "Period reopened");
-            log.info("Reopened period: {}/{}", month, year);
-            return period;
+            // Opening must not be a back door around reopen (super admin, with a reason) and archive.
+            throw new IllegalStateException("Period " + year + "-" + String.format("%02d", month) + " is "
+                    + period.getStatus() + "; it can only be reopened with a reason by a super admin");
         }
 
         AccountingPeriod period = AccountingPeriod.builder()

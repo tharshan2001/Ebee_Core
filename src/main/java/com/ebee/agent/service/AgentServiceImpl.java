@@ -351,7 +351,7 @@ public class AgentServiceImpl implements AgentService {
         }
 
         if (request.getCommissionRate() != null) {
-            agent.setCommissionRate(request.getCommissionRate());
+            agent.setCommissionRate(com.ebee.commission.service.CommissionRates.require(request.getCommissionRate()));
         } else if (request.getCommissionType() == AgentCommissionType.DEFAULT) {
             CommissionConfig defaultConfig = commissionConfigRepository
                     .findFirstByTypeAndIsActiveTrue(CommissionType.DEFAULT)
@@ -413,7 +413,7 @@ public class AgentServiceImpl implements AgentService {
     public AgentResponse updateCommissionRate(UUID id, java.math.BigDecimal commissionRate, AgentCommissionType commissionType) {
         Agent agent = agentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Agent", "id", id));
-        agent.setCommissionRate(commissionRate);
+        agent.setCommissionRate(com.ebee.commission.service.CommissionRates.require(commissionRate));
         if (commissionType != null) {
             agent.setCommissionType(commissionType);
         }

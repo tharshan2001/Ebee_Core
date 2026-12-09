@@ -97,7 +97,7 @@ public class CommissionCalculationService {
         }
         CommissionConfig config = findApplicableConfig(agent);
 
-        BigDecimal commissionRate = resolveCommissionRate(agent, config);
+        BigDecimal commissionRate = CommissionRates.require(resolveCommissionRate(agent, config));
 
         // Commission is earned on sales before VAT (VAT isn't revenue). Same as total when VAT is off.
         BigDecimal netSales = order.getTotalAmount().subtract(order.getTaxTotal());

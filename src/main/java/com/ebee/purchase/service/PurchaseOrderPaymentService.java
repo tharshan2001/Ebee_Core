@@ -237,7 +237,7 @@ public class PurchaseOrderPaymentService {
     public Supplier subtractSupplierOutstandingForReturn(Supplier supplier, BigDecimal amount, UUID purchaseOrderId,
                                                         String poNumber, String description) {
         if (amount.compareTo(BigDecimal.ZERO) > 0) {
-            ledgerService.recordSupplierExpense(
+            ledgerService.recordSupplierReturn(
                     supplier.getId(),
                     purchaseOrderId,
                     amount,

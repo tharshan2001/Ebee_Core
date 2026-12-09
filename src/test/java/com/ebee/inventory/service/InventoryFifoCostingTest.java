@@ -107,6 +107,37 @@ class InventoryFifoCostingTest {
     }
 
     @Test
+    void returnToSupplier_takesTheBatchBoughtAtThePurchasePrice_notTheOldest() {
+        receive(10, "100.00", 20);
+        receive(10, "200.00", 10);
+
+        // Returning 4 units bought at 200: they must leave the 200 batch, not the older 100 one.
+        inventoryService.returnToSupplier(null, List.of(productId), List.of(BigDecimal.valueOf(4)),
+                List.of(new BigDecimal("200.00")), List.of("PO return"));
+
+        assertThat(layers.get(0).getRemainingQuantity()).isEqualByComparingTo("10");
+        assertThat(layers.get(1).getRemainingQuantity()).isEqualByComparingTo("6");
+        assertThat(inventory.getQuantity()).isEqualByComparingTo("16");
+        // 10 × 100 + 6 × 200 = 2200 over 16 units.
+        assertThat(inventory.getAverageCost()).isEqualByComparingTo("137.50");
+        verify(stockMovementRecorder).record(any(), any(), any(), any(),
+                eq(com.ebee.stock.enums.StockMovementType.PURCHASE_RETURN), any());
+    }
+
+    @Test
+    void returnToSupplier_fallsBackToFifoWhenThePriceBatchIsUsedUp() {
+        receive(10, "100.00", 20);
+        receive(2, "200.00", 10);
+
+        inventoryService.returnToSupplier(null, List.of(productId), List.of(BigDecimal.valueOf(5)),
+                List.of(new BigDecimal("200.00")), List.of("PO return"));
+
+        // 2 from the 200 batch, the remaining 3 from the oldest.
+        assertThat(layers.get(1).getRemainingQuantity()).isEqualByComparingTo("0");
+        assertThat(layers.get(0).getRemainingQuantity()).isEqualByComparingTo("7");
+    }
+
+    @Test
     void decimalQuantities_deductAcrossLayers_atTheRightCost() {
         receive(10, "100.00", 20);
         receive(10, "200.00", 10);

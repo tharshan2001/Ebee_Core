@@ -325,6 +325,23 @@ public class InventoryService {
      * (for recording the lots an order took).
      */
     @Transactional
+    public List<List<com.ebee.inventory.dto.LotAllocation>> deductStockWithLots(UUID locationId, StockMovementType type,
+                                                                              List<UUID> productIds, List<BigDecimal> quantities,
+                                                                              List<String> notes) {
+        List<List<com.ebee.inventory.dto.LotAllocation>> out = new ArrayList<>();
+        applyMovements(locationId, productIds, quantities, type, notes, null, null, null, out);
+        return out;
+    }
+
+    /** Adds stock as batches carrying the given lot details and unit costs (one batch per row). */
+    @Transactional
+    public List<StockResponse> addStockWithLots(UUID locationId, StockMovementType type, List<UUID> productIds,
+                                                List<BigDecimal> quantities, List<BigDecimal> unitCosts,
+                                                List<com.ebee.inventory.dto.LotInfo> lots, List<String> notes) {
+        return applyMovements(locationId, productIds, quantities, type, notes, unitCosts, lots, null, null);
+    }
+
+    @Transactional
     public List<List<com.ebee.inventory.dto.LotAllocation>> deductStockWithLots(UUID locationId, List<UUID> productIds,
                                                                               List<BigDecimal> quantities, List<String> notes) {
         List<List<com.ebee.inventory.dto.LotAllocation>> out = new ArrayList<>();

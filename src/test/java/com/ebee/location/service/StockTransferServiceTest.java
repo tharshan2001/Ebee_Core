@@ -75,12 +75,23 @@ class StockTransferServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    /** FIFO took 6 @ 100 from lot L1 (expires 2027-03-01) and 4 @ 150 from an unlabelled batch = 1,200. */
+    private List<List<com.ebee.inventory.dto.LotAllocation>> takenFromTwoBatches() {
+        com.ebee.inventory.entity.InventoryLayer l1 = new com.ebee.inventory.entity.InventoryLayer();
+        l1.setLotNumber("L1");
+        l1.setExpiryDate(java.time.LocalDate.of(2027, 3, 1));
+        com.ebee.inventory.entity.InventoryLayer l2 = new com.ebee.inventory.entity.InventoryLayer();
+        return List.of(List.of(
+                new com.ebee.inventory.dto.LotAllocation(widget.getId(), l1, new BigDecimal("6"), new BigDecimal("100")),
+                new com.ebee.inventory.dto.LotAllocation(widget.getId(), l2, new BigDecimal("4"), new BigDecimal("150"))));
+    }
+
     @Test
     void dispatch_takesFifoStockFromSource_andRecordsItsCost() {
         draft(10);
         // FIFO: 6 @ 100 + 4 @ 150 = 1,200
-        when(inventory.deductStock(eq(main.getId()), eq(StockMovementType.TRANSFER_OUT), anyList(), anyList(), anyList()))
-                .thenReturn(List.of(new BigDecimal("1200")));
+        when(inventory.deductStockWithLots(eq(main.getId()), eq(StockMovementType.TRANSFER_OUT), anyList(), anyList(), anyList()))
+                .thenReturn(takenFromTwoBatches());
 
         StockTransfer t = service.dispatch(UUID.randomUUID());
 
@@ -93,36 +104,42 @@ class StockTransferServiceTest {
     @Test
     void receive_addsStockAtDestination_atTheSameCost() {
         draft(10);
-        when(inventory.deductStock(any(), any(StockMovementType.class), anyList(), anyList(), anyList()))
-                .thenReturn(List.of(new BigDecimal("1200")));
+        when(inventory.deductStockWithLots(any(), any(StockMovementType.class), anyList(), anyList(), anyList()))
+                .thenReturn(takenFromTwoBatches());
         service.dispatch(UUID.randomUUID());
 
         StockTransfer t = service.receive(UUID.randomUUID());
 
         assertThat(t.getStatus()).isEqualTo(StockTransfer.Status.RECEIVED);
-        verify(inventory).addStock(eq(shop.getId()), eq(StockMovementType.TRANSFER_IN), eq(List.of(widget.getId())),
-                eq(List.of(BigDecimal.valueOf(10))), eq(List.of(new BigDecimal("120.0000"))), anyList());
+        // Arrives as the same two batches: lot L1 with its expiry at 100, and the unlabelled one at 150.
+        verify(inventory).addStockWithLots(eq(shop.getId()), eq(StockMovementType.TRANSFER_IN),
+                eq(List.of(widget.getId(), widget.getId())),
+                eq(List.of(new BigDecimal("6"), new BigDecimal("4"))),
+                eq(List.of(new BigDecimal("100"), new BigDecimal("150"))),
+                eq(List.of(new com.ebee.inventory.dto.LotInfo("L1", java.time.LocalDate.of(2027, 3, 1), null),
+                        new com.ebee.inventory.dto.LotInfo(null, null, null))),
+                anyList());
     }
 
     @Test
     void cancelInTransit_returnsStockToSource_atItsCost() {
         draft(10);
-        when(inventory.deductStock(any(), any(StockMovementType.class), anyList(), anyList(), anyList()))
-                .thenReturn(List.of(new BigDecimal("1200")));
+        when(inventory.deductStockWithLots(any(), any(StockMovementType.class), anyList(), anyList(), anyList()))
+                .thenReturn(takenFromTwoBatches());
         service.dispatch(UUID.randomUUID());
 
         StockTransfer t = service.cancel(UUID.randomUUID());
 
         assertThat(t.getStatus()).isEqualTo(StockTransfer.Status.CANCELLED);
-        verify(inventory).addStock(eq(main.getId()), eq(StockMovementType.TRANSFER_IN), anyList(), anyList(),
-                eq(List.of(new BigDecimal("120.0000"))), anyList());
+        verify(inventory).addStockWithLots(eq(main.getId()), eq(StockMovementType.TRANSFER_IN), anyList(), anyList(),
+                eq(List.of(new BigDecimal("100"), new BigDecimal("150"))), anyList(), anyList());
     }
 
     @Test
     void cancelDraft_movesNoStock_andReceivedCantBeCancelled() {
         draft(3);
         service.cancel(UUID.randomUUID());
-        verify(inventory, never()).addStock(any(), any(), anyList(), anyList(), anyList(), anyList());
+        verify(inventory, never()).addStockWithLots(any(), any(), anyList(), anyList(), anyList(), anyList(), anyList());
 
         stored.setStatus(StockTransfer.Status.RECEIVED);
         assertThatThrownBy(() -> service.cancel(UUID.randomUUID())).isInstanceOf(IllegalStateException.class);

@@ -121,6 +121,14 @@ public class PurchaseOrderController {
         return ResponseEntity.ok(ApiResponse.success("Payment recorded successfully", response));
     }
 
+    @PostMapping("/{id}/refunds")
+    public ResponseEntity<ApiResponse<PurchaseOrderResponse>> recordRefund(
+            @PathVariable UUID id,
+            @Valid @RequestBody com.ebee.purchase.dto.RecordRefundRequest request) {
+        PurchaseOrderResponse response = purchaseOrderService.recordRefund(id, request);
+        return ResponseEntity.ok(ApiResponse.success("Supplier refund recorded successfully", response));
+    }
+
     @PostMapping(value = "/{orderId}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> addAttachment(
             @PathVariable UUID orderId,

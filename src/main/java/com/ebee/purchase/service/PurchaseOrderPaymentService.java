@@ -3,6 +3,8 @@ package com.ebee.purchase.service;
 import com.ebee.accounting.service.LedgerService;
 import com.ebee.common.security.SecurityService;
 import com.ebee.purchase.dto.RecordPaymentRequest;
+import com.ebee.purchase.dto.RecordRefundRequest;
+import com.ebee.purchase.enums.PurchaseOrderStatus;
 import com.ebee.purchase.entity.PurchaseOrder;
 import com.ebee.purchase.enums.PurchasePaymentMethod;
 import com.ebee.purchase.enums.PurchasePaymentStatus;
@@ -94,6 +96,10 @@ public class PurchaseOrderPaymentService {
         PurchaseOrder order = purchaseOrderRepository.findByIdWithItemsLocked(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Purchase order not found: " + orderId));
 
+        if (order.getStatus() == PurchaseOrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Purchase order " + order.getPoNumber()
+                    + " is cancelled; nothing can be paid on it");
+        }
         if (order.getPaymentStatus() == PurchasePaymentStatus.PAID) {
             throw new IllegalArgumentException("Purchase order is already fully paid");
         }
@@ -113,6 +119,62 @@ public class PurchaseOrderPaymentService {
         return purchaseOrderRepository.save(order);
     }
 
+
+    /**
+     * What the supplier owes us back on this order: everything paid on a cancelled order, or what was
+     * paid beyond the value kept (total less returns, after an edit or a return).
+     */
+    public BigDecimal refundableAmount(PurchaseOrder order) {
+        BigDecimal paid = order.getPaidAmount() != null ? order.getPaidAmount() : BigDecimal.ZERO;
+        if (order.getStatus() == PurchaseOrderStatus.CANCELLED) {
+            return paid;
+        }
+        BigDecimal returned = order.getReturnedAmount() != null ? order.getReturnedAmount() : BigDecimal.ZERO;
+        return paid.subtract(order.getTotalAmount().subtract(returned)).max(BigDecimal.ZERO);
+    }
+
+    /**
+     * Brings outstanding balance and payment status back in line with the order's value and what has
+     * been paid. Call after anything that changes the value (an edit, a cancellation, a refund).
+     * Paid money is never wound back here: an overpayment shows up as {@link #refundableAmount}.
+     */
+    public void refreshPaymentState(PurchaseOrder order) {
+        BigDecimal paid = order.getPaidAmount() != null ? order.getPaidAmount() : BigDecimal.ZERO;
+        BigDecimal kept = order.getStatus() == PurchaseOrderStatus.CANCELLED
+                ? BigDecimal.ZERO
+                : order.getTotalAmount().subtract(order.getReturnedAmount() != null ? order.getReturnedAmount() : BigDecimal.ZERO);
+        BigDecimal outstanding = kept.subtract(paid).max(BigDecimal.ZERO);
+        order.setOutstandingBalance(outstanding);
+        if (outstanding.signum() == 0) {
+            order.setPaymentStatus(PurchasePaymentStatus.PAID);
+            if (paid.signum() > 0 && order.getPaidAt() == null) {
+                order.setPaidAt(LocalDateTime.now());
+            }
+        } else {
+            order.setPaymentStatus(paid.signum() > 0 ? PurchasePaymentStatus.PARTIALLY_PAID : PurchasePaymentStatus.UNPAID);
+        }
+    }
+
+    /** The supplier gave money back: ledger credit, cash/bank IN, and the order's paid amount comes down. */
+    public PurchaseOrder recordRefund(UUID orderId, RecordRefundRequest request) {
+        PurchaseOrder order = purchaseOrderRepository.findByIdWithItemsLocked(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Purchase order not found: " + orderId));
+        BigDecimal refundable = refundableAmount(order);
+        if (request.amount().compareTo(refundable) > 0) {
+            throw new IllegalArgumentException("Refund " + request.amount() + " is more than the "
+                    + refundable + " the supplier owes back on " + order.getPoNumber());
+        }
+        String description = "Refund from supplier for PO " + order.getPoNumber() + " via " + request.paymentMethod();
+        ledgerService.recordSupplierRefund(order.getSupplier().getId(), order.getId(), request.amount(), description,
+                LocalDate.now(), "PO Refund: " + order.getPoNumber(), securityService.getCurrentUserId());
+        moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.IN, request.amount(),
+                request.paymentMethod().name(), request.accountId(),
+                com.ebee.finance.entity.AccountTransaction.Type.SUPPLIER_REFUND, "PURCHASE_ORDER", order.getId(), description);
+        order.setPaidAmount(order.getPaidAmount().subtract(request.amount()));
+        refreshPaymentState(order);
+        syncSupplierBalance(order.getSupplier());
+        return purchaseOrderRepository.save(order);
+    }
 
     /**
      * Applies part of a supplier payment to one PO: paid amount, outstanding, status and the supplier

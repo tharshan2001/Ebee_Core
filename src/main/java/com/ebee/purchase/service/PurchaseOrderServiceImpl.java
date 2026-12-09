@@ -272,6 +272,10 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         order.getItems().addAll(newItems);
         order.setTotalAmount(totalAmount);
         order.setTaxTotal(taxTotal);
+        if (order.getPaymentMethod() != null) {
+            // The order already carries payment state (placed with a payment method): keep it true to the new total.
+            purchaseOrderPaymentService.refreshPaymentState(order);
+        }
 
         PurchaseOrder saved = purchaseOrderRepository.save(order);
         return purchaseOrderMapper.toFullResponse(saved);
@@ -308,6 +312,11 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         validateTransition(current, target);
 
         order.setStatus(target);
+        if (target == PurchaseOrderStatus.CANCELLED) {
+            // Nothing is owed on a cancelled order. Anything already paid stays as paid and can be
+            // taken back with a supplier refund (see recordRefund).
+            purchaseOrderPaymentService.refreshPaymentState(order);
+        }
         PurchaseOrder saved = purchaseOrderRepository.save(order);
         return purchaseOrderMapper.toFullResponse(saved);
     }
@@ -556,6 +565,15 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("PurchaseOrder", "id", id));
 
         purchaseOrderPaymentService.recordPayment(order.getId(), request);
+        return purchaseOrderMapper.toFullResponse(order);
+    }
+
+    @Override
+    public PurchaseOrderResponse recordRefund(UUID id, com.ebee.purchase.dto.RecordRefundRequest request) {
+        PurchaseOrder order = purchaseOrderRepository.findByIdWithItemsLocked(id)
+                .orElseThrow(() -> new ResourceNotFoundException("PurchaseOrder", "id", id));
+
+        purchaseOrderPaymentService.recordRefund(order.getId(), request);
         return purchaseOrderMapper.toFullResponse(order);
     }
 

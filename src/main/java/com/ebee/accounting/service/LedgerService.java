@@ -201,6 +201,34 @@ public class LedgerService {
         return saved;
     }
 
+    /** Money a supplier gave back (for example after a return or a cancelled order we had prepaid). Credit: we owe them again. */
+    @Transactional
+    public SupplierLedger recordSupplierRefund(UUID supplierId, UUID purchaseOrderId, BigDecimal amount, String description, LocalDate effectiveDate, String reference, UUID recordedBy) {
+        SupplierLedger entry = SupplierLedger.builder()
+                .supplierId(supplierId)
+                .purchaseOrderId(purchaseOrderId)
+                .transactionType(LedgerTransactionType.REFUND.name())
+                .debit(BigDecimal.ZERO)
+                .credit(amount)
+                .description(description)
+                .effectiveDate(effectiveDate)
+                .reference(reference)
+                .build();
+        log.info("Recording supplier refund: supplier={}, po={}, amount={}", supplierId, purchaseOrderId, amount);
+        accountingPeriodService.requireOpenCurrentPeriod("SupplierLedger");
+        SupplierLedger saved = supplierLedgerRepository.save(entry);
+        accountingPeriodService.recordPeriodTransaction(
+                LedgerTransactionType.REFUND.name(),
+                BigDecimal.ZERO,
+                amount,
+                purchaseOrderId,
+                "SUPPLIER_REFUND",
+                description,
+                recordedBy
+        );
+        return saved;
+    }
+
     @Transactional
     public SupplierLedger recordSupplierAdjustment(UUID supplierId, BigDecimal debit, LocalDate effectiveDate, String description, String reference, UUID recordedBy) {
         SupplierLedger entry = SupplierLedger.builder()

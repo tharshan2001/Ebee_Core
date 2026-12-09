@@ -113,7 +113,7 @@ public class FinancialStatementService {
         }
 
         List<CashFlow.Line> operating = lines(net, Type.CUSTOMER_RECEIPT, "Received from customers",
-                Type.CUSTOMER_REFUND, "Refunded to customers", Type.SUPPLIER_PAYMENT, "Paid to suppliers",
+                Type.CUSTOMER_REFUND, "Refunded to customers", Type.SUPPLIER_PAYMENT, "Paid to suppliers", Type.SUPPLIER_REFUND, "Refunded by suppliers",
                 Type.EXPENSE, "Expenses", Type.COMMISSION_PAYOUT, "Commission paid to agents");
         List<CashFlow.Line> financing = lines(net, Type.OWNER_DEPOSIT, "Owner deposits",
                 Type.OWNER_WITHDRAWAL, "Owner withdrawals", Type.OPENING, "Opening balances");

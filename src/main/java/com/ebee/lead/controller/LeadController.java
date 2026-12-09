@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,6 +22,7 @@ public class LeadController {
     private final LeadService leadService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','AGENT')")
     public ResponseEntity<ApiResponse<LeadResponse>> createLead(
             @Valid @RequestBody CreateLeadRequest request) {
         LeadResponse response = leadService.createLead(request);
@@ -29,18 +31,21 @@ public class LeadController {
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<List<LeadResponse>>> getAllLeads() {
         List<LeadResponse> response = leadService.getAllLeads();
         return ResponseEntity.ok(ApiResponse.success("Leads retrieved successfully", response));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','AGENT')")
     public ResponseEntity<ApiResponse<LeadResponse>> getLeadById(@PathVariable UUID id) {
         LeadResponse response = leadService.getLeadById(id);
         return ResponseEntity.ok(ApiResponse.success("Lead retrieved successfully", response));
     }
 
     @GetMapping("/agent/{agentId}")
+    @PreAuthorize("hasAnyRole('ADMIN','AGENT')")
     public ResponseEntity<ApiResponse<List<LeadResponse>>> getLeadsByAgentId(
             @PathVariable UUID agentId) {
         List<LeadResponse> response = leadService.getLeadsByAgentId(agentId);
@@ -48,6 +53,7 @@ public class LeadController {
     }
 
     @PutMapping("/{leadId}/convert")
+    @PreAuthorize("hasAnyRole('ADMIN','AGENT')")
     public ResponseEntity<ApiResponse<LeadResponse>> convertLead(
             @PathVariable UUID leadId,
             @RequestParam UUID orderId) {

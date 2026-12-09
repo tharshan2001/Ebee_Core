@@ -72,9 +72,11 @@ class ExpenseCreationDbTest extends RealDatabaseTest {
     @Test
     void pendingExpenseMovesNoMoneyUntilApproved() {
         UUID account = defaultExpenseAccount();
-        admin.setRole(RoleType.SUPER_ADMIN);
 
+        // Only staff expenses are approved on the spot; an agent's waits for an admin.
+        signInAsNewUser(RoleType.AGENT);
         var saved = expenseService.createExpense(request(ExpenseCategory.PARKING), null);
+        signInAs(admin);
 
         assertThat(saved.getStatus()).isEqualTo(ExpenseStatus.PENDING);
         assertThat(movements(saved.getId())).isEmpty();

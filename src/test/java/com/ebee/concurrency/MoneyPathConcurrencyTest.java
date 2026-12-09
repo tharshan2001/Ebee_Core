@@ -39,14 +39,14 @@ class MoneyPathConcurrencyTest extends RealDatabaseTest {
 
     @Test
     void fourParallelApprovalsOfOnePendingExpense_payOutExactlyOnce() throws Exception {
-        admin.setRole(RoleType.SUPER_ADMIN); // a super admin's own expense waits for approval
-        userRepository.save(admin);
+        signInAsNewUser(RoleType.AGENT); // only staff expenses are approved on the spot; an agent's waits
         ExpenseRequest request = new ExpenseRequest();
         request.setCategory(ExpenseCategory.PARKING);
         request.setAmount(new BigDecimal("500"));
         request.setDescription("Parallel approve " + suffix);
         request.setDateIncurred(LocalDate.now());
         UUID id = expenseService.createExpense(request, null).getId();
+        signInAs(admin);
         assertThat(expenseRepository.findById(id).orElseThrow().getStatus()).isEqualTo(ExpenseStatus.PENDING);
 
         int threads = 4;

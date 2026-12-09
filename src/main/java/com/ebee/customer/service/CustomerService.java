@@ -69,6 +69,7 @@ public class CustomerService {
     private final CodeGenerationService codeGenerationService;
     private final CustomerAccountService customerAccountService;
     private final com.ebee.common.security.SecurityService securityService;
+    private final com.ebee.agent.repository.AgentRepository agentRepository;
 
     // ── balances, advance wallet, ledger, payments (CustomerAccountService) ──
 
@@ -168,6 +169,20 @@ public class CustomerService {
         }
 
         return toResponse(customer);
+    }
+
+    /**
+     * Admin hands a customer to an agent (for example one another agent or the office created, or one
+     * the agent could not find by phone): the agent becomes its owner and can see and edit it.
+     */
+    @Transactional
+    public CustomerResponse assignToAgent(UUID customerId, UUID agentId) {
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
+        com.ebee.agent.entity.Agent agent = agentRepository.findById(agentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Agent", "id", agentId));
+        customer.setCreatedByUserId(agent.getUser().getId());
+        return toResponse(customerRepository.save(customer));
     }
 
     @Transactional

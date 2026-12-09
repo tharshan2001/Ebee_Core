@@ -84,4 +84,21 @@ class CustomerAgentScopeTest extends RealDatabaseTest {
         order(b, customer, "500.00");
         assertThat(customerService.getCustomerById(customer.getId()).isSuccess()).isTrue();
     }
+
+    @Test
+    void adminCanHandACustomerToAnotherAgent() {
+        Agent a = agent();
+        Agent b = agent();
+        Customer customer = customer();
+        order(a, customer, "1000.00");
+
+        signInAs(b);
+        assertThat(customerService.getCustomerById(customer.getId()).isSuccess()).isFalse();
+
+        signInAsAdmin();
+        customerService.assignToAgent(customer.getId(), b.getId());
+
+        signInAs(b);
+        assertThat(customerService.getCustomerById(customer.getId()).isSuccess()).isTrue();
+    }
 }

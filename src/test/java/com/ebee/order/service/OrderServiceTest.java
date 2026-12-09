@@ -299,7 +299,7 @@ class OrderServiceTest {
         }).when(orderPaymentService).syncCustomerOutstanding(any());
 
         // Real settlement logic on top of the mocks, so cancel/return tests exercise the actual rules.
-        OrderSettlementService settlement = new OrderSettlementService(inventoryService, ledgerService, customerService, securityService, org.mockito.Mockito.mock(com.ebee.tax.service.VatService.class), org.mockito.Mockito.mock(com.ebee.finance.service.MoneyAccountService.class), org.mockito.Mockito.mock(com.ebee.order.repository.OrderItemLotRepository.class));
+        OrderSettlementService settlement = new OrderSettlementService(inventoryService, ledgerService, customerService, securityService, org.mockito.Mockito.mock(com.ebee.tax.service.VatService.class), org.mockito.Mockito.mock(com.ebee.finance.service.MoneyAccountService.class), org.mockito.Mockito.mock(com.ebee.order.repository.OrderItemLotRepository.class), org.mockito.Mockito.mock(com.ebee.order.repository.OrderReturnRepository.class));
         // Cancel and return now live in OrderLifecycleService.
         org.springframework.test.util.ReflectionTestUtils.setField(orderLifecycleService, "orderSettlementService", settlement);
     }

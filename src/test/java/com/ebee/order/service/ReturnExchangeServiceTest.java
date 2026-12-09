@@ -75,7 +75,7 @@ class ReturnExchangeServiceTest {
     void setUp() {
         org.mockito.Mockito.lenient().when(securityService.isAdmin()).thenReturn(true);
         org.springframework.test.util.ReflectionTestUtils.setField(returnExchangeService, "orderSettlementService",
-                new OrderSettlementService(inventoryService, ledgerService, customerService, securityService, org.mockito.Mockito.mock(com.ebee.tax.service.VatService.class), org.mockito.Mockito.mock(com.ebee.finance.service.MoneyAccountService.class), org.mockito.Mockito.mock(com.ebee.order.repository.OrderItemLotRepository.class)));
+                new OrderSettlementService(inventoryService, ledgerService, customerService, securityService, org.mockito.Mockito.mock(com.ebee.tax.service.VatService.class), org.mockito.Mockito.mock(com.ebee.finance.service.MoneyAccountService.class), org.mockito.Mockito.mock(com.ebee.order.repository.OrderItemLotRepository.class), org.mockito.Mockito.mock(com.ebee.order.repository.OrderReturnRepository.class)));
         adminUserId = UUID.randomUUID();
         adminUser = User.builder()
                 .id(adminUserId)

@@ -46,11 +46,13 @@ public class OrderSettlementService {
     private final VatService vatService;
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
     private final com.ebee.order.repository.OrderItemLotRepository orderItemLotRepository;
+    private final com.ebee.order.repository.OrderReturnRepository orderReturnRepository;
 
     public OrderSettlementService(InventoryService inventoryService, LedgerService ledgerService,
                                   CustomerService customerService, SecurityService securityService,
                                   VatService vatService, com.ebee.finance.service.MoneyAccountService moneyAccountService,
-                                  com.ebee.order.repository.OrderItemLotRepository orderItemLotRepository) {
+                                  com.ebee.order.repository.OrderItemLotRepository orderItemLotRepository,
+                                  com.ebee.order.repository.OrderReturnRepository orderReturnRepository) {
         this.inventoryService = inventoryService;
         this.ledgerService = ledgerService;
         this.customerService = customerService;
@@ -58,6 +60,7 @@ public class OrderSettlementService {
         this.vatService = vatService;
         this.moneyAccountService = moneyAccountService;
         this.orderItemLotRepository = orderItemLotRepository;
+        this.orderReturnRepository = orderReturnRepository;
     }
 
     /** A quantity of one order line being taken back. */
@@ -121,8 +124,23 @@ public class OrderSettlementService {
 
         BigDecimal newTotal = order.getTotalAmount().subtract(returnedValue).max(BigDecimal.ZERO);
         order.setTotalAmount(newTotal);
+        recordReturnForReports(order, lines, returnedValue.subtract(reversedTax));
         return settleValueReduction(order, returnedValue, newTotal, refundChoice, reason,
                 AdvanceReferenceType.ORDER_RETURNED);
+    }
+
+    /**
+     * Dates the return (value without VAT, and cost of the goods) so reports show it in the month it
+     * happened rather than lowering the month the order was sold in.
+     */
+    private void recordReturnForReports(Order order, List<ReturnLine> lines, BigDecimal netValue) {
+        BigDecimal cost = BigDecimal.ZERO;
+        for (ReturnLine line : lines) {
+            BigDecimal unitCost = line.item().getCostPrice() != null ? line.item().getCostPrice() : BigDecimal.ZERO;
+            cost = cost.add(unitCost.multiply(line.quantity()));
+        }
+        orderReturnRepository.save(new com.ebee.order.entity.OrderReturn(order.getId(),
+                netValue.max(BigDecimal.ZERO), cost.setScale(2, java.math.RoundingMode.HALF_UP)));
     }
 
     /** Whether settling to {@code effectiveTotal} would give money back (so a refund choice is required). */

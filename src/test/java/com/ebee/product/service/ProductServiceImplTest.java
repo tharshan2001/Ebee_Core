@@ -41,6 +41,7 @@ class ProductServiceImplTest {
     @Mock private InventoryMapper inventoryMapper;
     @Mock private EntityManager entityManager;
     @Mock private CategoryService categoryService;
+    @Mock private com.ebee.brand.service.BrandService brandService;
     @Mock private PrintTemplateService printTemplateService;
 
     @InjectMocks private ProductServiceImpl productService;

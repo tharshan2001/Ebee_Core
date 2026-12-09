@@ -131,6 +131,7 @@ public class OrderPaymentService {
         // Locked: two parallel payments must not both pass the outstanding-balance check below.
         Order order = orderRepository.findByIdForUpdateWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
+        OrderAccess.require(order, securityService);
 
         if (order.getPaymentStatus() == PaymentStatus.PAID) {
             throw new IllegalArgumentException("Order is already fully paid");
@@ -207,6 +208,9 @@ public class OrderPaymentService {
 
     @Transactional(readOnly = true)
     public List<PaymentResponse> getPaymentHistory(UUID orderId) {
+        Order order = orderRepository.findByIdWithDetails(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
+        OrderAccess.require(order, securityService);
         return paymentRepository.findByOrderIdOrderByCreatedAtAsc(orderId).stream()
                 .map(p -> new PaymentResponse(
                         p.getId(),

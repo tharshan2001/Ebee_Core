@@ -59,6 +59,7 @@ public class ReturnExchangeService {
     public ReturnExchangeResponse initiateReturnExchange(UUID orderId, InitiateReturnExchangeRequest request) {
         Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
+        OrderAccess.require(order, securityService);
 
         if (order.getStatus() != OrderStatus.DELIVERED) {
             throw new IllegalArgumentException("Can only initiate return exchange for DELIVERED orders");
@@ -218,6 +219,9 @@ public class ReturnExchangeService {
 
     @Transactional(readOnly = true)
     public ReturnExchangeResponse getByOrderId(UUID orderId) {
+        Order order = orderRepository.findByIdWithDetails(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
+        OrderAccess.require(order, securityService);
         ReturnExchangeRequest request = returnExchangeRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("ReturnExchangeRequest", "orderId", orderId));
         return toResponse(request);

@@ -41,13 +41,29 @@ import java.util.stream.Collectors;
 @Service
 public class StockAdjustmentService {
 
+    private static final String NET_LOSS =
+            "(SELECT COALESCE(SUM(CASE WHEN x.direction = 'DECREASE' THEN x.line_value ELSE -x.line_value END), 0) "
+                    + "   FROM stock_adjustment_lines x WHERE x.adjustment_id = a.id)";
+
     private static final String SUMMARY_SELECT =
             "SELECT a.id, a.ref_no, a.adjustment_date, a.location_id, l.name AS location_name, a.adjustment_type, a.reason, "
                     + "a.amount_recovered, a.created_at, "
                     + "(SELECT COUNT(*) FROM stock_adjustment_lines x WHERE x.adjustment_id = a.id) AS item_count, "
-                    + "(SELECT COALESCE(SUM(CASE WHEN x.direction = 'DECREASE' THEN x.line_value ELSE -x.line_value END), 0) "
-                    + "   FROM stock_adjustment_lines x WHERE x.adjustment_id = a.id) AS net_loss "
+                    + NET_LOSS + " AS net_loss "
                     + "FROM stock_adjustments a JOIN locations l ON l.id = a.location_id ";
+
+    /**
+     * Cost of stock lost to abnormal adjustments (damage, theft, spoilage) dated in the range, less
+     * anything recovered (insurance, supplier credit). Normal count corrections are not a loss.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal sumStockLosses(LocalDate from, LocalDate to) {
+        BigDecimal loss = jdbc.queryForObject(
+                "SELECT COALESCE(SUM(GREATEST(" + NET_LOSS + " - a.amount_recovered, 0)), 0) FROM stock_adjustments a "
+                        + "WHERE a.adjustment_type = 'ABNORMAL' AND a.adjustment_date BETWEEN ? AND ?",
+                BigDecimal.class, from, to);
+        return loss == null ? BigDecimal.ZERO : loss;
+    }
 
     private final JdbcTemplate jdbc;
     private final InventoryService inventoryService;

@@ -149,7 +149,7 @@ class ReturnExchangeServiceTest {
     @Test
     void initiateReturnExchange_success() {
         when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
-        when(returnExchangeRepository.existsActiveByOrderId(order.getId())).thenReturn(false);
+        when(returnExchangeRepository.existsPendingByOrderId(order.getId())).thenReturn(false);
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
@@ -170,7 +170,7 @@ class ReturnExchangeServiceTest {
     @Test
     void initiateReturnExchange_multipleItems() {
         when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
-        when(returnExchangeRepository.existsActiveByOrderId(order.getId())).thenReturn(false);
+        when(returnExchangeRepository.existsPendingByOrderId(order.getId())).thenReturn(false);
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
@@ -208,7 +208,7 @@ class ReturnExchangeServiceTest {
     void initiateReturnExchange_exceedsReturnable_throws() {
         orderItem1.setReturnedQuantity(BigDecimal.valueOf(2));
         when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
-        when(returnExchangeRepository.existsActiveByOrderId(order.getId())).thenReturn(false);
+        when(returnExchangeRepository.existsPendingByOrderId(order.getId())).thenReturn(false);
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
                 List.of(new ReturnItemRequest(orderItem1.getId(), BigDecimal.valueOf(2))),
@@ -223,7 +223,7 @@ class ReturnExchangeServiceTest {
     @Test
     void initiateReturnExchange_duplicateActive_throws() {
         when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
-        when(returnExchangeRepository.existsActiveByOrderId(order.getId())).thenReturn(true);
+        when(returnExchangeRepository.existsPendingByOrderId(order.getId())).thenReturn(true);
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
                 List.of(new ReturnItemRequest(orderItem1.getId(), BigDecimal.valueOf(1))),
@@ -232,13 +232,39 @@ class ReturnExchangeServiceTest {
 
         assertThatThrownBy(() -> returnExchangeService.initiateReturnExchange(order.getId(), request))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("already requested");
+                .hasMessageContaining("already waiting for review");
+    }
+
+    @Test
+    void initiateReturnExchange_afterAnApprovedReturn_isAllowed() {
+        // Only a request still waiting for review blocks a new one; approved ones are history.
+        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(returnExchangeRepository.existsPendingByOrderId(order.getId())).thenReturn(false);
+        when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        returnExchangeService.initiateReturnExchange(order.getId(),
+                new InitiateReturnExchangeRequest(
+                        List.of(new ReturnItemRequest(orderItem2.getId(), BigDecimal.ONE)), "Second item faulty"));
+        verify(returnExchangeRepository).save(any());
+    }
+
+    @Test
+    void reviewReturnExchange_approvedAmountMustMatchWhatWasRequested() {
+        ReturnExchangeRequest returnRequest = buildReturnRequest();
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
+        ReviewReturnExchangeRequest lower = new ReviewReturnExchangeRequest(
+                new BigDecimal("1000.00"), ReturnExchangeResolution.CASH, null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> returnExchangeService.reviewReturnExchange(returnRequest.getId(), lower, adminUserId))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must equal");
+        verifyNoInteractions(inventoryService);
+        assertThat(returnRequest.getStatus()).isEqualTo(ReturnExchangeStatus.PENDING_REVIEW);
     }
 
     @Test
     void initiateReturnExchange_resubmitAfterRejected_success() {
         when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
-        when(returnExchangeRepository.existsActiveByOrderId(order.getId())).thenReturn(false);
+        when(returnExchangeRepository.existsPendingByOrderId(order.getId())).thenReturn(false);
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         InitiateReturnExchangeRequest request = new InitiateReturnExchangeRequest(
@@ -253,7 +279,7 @@ class ReturnExchangeServiceTest {
     @Test
     void reviewReturnExchange_advanceApproved() {
         ReturnExchangeRequest returnRequest = buildReturnRequest();
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
         when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -263,7 +289,7 @@ class ReturnExchangeServiceTest {
                         .id(UUID.randomUUID()).build());
 
         ReviewReturnExchangeRequest reviewRequest = new ReviewReturnExchangeRequest(
-                new BigDecimal("5000.00"),
+                new BigDecimal("2500.00"),
                 ReturnExchangeResolution.ADVANCE,
                 null
         );
@@ -283,7 +309,7 @@ class ReturnExchangeServiceTest {
     void reviewReturnExchange_cashApproved() {
         order.setPaidAmount(new BigDecimal("5000.00"));
         ReturnExchangeRequest returnRequest = buildReturnRequest();
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
         when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -305,7 +331,7 @@ class ReturnExchangeServiceTest {
     @Test
     void reviewReturnExchange_partialItemsApproved() {
         ReturnExchangeRequest returnRequest = buildReturnRequest();
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
         when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -332,7 +358,7 @@ class ReturnExchangeServiceTest {
         orderItem1.setSubtotal(new BigDecimal("2500.00"));
         orderItem2.setReturnedQuantity(BigDecimal.valueOf(2));
         ReturnExchangeRequest returnRequest = buildReturnRequest();
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
         when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -355,7 +381,7 @@ class ReturnExchangeServiceTest {
     @Test
     void reviewReturnExchange_orderTotalReduced() {
         ReturnExchangeRequest returnRequest = buildReturnRequest();
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
         when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -378,7 +404,7 @@ class ReturnExchangeServiceTest {
     @Test
     void reviewReturnExchange_commissionCancelled() {
         ReturnExchangeRequest returnRequest = buildReturnRequest();
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
         when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -401,7 +427,7 @@ class ReturnExchangeServiceTest {
     @Test
     void reviewReturnExchange_notificationSent() {
         ReturnExchangeRequest returnRequest = buildReturnRequest();
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
         when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -424,7 +450,7 @@ class ReturnExchangeServiceTest {
     @Test
     void reviewReturnExchange_rejected() {
         ReturnExchangeRequest returnRequest = buildReturnRequest();
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -447,7 +473,7 @@ class ReturnExchangeServiceTest {
     @Test
     void reviewReturnExchange_accountingPeriodTransaction() {
         ReturnExchangeRequest returnRequest = buildReturnRequest();
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
         when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(returnExchangeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -471,7 +497,7 @@ class ReturnExchangeServiceTest {
     void reviewReturnExchange_nullCustomer_throws() {
         order.setCustomer(null);
         ReturnExchangeRequest returnRequest = buildReturnRequest();
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
         when(userRepository.findById(adminUserId)).thenReturn(Optional.of(adminUser));
 
         ReviewReturnExchangeRequest reviewRequest = new ReviewReturnExchangeRequest(
@@ -490,7 +516,7 @@ class ReturnExchangeServiceTest {
     void reviewReturnExchange_notPendingReview_throws() {
         ReturnExchangeRequest returnRequest = buildReturnRequest();
         returnRequest.setStatus(ReturnExchangeStatus.APPROVED);
-        when(returnExchangeRepository.findById(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findByIdForUpdate(returnRequest.getId())).thenReturn(Optional.of(returnRequest));
 
         ReviewReturnExchangeRequest reviewRequest = new ReviewReturnExchangeRequest(
                 new BigDecimal("2500.00"),
@@ -519,7 +545,7 @@ class ReturnExchangeServiceTest {
     void getByOrderId_success() {
         ReturnExchangeRequest returnRequest = buildReturnRequest();
         when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
-        when(returnExchangeRepository.findByOrderId(order.getId())).thenReturn(Optional.of(returnRequest));
+        when(returnExchangeRepository.findFirstByOrderIdOrderByCreatedAtDesc(order.getId())).thenReturn(Optional.of(returnRequest));
 
         ReturnExchangeResponse response = returnExchangeService.getByOrderId(order.getId());
 
@@ -529,7 +555,7 @@ class ReturnExchangeServiceTest {
     @Test
     void getByOrderId_notFound_throws() {
         when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
-        when(returnExchangeRepository.findByOrderId(order.getId())).thenReturn(Optional.empty());
+        when(returnExchangeRepository.findFirstByOrderIdOrderByCreatedAtDesc(order.getId())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> returnExchangeService.getByOrderId(order.getId()))
                 .isInstanceOf(ResourceNotFoundException.class);

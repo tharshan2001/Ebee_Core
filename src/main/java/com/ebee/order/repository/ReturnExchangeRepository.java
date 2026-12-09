@@ -16,7 +16,15 @@ import java.util.UUID;
 @Repository
 public interface ReturnExchangeRepository extends JpaRepository<ReturnExchangeRequest, UUID> {
 
-    Optional<ReturnExchangeRequest> findByOrderId(UUID orderId);
+    /** The most recent request for the order (an order can have several over time). */
+    Optional<ReturnExchangeRequest> findFirstByOrderIdOrderByCreatedAtDesc(UUID orderId);
+
+    @Query("SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END FROM ReturnExchangeRequest r WHERE r.order.id = :orderId AND r.status = 'PENDING_REVIEW'")
+    boolean existsPendingByOrderId(@Param("orderId") UUID orderId);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM ReturnExchangeRequest r WHERE r.id = :id")
+    Optional<ReturnExchangeRequest> findByIdForUpdate(@Param("id") UUID id);
 
     boolean existsByOrderId(UUID orderId);
 

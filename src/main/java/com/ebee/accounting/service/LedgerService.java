@@ -321,6 +321,37 @@ public class LedgerService {
         return saved;
     }
 
+    /**
+     * Takes back commission that was credited (rejected, cancelled, reduced or clawed back). A DEBIT
+     * like a payout, but labelled AGENT_COMMISSION_REVERSAL so reports don't count it as money paid out.
+     */
+    @Transactional
+    public AgentLedger recordAgentCommissionReversal(UUID agentId, UUID commissionId, BigDecimal amount,
+                                                     String description, UUID recordedBy) {
+        AgentLedger entry = AgentLedger.builder()
+                .agentId(agentId)
+                .commissionId(commissionId)
+                .transactionType(LedgerTransactionType.DEBIT.name())
+                .debit(amount)
+                .credit(BigDecimal.ZERO)
+                .description(description)
+                .build();
+        log.info("Recording agent commission reversal: agent={}, commission={}, amount={}", agentId, commissionId, amount);
+        accountingPeriodService.requireOpenCurrentPeriod("AgentLedger");
+        AgentLedger saved = agentLedgerRepository.save(entry);
+
+        accountingPeriodService.recordPeriodTransaction(
+                LedgerTransactionType.DEBIT.name(),
+                amount,
+                BigDecimal.ZERO,
+                commissionId,
+                "AGENT_COMMISSION_REVERSAL",
+                description,
+                recordedBy
+        );
+        return saved;
+    }
+
     @Transactional(readOnly = true)
     public BigDecimal getAgentBalance(UUID agentId) {
         return agentLedgerRepository.calculateBalance(agentId);

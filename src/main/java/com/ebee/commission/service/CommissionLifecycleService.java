@@ -107,7 +107,7 @@ public class CommissionLifecycleService {
         commission = commissionRepository.save(commission);
         if (creditWasPosted) {
             // The CREDIT posted at calculation must be reversed, or the agent ledger keeps showing it as owed.
-            ledgerService.recordAgentPayout(commission.getAgent().getId(), null, commission.getCommissionAmount(),
+            ledgerService.recordAgentCommissionReversal(commission.getAgent().getId(), commission.getId(), commission.getCommissionAmount(),
                     "Commission rejected for Order " + commission.getOrder().getOrderNumber() + " (reversal)",
                     securityService.getCurrentUserId());
         }
@@ -138,9 +138,9 @@ public class CommissionLifecycleService {
                         "order " + commission.getOrder().getOrderNumber() + " cancelled/returned");
             } else {
                 // Commission was CALCULATED/APPROVED/PROCESSING — reverse the CREDIT with a DEBIT
-                ledgerService.recordAgentPayout(
+                ledgerService.recordAgentCommissionReversal(
                         commission.getAgent().getId(),
-                        null,
+                        commission.getId(),
                         commission.getCommissionAmount(),
                         "Commission cancelled for Order " + commission.getOrder().getOrderNumber() + " (reversal)",
                         securityService.getCurrentUserId()
@@ -212,7 +212,7 @@ public class CommissionLifecycleService {
                 BigDecimal delta = commission.getCommissionAmount().subtract(newAmount);
                 UUID actor = securityService.getCurrentUserId();
                 if (delta.signum() > 0) {
-                    ledgerService.recordAgentPayout(agent.getId(), null, delta,
+                    ledgerService.recordAgentCommissionReversal(agent.getId(), commission.getId(), delta,
                             "Commission reduced: " + label + " (reversal)", actor);
                 } else if (delta.signum() < 0) {
                     ledgerService.recordAgentCommission(agent.getId(), commission.getId(), delta.negate(),
@@ -240,7 +240,7 @@ public class CommissionLifecycleService {
         commission.setClawbackAmount(commission.getClawbackAmount().add(amount));
         agent.setClawbackBalance(agent.getClawbackBalance().add(amount));
         agent.setTotalCommission(agent.getTotalCommission().subtract(amount));
-        ledgerService.recordAgentPayout(agent.getId(), null, amount,
+        ledgerService.recordAgentCommissionReversal(agent.getId(), commission.getId(), amount,
                 "Commission clawback: " + reason, securityService.getCurrentUserId());
         commissionRepository.save(commission);
         agentRepository.save(agent);

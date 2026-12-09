@@ -99,4 +99,30 @@ class AccountingPeriodPostingTest {
             assertThat(p.getStatus()).isEqualTo(status);
         }
     }
+
+    @Test
+    void closePeriod_refusesAFutureMonth() {
+        UUID id = UUID.randomUUID();
+        LocalDate next = today.plusMonths(1).withDayOfMonth(1);
+        AccountingPeriod p = AccountingPeriod.builder().year(next.getYear()).month(next.getMonthValue())
+                .status(PeriodStatus.OPEN).startDate(next).endDate(next.plusMonths(1).minusDays(1)).build();
+        when(periods.findByIdForUpdate(id)).thenReturn(Optional.of(p));
+
+        assertThatThrownBy(() -> service.closePeriod(id, UUID.randomUUID(), "early"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("not started");
+        assertThat(p.getStatus()).isEqualTo(PeriodStatus.OPEN);
+    }
+
+    @Test
+    void firstPostingOfAMonth_takesTheCreationLockBeforeCreating() {
+        when(periods.findByMonthAndYear(today.getMonthValue(), today.getYear())).thenReturn(Optional.empty());
+        when(fiscalYears.findByFiscalYear(today.getYear()))
+                .thenReturn(Optional.of(FiscalYear.builder().fiscalYear(today.getYear()).build()));
+
+        service.requireOpenCurrentPeriod("Test");
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(periods);
+        order.verify(periods).lockPeriodCreation();
+        order.verify(periods).save(any());
+    }
 }

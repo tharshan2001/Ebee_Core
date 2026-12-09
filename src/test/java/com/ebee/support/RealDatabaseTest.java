@@ -69,6 +69,27 @@ public abstract class RealDatabaseTest {
                 admin.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
     }
 
+    /** Signs in as a new user with the given role (their expenses and orders are theirs, not the admin's). */
+    protected User signInAsNewUser(RoleType role) {
+        User user = userRepository.save(User.builder()
+                .email(role.name().toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8) + "@ebee.test")
+                .password("encoded")
+                .firstName("Test")
+                .lastName(role.name())
+                .role(role)
+                .isActive(true)
+                .status(UserStatus.ACTIVE)
+                .mustChangePassword(false)
+                .build());
+        signInAs(user);
+        return user;
+    }
+
+    protected void signInAs(User user) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                user.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))));
+    }
+
     @AfterEach
     void signOut() {
         SecurityContextHolder.clearContext();

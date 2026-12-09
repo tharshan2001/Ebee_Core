@@ -278,7 +278,9 @@ class InventoryFifoCostingTest {
         assertThat(result.unitsKeptForReservations()).isEqualByComparingTo(BigDecimal.valueOf(2));
         assertThat(inventory.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(6));
         assertThat(expired.getRemainingQuantity()).isEqualByComparingTo(BigDecimal.valueOf(2));
-        verify(stockMovementRecorder).record(any(), org.mockito.ArgumentMatchers.eq(BigDecimal.valueOf(-4)), org.mockito.ArgumentMatchers.any(BigDecimal.class),
-                org.mockito.ArgumentMatchers.any(BigDecimal.class), org.mockito.ArgumentMatchers.eq(com.ebee.stock.enums.StockMovementType.EXPIRED), any());
+        // The write-off carries what the 4 units cost (4 x 80), so it can be charged to profit and loss.
+        verify(stockMovementRecorder).recordWithCost(any(), org.mockito.ArgumentMatchers.eq(BigDecimal.valueOf(-4)), org.mockito.ArgumentMatchers.any(BigDecimal.class),
+                org.mockito.ArgumentMatchers.any(BigDecimal.class), org.mockito.ArgumentMatchers.eq(com.ebee.stock.enums.StockMovementType.EXPIRED), any(),
+                org.mockito.ArgumentMatchers.argThat((BigDecimal c) -> c.compareTo(new BigDecimal("320.00")) == 0));
     }
 }

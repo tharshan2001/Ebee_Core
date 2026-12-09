@@ -54,7 +54,8 @@ public class StockAdjustmentService {
 
     /**
      * Cost of stock lost to abnormal adjustments (damage, theft, spoilage) dated in the range, less
-     * anything recovered (insurance, supplier credit). Normal count corrections are not a loss.
+     * anything recovered (insurance, supplier credit), plus expired stock written off. Normal count
+     * corrections are not a loss.
      */
     @Transactional(readOnly = true)
     public BigDecimal sumStockLosses(LocalDate from, LocalDate to) {
@@ -62,7 +63,12 @@ public class StockAdjustmentService {
                 "SELECT COALESCE(SUM(GREATEST(" + NET_LOSS + " - a.amount_recovered, 0)), 0) FROM stock_adjustments a "
                         + "WHERE a.adjustment_type = 'ABNORMAL' AND a.adjustment_date BETWEEN ? AND ?",
                 BigDecimal.class, from, to);
-        return loss == null ? BigDecimal.ZERO : loss;
+        // Expired stock written off in the period, at the cost it was held at.
+        BigDecimal expired = jdbc.queryForObject(
+                "SELECT COALESCE(SUM(cost_value), 0) FROM stock WHERE movement_type = 'EXPIRED' "
+                        + "AND created_at >= ? AND created_at < ?",
+                BigDecimal.class, from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+        return (loss == null ? BigDecimal.ZERO : loss).add(expired == null ? BigDecimal.ZERO : expired);
     }
 
     private final JdbcTemplate jdbc;

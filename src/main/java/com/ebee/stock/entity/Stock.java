@@ -61,6 +61,10 @@ public class Stock {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
+    /** Cost of the units written off (expiry write-offs only; null otherwise). */
+    @Column(name = "cost_value", precision = 14, scale = 2)
+    private BigDecimal costValue;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

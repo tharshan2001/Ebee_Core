@@ -1079,6 +1079,61 @@ class OrderServiceTest {
     }
 
     @Test
+    void returnOrder_comboLineWithExplicitFullQuantity_isAccepted() {
+        com.ebee.combo.entity.Combo combo = com.ebee.combo.entity.Combo.builder()
+                .id(UUID.randomUUID()).name("Starter pack").build();
+        OrderItem comboLine = OrderItem.builder()
+                .id(UUID.randomUUID())
+                .combo(combo)
+                .quantity(new BigDecimal("2"))
+                .unitPrice(new BigDecimal("1000.00"))
+                .subtotal(new BigDecimal("2000.00"))
+                .build();
+        order.setItems(new java.util.ArrayList<>(List.of(comboLine)));
+        order.setTotalAmount(new BigDecimal("2000.00"));
+        order.setStatus(OrderStatus.DELIVERED);
+        order.setPaymentMethod(PaymentMethod.COD);
+        order.setPaidAmount(BigDecimal.ZERO);
+        order.setOutstandingBalance(new BigDecimal("2000.00"));
+        order.setPaymentStatus(PaymentStatus.UNPAID);
+
+        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
+        when(securityService.getCurrentUserId()).thenReturn(UUID.randomUUID());
+
+        // A distinct BigDecimal instance with the same value: compared by value, not by reference.
+        ReturnOrderItemRequest request = new ReturnOrderItemRequest(
+                List.of(new ReturnItemRequest(comboLine.getId(), new BigDecimal("2.000"))), RefundChoice.REFUND, null);
+        orderService.returnOrder(order.getId(), request);
+
+        assertThat(comboLine.getReturnedQuantity()).isEqualByComparingTo("2");
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.RETURNED);
+    }
+
+    @Test
+    void returnOrder_comboLineWithPartialQuantity_isRejected() {
+        com.ebee.combo.entity.Combo combo = com.ebee.combo.entity.Combo.builder()
+                .id(UUID.randomUUID()).name("Starter pack").build();
+        OrderItem comboLine = OrderItem.builder()
+                .id(UUID.randomUUID())
+                .combo(combo)
+                .quantity(new BigDecimal("2"))
+                .unitPrice(new BigDecimal("1000.00"))
+                .subtotal(new BigDecimal("2000.00"))
+                .build();
+        order.setItems(new java.util.ArrayList<>(List.of(comboLine)));
+        order.setStatus(OrderStatus.DELIVERED);
+        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+
+        ReturnOrderItemRequest request = new ReturnOrderItemRequest(
+                List.of(new ReturnItemRequest(comboLine.getId(), BigDecimal.ONE)), RefundChoice.REFUND, null);
+        assertThatThrownBy(() -> orderService.returnOrder(order.getId(), request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("full quantity");
+    }
+
+    @Test
     void returnOrder_cancelled_throws() {
         order.setStatus(OrderStatus.CANCELLED);
         when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));

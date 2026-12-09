@@ -455,7 +455,6 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         List<String> notes = new ArrayList<>();
         BigDecimal returnTotal = BigDecimal.ZERO;
         BigDecimal returnTax = BigDecimal.ZERO;
-        boolean allFullyReturned = true;
 
         for (ReturnItemsRequest.ItemReturn ret : request.items()) {
             PurchaseOrderItem item = itemMap.get(ret.itemId());
@@ -485,11 +484,10 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             returnTax = returnTax.add(lineReturnTax);
             returnTotal = returnTotal.add(uc.multiply(ret.returnQuantity())).add(lineReturnTax);
 
-            BigDecimal newReturned = item.getReturnedQuantity();
-            if (newReturned.compareTo(received) < 0) {
-                allFullyReturned = false;
-            }
         }
+
+        // Judge every line of the order, not only the ones in this request: lines left out may still hold stock.
+        boolean allFullyReturned = order.getItems().stream().allMatch(PurchaseOrderServiceImpl::isFullyReturned);
 
         inventoryService.recordOrderStocks(poLocationId(order), productIds, quantities, StockMovementType.OUT, notes);
         vatService.post(com.ebee.tax.entity.VatEntry.Direction.INPUT,
@@ -576,6 +574,13 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         String prefix = PO_PREFIX + "-" + datePart + "-";
         long count = purchaseOrderRepository.countByPoNumberStartingWith(prefix);
         return String.format("%s%03d", prefix, count + 1);
+    }
+
+    /** A line counts as fully returned when everything received has gone back (a line never received has nothing to return). */
+    private static boolean isFullyReturned(PurchaseOrderItem item) {
+        BigDecimal received = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : BigDecimal.ZERO;
+        BigDecimal returned = item.getReturnedQuantity() != null ? item.getReturnedQuantity() : BigDecimal.ZERO;
+        return returned.compareTo(received) >= 0;
     }
 
     private void recordStockReceipt(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,

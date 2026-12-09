@@ -818,9 +818,10 @@ public class InventoryService {
             inv.setQuantity(before.subtract(removable));
             recalculateAverageCost(inv);
             inventoryRepository.save(inv);
-            stockMovementRecorder.record(inv, removable.negate(), before, inv.getQuantity(), StockMovementType.EXPIRED,
+            stockMovementRecorder.recordWithCost(inv, removable.negate(), before, inv.getQuantity(), StockMovementType.EXPIRED,
                     "Expired" + (layer.getLotNumber() != null ? " lot " + layer.getLotNumber() : "")
-                            + " (expiry " + layer.getExpiryDate() + ")");
+                            + " (expiry " + layer.getExpiryDate() + ")",
+                    layer.getUnitCost().multiply(removable));
             inventoryAlertService.checkAndNotify(inv);
             batches++;
             units = units.add(removable);

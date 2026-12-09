@@ -1,5 +1,7 @@
 package com.ebee.tax.service;
 
+import com.ebee.audit.enums.AuditAction;
+import com.ebee.audit.service.AuditLogService;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.tax.dto.BusinessSettingsRequest;
 import com.ebee.tax.dto.TaxRateRequest;
@@ -24,10 +26,13 @@ public class TaxService {
 
     private final TaxRateRepository taxRateRepository;
     private final BusinessSettingsRepository settingsRepository;
+    private final AuditLogService auditLogService;
 
-    public TaxService(TaxRateRepository taxRateRepository, BusinessSettingsRepository settingsRepository) {
+    public TaxService(TaxRateRepository taxRateRepository, BusinessSettingsRepository settingsRepository,
+                      AuditLogService auditLogService) {
         this.taxRateRepository = taxRateRepository;
         this.settingsRepository = settingsRepository;
+        this.auditLogService = auditLogService;
     }
 
     // ── settings ───────────────────────────────────────────────────────
@@ -40,6 +45,9 @@ public class TaxService {
     @Transactional
     public BusinessSettings updateSettings(BusinessSettingsRequest request) {
         BusinessSettings s = settingsRepository.findById(BusinessSettings.SINGLETON_ID).orElseGet(BusinessSettings::new);
+        boolean wasRegistered = s.isVatRegistered();
+        boolean hadInclusive = s.isPricesIncludeTax();
+        String hadNumber = s.getVatRegistrationNumber();
         if (request.vatRegistered() != null) {
             s.setVatRegistered(request.vatRegistered());
         }
@@ -53,7 +61,22 @@ public class TaxService {
         if (s.isVatRegistered() && (s.getVatRegistrationNumber() == null)) {
             throw new IllegalArgumentException("A VAT registration number is required to turn VAT on");
         }
-        return settingsRepository.save(s);
+        BusinessSettings saved = settingsRepository.save(s);
+        List<String> changes = new java.util.ArrayList<>();
+        if (wasRegistered != saved.isVatRegistered()) {
+            changes.add("VAT registered: " + wasRegistered + " -> " + saved.isVatRegistered());
+        }
+        if (hadInclusive != saved.isPricesIncludeTax()) {
+            changes.add("Prices include VAT: " + hadInclusive + " -> " + saved.isPricesIncludeTax()
+                    + " (catalog prices are now read the other way)");
+        }
+        if (!Objects.equals(hadNumber, saved.getVatRegistrationNumber())) {
+            changes.add("VAT registration number: " + hadNumber + " -> " + saved.getVatRegistrationNumber());
+        }
+        if (!changes.isEmpty()) {
+            auditLogService.record(AuditAction.UPDATE, "BusinessSettings", null, String.join("; ", changes));
+        }
+        return saved;
     }
 
     /** Effective VAT rate for a product's tax rate id, or null when VAT is off / product is exempt. */

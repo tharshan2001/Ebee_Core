@@ -27,7 +27,8 @@ class TaxAndVatServiceTest {
 
     private final TaxRateRepository rateRepo = mock(TaxRateRepository.class);
     private final BusinessSettingsRepository settingsRepo = mock(BusinessSettingsRepository.class);
-    private final TaxService taxService = new TaxService(rateRepo, settingsRepo);
+    private final com.ebee.audit.service.AuditLogService auditLog = mock(com.ebee.audit.service.AuditLogService.class);
+    private final TaxService taxService = new TaxService(rateRepo, settingsRepo, auditLog);
 
     private BusinessSettings settings(boolean vatOn) {
         BusinessSettings s = new BusinessSettings();
@@ -96,5 +97,20 @@ class TaxAndVatServiceTest {
 
     private static BigDecimal bd(String v) {
         return new BigDecimal(v);
+    }
+
+    @Test
+    void changingPricesIncludeTax_isAudited_andNoChangeIsNot() {
+        BusinessSettings s = settings(true);
+        s.setPricesIncludeTax(true);
+        when(settingsRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        taxService.updateSettings(new com.ebee.tax.dto.BusinessSettingsRequest(null, null, true));
+        verify(auditLog, never()).record(any(), any(), any(), any());
+
+        taxService.updateSettings(new com.ebee.tax.dto.BusinessSettingsRequest(null, null, false));
+        verify(auditLog).record(org.mockito.ArgumentMatchers.eq(com.ebee.audit.enums.AuditAction.UPDATE),
+                org.mockito.ArgumentMatchers.eq("BusinessSettings"), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.contains("Prices include VAT: true -> false"));
     }
 }

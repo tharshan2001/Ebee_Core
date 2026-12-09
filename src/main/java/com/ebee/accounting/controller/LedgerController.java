@@ -57,8 +57,10 @@ public class LedgerController {
         return ResponseEntity.ok(ledgerService.getAgentBalance(agentId));
     }
 
+    // The POST endpoints below write raw ledger rows: no order, payment row or money-account movement.
+    // They are SUPER_ADMIN only; normal money flows go through orders, purchase orders and commissions.
     @PostMapping("/customer/{customerId}/invoice")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<LedgerEntryResponse>> recordCustomerInvoice(
             @PathVariable UUID customerId,
             @RequestParam UUID orderId,
@@ -71,7 +73,7 @@ public class LedgerController {
     }
 
     @PostMapping("/customer/{customerId}/payment")
-    @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<LedgerEntryResponse>> recordCustomerPayment(
             @PathVariable UUID customerId,
             @RequestParam UUID paymentId,
@@ -84,7 +86,7 @@ public class LedgerController {
     }
 
     @PostMapping("/customer/{customerId}/refund")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<LedgerEntryResponse>> recordCustomerRefund(
             @PathVariable UUID customerId,
             @RequestParam UUID returnId,
@@ -97,7 +99,7 @@ public class LedgerController {
     }
 
     @PostMapping("/supplier/{supplierId}/invoice")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<LedgerEntryResponse>> recordSupplierInvoice(
             @PathVariable UUID supplierId,
             @RequestParam UUID purchaseOrderId,
@@ -116,7 +118,7 @@ public class LedgerController {
     }
 
     @PostMapping("/supplier/{supplierId}/payment")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<LedgerEntryResponse>> recordSupplierPayment(
             @PathVariable UUID supplierId,
             @RequestParam UUID supplierPaymentId,
@@ -135,7 +137,7 @@ public class LedgerController {
     }
 
     @PostMapping("/agent/{agentId}/commission")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<LedgerEntryResponse>> recordAgentCommission(
             @PathVariable UUID agentId,
             @RequestParam UUID commissionId,
@@ -148,7 +150,7 @@ public class LedgerController {
     }
 
     @PostMapping("/agent/{agentId}/payout")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<LedgerEntryResponse>> recordAgentPayout(
             @PathVariable UUID agentId,
             @RequestParam UUID payoutId,

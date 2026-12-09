@@ -236,7 +236,7 @@ public class OrderLifecycleService {
                 if (orderItem == null) {
                     throw new IllegalArgumentException("Order item " + itemReq.orderItemId() + " does not belong to this order");
                 }
-                if (orderItem.getCombo() != null && itemReq.quantity() != orderItem.getQuantity()) {
+                if (orderItem.getCombo() != null && itemReq.quantity().compareTo(orderItem.getQuantity()) != 0) {
                     throw new IllegalArgumentException("Combo items must be returned in full quantity");
                 }
                 lines.add(new OrderSettlementService.ReturnLine(orderItem, itemReq.quantity()));

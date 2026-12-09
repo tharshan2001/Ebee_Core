@@ -116,4 +116,58 @@ class PurchaseOrderRulesTest {
         prepaid.setPaidAmount(new BigDecimal("1000.00"));
         assertThatThrownBy(() -> service.closeShort(prepaid.getId(), null)).hasMessageContaining("supplier refund");
     }
+
+    private PurchaseOrderItem receivedLine(String name, int received) {
+        PurchaseOrderItem i = item(received, received, "100.00", "0");
+        i.setId(UUID.randomUUID());
+        com.ebee.product.entity.Product p = new com.ebee.product.entity.Product();
+        p.setId(UUID.randomUUID());
+        p.setName(name);
+        i.setProduct(p);
+        i.setReturnedQuantity(BigDecimal.ZERO);
+        return i;
+    }
+
+    private PurchaseOrder receivedPoWithTwoLines(PurchaseOrderItem a, PurchaseOrderItem b) {
+        PurchaseOrder po = po(PurchaseOrderStatus.RECEIVED);
+        po.getItems().addAll(List.of(a, b));
+        po.setTotalAmount(new BigDecimal("1500.00"));
+        po.setOutstandingBalance(new BigDecimal("1500.00"));
+        com.ebee.location.entity.Location location = new com.ebee.location.entity.Location("MAIN", "Main",
+                com.ebee.location.entity.Location.Type.WAREHOUSE);
+        org.springframework.test.util.ReflectionTestUtils.setField(location, "id", UUID.randomUUID());
+        po.setLocation(location);
+        return po;
+    }
+
+    @Test
+    void returnItems_oneLineFullyReturned_otherLineUntouched_poStaysOpenForReturns() {
+        PurchaseOrderItem a = receivedLine("A", 10);
+        PurchaseOrderItem b = receivedLine("B", 5);
+        PurchaseOrder po = receivedPoWithTwoLines(a, b);
+
+        service.returnItems(po.getId(), new com.ebee.purchase.dto.ReturnItemsRequest(
+                List.of(new com.ebee.purchase.dto.ReturnItemsRequest.ItemReturn(a.getId(), BigDecimal.TEN)), "damaged"));
+
+        assertThat(a.getReturnedQuantity()).isEqualByComparingTo("10");
+        assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.RECEIVED);
+
+        // The second line can still go back.
+        service.returnItems(po.getId(), new com.ebee.purchase.dto.ReturnItemsRequest(
+                List.of(new com.ebee.purchase.dto.ReturnItemsRequest.ItemReturn(b.getId(), new BigDecimal("5"))), "damaged"));
+        assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.RETURNED);
+    }
+
+    @Test
+    void returnItems_everyLineFullyReturnedInOneRequest_marksReturned() {
+        PurchaseOrderItem a = receivedLine("A", 10);
+        PurchaseOrderItem b = receivedLine("B", 5);
+        PurchaseOrder po = receivedPoWithTwoLines(a, b);
+
+        service.returnItems(po.getId(), new com.ebee.purchase.dto.ReturnItemsRequest(List.of(
+                new com.ebee.purchase.dto.ReturnItemsRequest.ItemReturn(a.getId(), BigDecimal.TEN),
+                new com.ebee.purchase.dto.ReturnItemsRequest.ItemReturn(b.getId(), new BigDecimal("5"))), null));
+
+        assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.RETURNED);
+    }
 }

@@ -172,4 +172,9 @@ public class Order {
             throw new IllegalArgumentException("Order must have at least an agent or a customer");
         }
     }
+
+    /** Optimistic lock: a concurrent update of the same row fails instead of overwriting (column added in V71). */
+    @jakarta.persistence.Version
+    @Column(nullable = false)
+    private Long version;
 }

@@ -669,7 +669,8 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     @Override
     public OrderResponse useAdvance(UUID orderId, UseAdvanceRequest request) {
-        Order order = orderRepository.findByIdWithDetails(orderId)
+        // Locked: two parallel use-advance calls must not both spend the same advance.
+        Order order = orderRepository.findByIdForUpdateWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
 
         Customer customer = order.getCustomer();

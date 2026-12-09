@@ -160,7 +160,8 @@ public class CommissionPaymentService {
     }
 
     private Commission getCommissionEntity(UUID id) {
-        return commissionRepository.findById(id)
+        // Row-locked: pay and pay-batch check PROCESSING and then move money, so two requests must queue.
+        return commissionRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Commission not found: " + id));
     }
 }

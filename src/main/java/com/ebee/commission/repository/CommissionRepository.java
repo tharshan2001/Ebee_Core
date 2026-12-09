@@ -18,6 +18,10 @@ import java.util.UUID;
 @Repository
 public interface CommissionRepository extends JpaRepository<Commission, UUID> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Commission c WHERE c.id = :id")
+    Optional<Commission> findByIdForUpdate(@Param("id") UUID id);
+
     List<Commission> findByAgentId(UUID agentId);
     List<Commission> findByStatus(CommissionStatus status);
     List<Commission> findByOrderId(UUID orderId);

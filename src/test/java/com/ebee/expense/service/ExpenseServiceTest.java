@@ -160,7 +160,7 @@ class ExpenseServiceTest {
                 .amount(new BigDecimal("5000"))
                 .build();
 
-        when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(expense));
+        when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
         when(securityService.getCurrentUserId()).thenReturn(currentUserId);
         when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
 
@@ -185,7 +185,7 @@ class ExpenseServiceTest {
         UUID accountId = UUID.randomUUID();
         Expense expense = Expense.builder().id(expenseId).status(ExpenseStatus.PENDING)
                 .category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).build();
-        when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(expense));
+        when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
         when(securityService.getCurrentUserId()).thenReturn(currentUserId);
         when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
         when(expenseRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -201,7 +201,7 @@ class ExpenseServiceTest {
     void approveExpense_alreadyApproved_throws() {
         UUID expenseId = UUID.randomUUID();
         Expense expense = Expense.builder().id(expenseId).status(ExpenseStatus.APPROVED).build();
-        when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(expense));
+        when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
 
         assertThatThrownBy(() -> expenseService.approveExpense(expenseId))
                 .isInstanceOf(IllegalStateException.class)
@@ -218,7 +218,7 @@ class ExpenseServiceTest {
                 .amount(new BigDecimal("5000"))
                 .build();
 
-        when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(expense));
+        when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
         when(securityService.getCurrentUserId()).thenReturn(currentUserId);
         when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
 
@@ -237,7 +237,7 @@ class ExpenseServiceTest {
     @Test
     void getExpenseById_notFound_throws() {
         UUID id = UUID.randomUUID();
-        when(expenseRepository.findById(id)).thenReturn(Optional.empty());
+        when(expenseRepository.findByIdForUpdate(id)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> expenseService.getExpenseById(id))
                 .isInstanceOf(ResourceNotFoundException.class)

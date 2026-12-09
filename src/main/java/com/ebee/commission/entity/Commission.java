@@ -109,4 +109,9 @@ public class Commission {
             clawbackAmount = BigDecimal.ZERO;
         }
     }
+
+    /** Optimistic lock: a concurrent update of the same row fails instead of overwriting (column added in V71). */
+    @jakarta.persistence.Version
+    @Column(nullable = false)
+    private Long version;
 }

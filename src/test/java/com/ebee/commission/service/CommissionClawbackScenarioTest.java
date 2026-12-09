@@ -57,7 +57,7 @@ class CommissionClawbackScenarioTest {
         when(commissionRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(commissionRepo.findCommissionByOrderId(any())).thenAnswer(inv ->
                 commissions.stream().filter(c -> c.getOrder().getId().equals(inv.getArgument(0))).findFirst());
-        when(commissionRepo.findByIdWithDetails(any())).thenAnswer(inv ->
+        when(commissionRepo.findByIdForUpdate(any())).thenAnswer(inv ->
                 commissions.stream().filter(c -> c.getId().equals(inv.getArgument(0))).findFirst());
         when(commissionRepo.findById(any())).thenAnswer(inv ->
                 commissions.stream().filter(c -> c.getId().equals(inv.getArgument(0))).findFirst());

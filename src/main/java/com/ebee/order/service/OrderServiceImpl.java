@@ -313,8 +313,8 @@ public class OrderServiceImpl implements OrderService {
             BigDecimal originalUnitPrice = com.ebee.tax.service.TaxCalculator.forUnit(
                     quote.listPrice(), rate, ctx.pricesIncludeTax).grossUnitPrice();
             BigDecimal unitPrice = tax.grossUnitPrice();
-            BigDecimal subtotal = unitPrice.multiply(itemRequest.getQuantity());
-            BigDecimal lineTax = tax.unitTax().multiply(itemRequest.getQuantity());
+            BigDecimal subtotal = unitPrice.multiply(itemRequest.getQuantity()).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal lineTax = tax.unitTax().multiply(itemRequest.getQuantity()).setScale(2, RoundingMode.HALF_UP);
 
             OrderItem item = OrderItem.builder()
                     .order(ctx.order)
@@ -393,8 +393,8 @@ public class OrderServiceImpl implements OrderService {
             BigDecimal comboListGross = com.ebee.tax.service.TaxCalculator.forBundle(
                     comboPrice, shares, ctx.pricesIncludeTax).grossUnitPrice();
 
-            BigDecimal lineSubtotal = unitPrice.multiply(qty);
-            BigDecimal lineTax = comboTax.unitTax().multiply(qty);
+            BigDecimal lineSubtotal = unitPrice.multiply(qty).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal lineTax = comboTax.unitTax().multiply(qty).setScale(2, RoundingMode.HALF_UP);
 
             OrderItem comboItem = OrderItem.builder()
                     .order(ctx.order)

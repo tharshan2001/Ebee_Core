@@ -78,7 +78,8 @@ public class OrderSettlementService {
      */
     public Settlement cancel(Order order, RefundChoice refundChoice, boolean restoreStock, String reason) {
         // VAT on everything still kept is reversed (order.taxTotal is kept for history, like totalAmount).
-        BigDecimal reversedTax = order.getItems().stream().map(OrderItem::getRetainedTax)
+        BigDecimal reversedTax = order.getItems().stream()
+                .map(i -> i.getRetainedTax().setScale(2, java.math.RoundingMode.HALF_UP))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         postCreditNoteVat(order, order.getTotalAmount(), reversedTax);
         if (restoreStock) {
@@ -105,11 +106,11 @@ public class OrderSettlementService {
                 throw new IllegalArgumentException("Cannot return " + line.quantity() + " of "
                         + lineName(item) + ". Returnable: " + item.getReturnableQuantity());
             }
-            returnedValue = returnedValue.add(item.getUnitPrice().multiply(line.quantity()));
+            returnedValue = returnedValue.add(item.getUnitPrice().multiply(line.quantity()).setScale(2, java.math.RoundingMode.HALF_UP));
         }
         BigDecimal reversedTax = BigDecimal.ZERO;
         for (ReturnLine line : lines) {
-            reversedTax = reversedTax.add(line.item().getUnitTax().multiply(line.quantity()));
+            reversedTax = reversedTax.add(line.item().getUnitTax().multiply(line.quantity()).setScale(2, java.math.RoundingMode.HALF_UP));
         }
         restoreStock(order, lines, reason);
         for (ReturnLine line : lines) {

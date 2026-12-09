@@ -98,6 +98,18 @@ class InventoryServiceTest {
     }
 
     @Test
+    void createInventory_initialZeroStock_doesNotNotify() {
+        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(inventoryRepository.findByProductIdAndLocationId(productId, MAIN_LOCATION_ID)).thenReturn(Optional.empty());
+        when(inventoryRepository.save(any())).thenReturn(inventory);
+        when(inventoryMapper.toResponse(any())).thenReturn(dummyResponse());
+
+        inventoryService.createInventory(productId, BigDecimal.ZERO, BigDecimal.TEN);
+
+        verifyNoInteractions(inventoryAlertService);
+    }
+
+    @Test
     void createInventory_alreadyExists_throws() {
         when(productRepository.findById(productId)).thenReturn(Optional.of(product));
         when(inventoryRepository.findByProductIdAndLocationId(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));

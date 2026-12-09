@@ -417,14 +417,15 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             receivedTax = receivedTax.add(tax);
             receivedTotal = receivedTotal.add(unit.multiply(received)).add(tax);
         }
-        if (order.getPaidAmount().compareTo(receivedTotal) > 0) {
+        BigDecimal keptTotal = receivedTotal.subtract(order.getReturnedAmount());
+        if (order.getPaidAmount().compareTo(keptTotal) > 0) {
             throw new IllegalArgumentException("Paid " + order.getPaidAmount() + " is more than the "
-                    + receivedTotal + " received; record the supplier refund before closing short");
+                    + keptTotal + " kept; record the supplier refund before closing short");
         }
         order.setTotalAmount(receivedTotal);
         order.setTaxTotal(receivedTax);
         // We only owe for what arrived (the balance still reflected the original total).
-        order.setOutstandingBalance(receivedTotal.subtract(order.getPaidAmount()));
+        order.setOutstandingBalance(keptTotal.subtract(order.getPaidAmount()));
         if (order.getOutstandingBalance().signum() == 0) {
             order.setPaymentStatus(PurchasePaymentStatus.PAID);
             if (order.getPaidAt() == null) {
@@ -494,19 +495,17 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 com.ebee.tax.entity.VatEntry.SourceType.PURCHASE_RETURN, order.getId(), order.getPoNumber(),
                 returnTotal.subtract(returnTax).negate(), returnTax.negate());
 
-        order.setOutstandingBalance(order.getOutstandingBalance().subtract(returnTotal));
+        order.setReturnedAmount(order.getReturnedAmount().add(returnTotal));
         purchaseOrderPaymentService.subtractSupplierOutstandingForReturn(
                 order.getSupplier(), returnTotal, order.getId(),
                 order.getPoNumber(), "Return for PO " + order.getPoNumber());
 
-        if (order.getOutstandingBalance().compareTo(BigDecimal.ZERO) <= 0) {
-            order.setOutstandingBalance(BigDecimal.ZERO);
-            if (order.getPaymentStatus() == PurchasePaymentStatus.PAID) {
-                order.setPaidAmount(order.getPaidAmount().subtract(returnTotal));
-                if (order.getPaidAmount().compareTo(BigDecimal.ZERO) < 0) {
-                    order.setPaidAmount(BigDecimal.ZERO);
-                }
-            }
+        // What we owe is the order net of returns, less what we've paid. Paid is never wound back:
+        // if we'd already paid more than that, the supplier owes us a refund (returnedAmount shows it).
+        BigDecimal net = order.getTotalAmount().subtract(order.getReturnedAmount());
+        order.setOutstandingBalance(net.subtract(order.getPaidAmount()).max(BigDecimal.ZERO));
+        if (order.getOutstandingBalance().signum() == 0 && order.getPaidAmount().signum() > 0) {
+            order.setPaymentStatus(PurchasePaymentStatus.PAID);
         }
 
         if (allFullyReturned) {

@@ -80,6 +80,10 @@ public class PurchaseOrder {
     @Column(name = "paid_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal paidAmount = BigDecimal.ZERO;
 
+    /** Value sent back to the supplier (cost plus input VAT). totalAmount keeps the order as placed. */
+    @Column(name = "returned_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal returnedAmount = BigDecimal.ZERO;
+
     @Column(name = "outstanding_balance", nullable = false, precision = 12, scale = 2)
     private BigDecimal outstandingBalance = BigDecimal.ZERO;
 
@@ -131,6 +135,8 @@ public class PurchaseOrder {
     public void setPaymentStatus(PurchasePaymentStatus paymentStatus) { this.paymentStatus = paymentStatus; }
     public BigDecimal getPaidAmount() { return paidAmount; }
     public void setPaidAmount(BigDecimal paidAmount) { this.paidAmount = paidAmount; }
+    public BigDecimal getReturnedAmount() { return returnedAmount == null ? BigDecimal.ZERO : returnedAmount; }
+    public void setReturnedAmount(BigDecimal returnedAmount) { this.returnedAmount = returnedAmount; }
     public BigDecimal getOutstandingBalance() { return outstandingBalance; }
     public void setOutstandingBalance(BigDecimal outstandingBalance) { this.outstandingBalance = outstandingBalance; }
     public LocalDateTime getPaidAt() { return paidAt; }

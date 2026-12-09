@@ -149,8 +149,9 @@ class ExpenseServiceTest {
 
         expenseService.createExpense(request, receipt);
 
-        verify(expenseRepository).save(expenseCaptor.capture());
-        assertThat(expenseCaptor.getValue().getReceiptUrl()).isEqualTo("https://s3.url/receipt.pdf");
+        // Saved once, then again with the receipt link (the file is uploaded last).
+        verify(expenseRepository, org.mockito.Mockito.times(2)).save(expenseCaptor.capture());
+        assertThat(expense.getReceiptUrl()).isEqualTo("https://s3.url/receipt.pdf");
     }
 
     @Test

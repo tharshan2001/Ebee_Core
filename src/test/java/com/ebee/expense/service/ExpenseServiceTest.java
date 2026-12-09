@@ -47,6 +47,7 @@ class ExpenseServiceTest {
     @Mock private SecurityService securityService;
     @Mock private AuditLogService auditLogService;
     @Mock private StoragePort storagePort;
+    @Mock private com.ebee.trip.repository.TripRepository tripRepository;
 
     @org.mockito.Mock private com.ebee.finance.service.MoneyAccountService moneyAccountService;
     @InjectMocks private ExpenseService expenseService;
@@ -270,5 +271,66 @@ class ExpenseServiceTest {
                 "other@ebee.com", null, null);
 
         assertThat(expenseService.isOwner(expenseId, auth)).isFalse();
+    }
+
+    private User driverUser() {
+        return User.builder().id(UUID.randomUUID()).email("driver@ebee.com").role(RoleType.DRIVER).build();
+    }
+
+    @Test
+    void createExpense_asDriver_isAlwaysTheirOwn() {
+        User du = driverUser();
+        Driver own = Driver.builder().id(UUID.randomUUID()).build();
+        when(securityService.getCurrentUserId()).thenReturn(du.getId());
+        when(userRepository.findById(du.getId())).thenReturn(Optional.of(du));
+        when(driverRepository.findByUserId(du.getId())).thenReturn(Optional.of(own));
+        Expense saved = Expense.builder().id(UUID.randomUUID()).status(ExpenseStatus.PENDING).build();
+        when(expenseRepository.save(any())).thenReturn(saved);
+        when(expenseMapper.toResponse(saved)).thenReturn(new ExpenseResponse());
+
+        expenseService.createExpense(request, null);
+
+        verify(expenseRepository).save(expenseCaptor.capture());
+        assertThat(expenseCaptor.getValue().getDriver()).isEqualTo(own);
+    }
+
+    @Test
+    void createExpense_asDriver_cannotNameAnotherDriver() {
+        User du = driverUser();
+        when(securityService.getCurrentUserId()).thenReturn(du.getId());
+        when(userRepository.findById(du.getId())).thenReturn(Optional.of(du));
+        when(driverRepository.findByUserId(du.getId())).thenReturn(Optional.of(Driver.builder().id(UUID.randomUUID()).build()));
+        request.setDriverId(UUID.randomUUID());
+
+        assertThatThrownBy(() -> expenseService.createExpense(request, null))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("for yourself");
+        verify(expenseRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void createExpense_asDriver_cannotClaimSomeoneElsesTrip() {
+        User du = driverUser();
+        Driver own = Driver.builder().id(UUID.randomUUID()).build();
+        UUID tripId = UUID.randomUUID();
+        com.ebee.trip.entity.Trip trip = new com.ebee.trip.entity.Trip();
+        trip.setDriver(Driver.builder().id(UUID.randomUUID()).build());
+        when(securityService.getCurrentUserId()).thenReturn(du.getId());
+        when(userRepository.findById(du.getId())).thenReturn(Optional.of(du));
+        when(driverRepository.findByUserId(du.getId())).thenReturn(Optional.of(own));
+        when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+        request.setTripId(tripId);
+
+        assertThatThrownBy(() -> expenseService.createExpense(request, null))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("your own trips");
+    }
+
+    @Test
+    void createExpense_asAgent_cannotAttachADriver() {
+        when(securityService.getCurrentUserId()).thenReturn(agent.getId());
+        when(userRepository.findById(agent.getId())).thenReturn(Optional.of(agent));
+        request.setDriverId(UUID.randomUUID());
+
+        assertThatThrownBy(() -> expenseService.createExpense(request, null))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Only a driver or an admin");
     }
 }

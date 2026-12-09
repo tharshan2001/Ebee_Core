@@ -77,17 +77,19 @@ public class ExpenseService {
             throw new IllegalStateException("Distance km should only be set for MILEAGE category");
         }
 
-        if (request.getDriverId() != null) {
-            Driver driver = driverRepository.findById(request.getDriverId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", request.getDriverId()));
+        Driver driver = resolveDriver(request, currentUser);
+        if (driver != null) {
             builder.driver(driver);
         }
 
         if (request.getTripId() != null) {
             Trip trip = tripRepository.findById(request.getTripId())
                     .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", request.getTripId()));
-            if (trip.getDriver() != null && builder.build().getDriver() != null
-                    && !trip.getDriver().getId().equals(builder.build().getDriver().getId())) {
+            if (!isStaff(currentUser) && (trip.getDriver() == null || driver == null
+                    || !trip.getDriver().getId().equals(driver.getId()))) {
+                throw new IllegalStateException("You can only claim expenses for your own trips");
+            }
+            if (trip.getDriver() != null && driver != null && !trip.getDriver().getId().equals(driver.getId())) {
                 throw new IllegalStateException("Expense driver must match trip driver");
             }
             builder.trip(trip);
@@ -115,6 +117,33 @@ public class ExpenseService {
 
         log.info("Expense {} created with status {} by user {}", expense.getId(), expense.getStatus(), currentUser.getEmail());
         return expenseMapper.toResponse(expense);
+    }
+
+    private static boolean isStaff(User user) {
+        return user.getRole() == RoleType.ADMIN || user.getRole() == RoleType.SUPER_ADMIN;
+    }
+
+    /**
+     * Whose expense it is. Admins may name any driver. A driver's claim is always their own, and a
+     * different driver id is refused; anyone else (agents) cannot attach a driver at all.
+     */
+    private Driver resolveDriver(ExpenseRequest request, User currentUser) {
+        if (isStaff(currentUser)) {
+            return request.getDriverId() == null ? null : driverRepository.findById(request.getDriverId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", request.getDriverId()));
+        }
+        if (currentUser.getRole() != RoleType.DRIVER) {
+            if (request.getDriverId() != null) {
+                throw new IllegalStateException("Only a driver or an admin can attach a driver to an expense");
+            }
+            return null;
+        }
+        Driver own = driverRepository.findByUserId(currentUser.getId())
+                .orElseThrow(() -> new IllegalStateException("Your account has no driver profile"));
+        if (request.getDriverId() != null && !request.getDriverId().equals(own.getId())) {
+            throw new IllegalStateException("You can only file expenses for yourself");
+        }
+        return own;
     }
 
     @Transactional(readOnly = true)

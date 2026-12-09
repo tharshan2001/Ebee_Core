@@ -43,7 +43,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || path.startsWith("/api/auth/reset-password")
                 // Product reads are public too, but still parse the token: what they show depends on who asks.
                 || ("GET".equals(request.getMethod()) && (path.startsWith("/api/categories") || path.startsWith("/api/combos")))
-                || path.startsWith("/api/agent-applications")
+                // Only the public application form is skipped. Listing and deleting need the admin token parsed.
+                || ("POST".equals(request.getMethod()) && path.equals("/api/agent-applications"))
                 || path.startsWith("/api/whatsapp/webhook")
                 || path.startsWith("/ws")
                 || path.startsWith("/raw-ws")

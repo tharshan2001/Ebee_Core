@@ -23,11 +23,13 @@ public class OrderPdfService {
     private final OrderRepository orderRepository;
     private final PrintTemplateService printTemplateService;
     private final com.ebee.tax.service.TaxService taxService;
+    private final com.ebee.common.security.SecurityService securityService;
 
     @Transactional(readOnly = true)
     public byte[] generateInvoicePdf(UUID id) {
         Order order = orderRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
+        OrderAccess.require(order, securityService);
 
         String address = null;
         if (order.getCustomer() != null && order.getCustomer().getAddress() != null) {
@@ -90,6 +92,7 @@ public class OrderPdfService {
     public byte[] generateReceiptPdf(UUID id) {
         Order order = orderRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
+        OrderAccess.require(order, securityService);
 
         String address = null;
         if (order.getCustomer() != null && order.getCustomer().getAddress() != null) {
@@ -146,6 +149,7 @@ public class OrderPdfService {
     public byte[] generateShippingLabelPdf(UUID id) {
         Order order = orderRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
+        OrderAccess.require(order, securityService);
 
         String address = null;
         if (order.getCustomer() != null && order.getCustomer().getAddress() != null) {

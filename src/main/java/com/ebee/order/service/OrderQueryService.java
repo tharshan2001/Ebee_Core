@@ -87,6 +87,7 @@ public class OrderQueryService {
     public OrderResponse getOrderById(UUID id) {
         Order order = orderRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
+        OrderAccess.require(order, securityService);
         return orderMapper.toResponse(order);
     }
 
@@ -94,6 +95,7 @@ public class OrderQueryService {
     public OrderResponse getOrderByOrderNumber(String orderNumber) {
         Order order = orderRepository.findByOrderNumberWithDetails(orderNumber)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "orderNumber", orderNumber));
+        OrderAccess.require(order, securityService);
         return orderMapper.toResponse(order);
     }
 
@@ -117,7 +119,10 @@ public class OrderQueryService {
     @Transactional(readOnly = true)
     public List<OrderResponse> getOrdersByCustomerId(UUID customerId) {
         customerService.getCustomerById(customerId);
-        List<Order> orders = orderRepository.findByCustomerIdWithDetails(customerId);
+        // An agent sees only their own orders for the customer, not other agents' sales.
+        List<Order> orders = orderRepository.findByCustomerIdWithDetails(customerId).stream()
+                .filter(o -> OrderAccess.canAccess(o, securityService))
+                .toList();
         return orderMapper.toResponseList(orders);
     }
 

@@ -73,6 +73,7 @@ class ReturnExchangeServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(securityService.isAdmin()).thenReturn(true);
         org.springframework.test.util.ReflectionTestUtils.setField(returnExchangeService, "orderSettlementService",
                 new OrderSettlementService(inventoryService, ledgerService, customerService, securityService, org.mockito.Mockito.mock(com.ebee.tax.service.VatService.class), org.mockito.Mockito.mock(com.ebee.finance.service.MoneyAccountService.class), org.mockito.Mockito.mock(com.ebee.order.repository.OrderItemLotRepository.class)));
         adminUserId = UUID.randomUUID();
@@ -517,6 +518,7 @@ class ReturnExchangeServiceTest {
     @Test
     void getByOrderId_success() {
         ReturnExchangeRequest returnRequest = buildReturnRequest();
+        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(returnExchangeRepository.findByOrderId(order.getId())).thenReturn(Optional.of(returnRequest));
 
         ReturnExchangeResponse response = returnExchangeService.getByOrderId(order.getId());
@@ -526,6 +528,7 @@ class ReturnExchangeServiceTest {
 
     @Test
     void getByOrderId_notFound_throws() {
+        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(returnExchangeRepository.findByOrderId(order.getId())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> returnExchangeService.getByOrderId(order.getId()))

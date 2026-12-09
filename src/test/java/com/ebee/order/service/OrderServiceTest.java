@@ -120,6 +120,8 @@ class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
+        // These tests act as an admin; ownership rules for agents are covered in OrderAccessTest.
+        lenient().when(securityService.isAdmin()).thenReturn(true);
         // Normal prices, sold by the stock unit (no price groups or packs configured).
         lenient().when(pricingService.quote(any(), any(), any())).thenAnswer(inv -> {
             com.ebee.product.entity.Product p = inv.getArgument(0);

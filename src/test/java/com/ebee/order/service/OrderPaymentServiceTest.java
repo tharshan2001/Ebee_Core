@@ -72,6 +72,11 @@ class OrderPaymentServiceTest {
                 .build();
     }
 
+    @org.junit.jupiter.api.BeforeEach
+    void actAsAdmin() {
+        org.mockito.Mockito.lenient().when(securityService.isAdmin()).thenReturn(true);
+    }
+
     @Test
     void recordPayment_onUnpaidOrder_marksAsPaid() {
         Order order = unpaidOrder(new BigDecimal("2000.00"), PaymentMethod.COD);

@@ -48,6 +48,7 @@ class OrderSettlementLedgerScenarioTest {
     private com.ebee.tax.service.VatService vatService;
     private com.ebee.finance.service.MoneyAccountService moneyAccountService;
     private com.ebee.order.repository.OrderItemLotRepository lotRepository;
+    private com.ebee.order.repository.OrderReturnRepository returnRepository;
     private Customer customer;
 
     @BeforeEach
@@ -82,7 +83,8 @@ class OrderSettlementLedgerScenarioTest {
         vatService = mock(com.ebee.tax.service.VatService.class);
         moneyAccountService = mock(com.ebee.finance.service.MoneyAccountService.class);
         lotRepository = mock(com.ebee.order.repository.OrderItemLotRepository.class);
-        settlement = new OrderSettlementService(inventoryService, ledgerService, customerService, securityService, vatService, moneyAccountService, lotRepository);
+        returnRepository = mock(com.ebee.order.repository.OrderReturnRepository.class);
+        settlement = new OrderSettlementService(inventoryService, ledgerService, customerService, securityService, vatService, moneyAccountService, lotRepository, returnRepository);
     }
 
     // ── helpers ────────────────────────────────────────────────────────
@@ -208,6 +210,19 @@ class OrderSettlementLedgerScenarioTest {
         assertThat(order.getOutstandingBalance()).isEqualByComparingTo("2000");
         assertLedgerMatchesOrder(order);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PARTIALLY_PAID);
+    }
+
+    @Test
+    void partialReturn_isRecordedWithItsDate_soReportsCanShowItInTheMonthItHappened() {
+        Order order = createOrder(10, "10000");
+
+        settlement.returnLines(order, List.of(line(order, 3)), RefundChoice.REFUND, "Order return");
+
+        var saved = org.mockito.ArgumentCaptor.forClass(com.ebee.order.entity.OrderReturn.class);
+        org.mockito.Mockito.verify(returnRepository).save(saved.capture());
+        assertThat(saved.getValue().getOrderId()).isEqualTo(order.getId());
+        // 3 units at 1,000 each, no VAT on this order.
+        assertThat(saved.getValue().getNetAmount()).isEqualByComparingTo("3000");
     }
 
     @Test

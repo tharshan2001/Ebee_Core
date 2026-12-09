@@ -86,7 +86,15 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     String findMaxOrderNumberByPattern(@Param("pattern") String pattern);
 
     /** Net revenue (VAT excluded — VAT collected is owed to the government, not income). */
-    @Query("SELECT COALESCE(SUM(o.totalAmount - o.taxTotal), 0) FROM Order o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.createdAt >= :start AND o.createdAt < :end")
+    /**
+     * Item returns are taken off in the month they happen: an order's total is already net of its returns,
+     * so the returns of orders sold in the period are added back and the returns made in the period are
+     * subtracted. A closed month does not change when a later return arrives.
+     */
+    @Query("SELECT COALESCE(SUM(o.totalAmount - o.taxTotal), 0)"
+            + " + COALESCE((SELECT SUM(r.netAmount) FROM OrderReturn r WHERE r.orderId IN (SELECT o2.id FROM Order o2 WHERE o2.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o2.createdAt >= :start AND o2.createdAt < :end)), 0)"
+            + " - COALESCE((SELECT SUM(r2.netAmount) FROM OrderReturn r2 WHERE r2.createdAt >= :start AND r2.createdAt < :end AND r2.orderId IN (SELECT o3.id FROM Order o3 WHERE o3.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE'))), 0)"
+            + " FROM Order o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.createdAt >= :start AND o.createdAt < :end")
     BigDecimal sumRevenueByDateRange(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     /** Money received in the period, by the date each payment was recorded (not the date the order was placed). */

@@ -103,6 +103,15 @@ public class ExpenseController {
         return ResponseEntity.ok(ApiResponse.success("Expense approved successfully", response));
     }
 
+    @PutMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<ExpenseResponse>> cancelExpense(
+            @PathVariable UUID id,
+            @RequestParam String reason) {
+        ExpenseResponse response = expenseService.cancelExpense(id, reason);
+        return ResponseEntity.ok(ApiResponse.success("Expense cancelled and the money returned", response));
+    }
+
     @PutMapping("/{id}/reject")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<ExpenseResponse>> rejectExpense(

@@ -20,7 +20,7 @@ public class ExpenseRequest {
     @Positive(message = "Amount must be positive")
     private BigDecimal amount;
 
-    @NotNull(message = "Description is required")
+    @jakarta.validation.constraints.NotBlank(message = "Description is required")
     private String description;
 
     @NotNull(message = "Date incurred is required")

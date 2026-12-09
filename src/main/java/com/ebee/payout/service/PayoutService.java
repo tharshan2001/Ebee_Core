@@ -37,6 +37,7 @@ public class PayoutService {
     private final PayoutMapper payoutMapper;
     private final PrintTemplateService printTemplateService;
     private final SecurityService securityService;
+    private final com.ebee.audit.service.AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
     public List<PayoutResponse> getAllPayouts() {
@@ -61,7 +62,12 @@ public class PayoutService {
     public List<PayoutResponse> createBatchPayouts(List<UUID> agentIds) {
         // Take the agents' locks first: a second batch for the same agents waits here, then sees
         // these commissions as already on a payout instead of putting them on another one.
-        agentRepository.findAllByIdForUpdate(agentIds);
+        List<Agent> lockedAgents = agentRepository.findAllByIdForUpdate(agentIds);
+        if (lockedAgents.size() != new java.util.HashSet<>(agentIds).size()) {
+            List<UUID> found = lockedAgents.stream().map(Agent::getId).toList();
+            throw new ResourceNotFoundException("Agent", "id",
+                    agentIds.stream().filter(id -> !found.contains(id)).findFirst().orElse(null));
+        }
         // Only PAID commissions not already on a payout — re-running a batch used to include every
         // paid commission again and produce duplicate payouts.
         List<Commission> paidCommissions = commissionRepository.findPaidNotInPayoutForAgents(agentIds);
@@ -115,14 +121,24 @@ public class PayoutService {
             throw new IllegalStateException("Payout " + id + " is already processed");
         }
 
+        // The cash left when each commission was paid; closing a statement must not claim otherwise.
+        long notPaid = commissionRepository.findAllById(payout.getCommissionIds()).stream()
+                .filter(c -> c.getStatus() != com.ebee.commission.enums.CommissionStatus.PAID).count();
+        if (notPaid > 0) {
+            throw new IllegalStateException("Payout " + id + " includes " + notPaid
+                    + " commission(s) that are no longer paid; it cannot be closed");
+        }
         payout.setStatus(PayoutStatus.PROCESSED);
         payout.setPaidAt(LocalDateTime.now());
         payout = payoutRepository.save(payout);
+        auditLogService.record(com.ebee.audit.enums.AuditAction.UPDATE, "Payout", id,
+                "Payout statement for " + payout.getAgentName() + " closed: LKR " + payout.getTotalAmount());
 
         log.info("Payout {} processed", id);
         return payoutMapper.toResponse(payout);
     }
 
+    @Transactional(readOnly = true)
     public byte[] getPayoutPdf(UUID id) {
         Payout payout = payoutRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Payout", "id", id));
@@ -145,6 +161,18 @@ public class PayoutService {
         variables.put("totalAmount", payout.getTotalAmount());
         variables.put("createdAt", payout.getCreatedAt());
         variables.put("status", payout.getStatus().name());
+        // What the total is made of, so the agent can reconcile it.
+        List<Map<String, Object>> lines = commissionRepository.findAllById(payout.getCommissionIds()).stream()
+                .sorted(java.util.Comparator.comparing(Commission::getPaidAt,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .map(c -> {
+                    Map<String, Object> line = new java.util.LinkedHashMap<>();
+                    line.put("orderNumber", c.getOrder() != null ? c.getOrder().getOrderNumber() : "-");
+                    line.put("paidAt", c.getPaidAt());
+                    line.put("amount", c.getNetPaidAmount());
+                    return line;
+                }).toList();
+        variables.put("lines", lines);
 
         return printTemplateService.renderToPdf("payout-statement", variables);
     }

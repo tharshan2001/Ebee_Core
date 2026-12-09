@@ -38,6 +38,9 @@ public interface AccountTransactionRepository extends JpaRepository<AccountTrans
 
     boolean existsByAccountId(UUID accountId);
 
+    List<AccountTransaction> findByReferenceTypeAndReferenceIdAndDirection(String referenceType, UUID referenceId,
+                                                                           AccountTransaction.Direction direction);
+
     /** Opening-balance rows of one account (normally zero or one). */
     List<AccountTransaction> findByAccount_IdAndType(UUID accountId, AccountTransaction.Type type);
 }

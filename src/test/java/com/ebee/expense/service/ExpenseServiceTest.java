@@ -48,6 +48,7 @@ class ExpenseServiceTest {
     @Mock private AuditLogService auditLogService;
     @Mock private StoragePort storagePort;
     @Mock private com.ebee.trip.repository.TripRepository tripRepository;
+    @Mock private com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
 
     @org.mockito.Mock private com.ebee.finance.service.MoneyAccountService moneyAccountService;
     @InjectMocks private ExpenseService expenseService;
@@ -62,6 +63,7 @@ class ExpenseServiceTest {
     @BeforeEach
     void setUp() {
         currentUserId = UUID.randomUUID();
+        org.mockito.Mockito.lenient().when(moneyAccountService.defaultAccountName("EXPENSE")).thenReturn(Optional.of("Cash"));
         admin = User.builder().id(currentUserId).email("admin@ebee.com").role(RoleType.ADMIN).build();
         agent = User.builder().id(UUID.randomUUID()).email("agent@ebee.com").role(RoleType.AGENT).build();
 
@@ -332,5 +334,82 @@ class ExpenseServiceTest {
 
         assertThatThrownBy(() -> expenseService.createExpense(request, null))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("Only a driver or an admin");
+    }
+
+    @Test
+    void approveExpense_withNoAccountAnywhere_isRefused_andNothingIsSaved() {
+        UUID expenseId = UUID.randomUUID();
+        Expense expense = Expense.builder().id(expenseId).status(ExpenseStatus.PENDING)
+                .createdBy(agent).category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).build();
+        when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
+        when(securityService.getCurrentUserId()).thenReturn(currentUserId);
+        when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
+        when(expenseRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(moneyAccountService.defaultAccountName("EXPENSE")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> expenseService.approveExpense(expenseId))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("No account is set");
+        verify(moneyAccountService, org.mockito.Mockito.never()).recordMovement(any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void approveExpense_cannotApproveYourOwn() {
+        UUID expenseId = UUID.randomUUID();
+        Expense expense = Expense.builder().id(expenseId).status(ExpenseStatus.PENDING)
+                .createdBy(admin).category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).build();
+        when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
+        when(securityService.getCurrentUserId()).thenReturn(currentUserId);
+        when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> expenseService.approveExpense(expenseId))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("filed yourself");
+    }
+
+    @Test
+    void createExpense_dateInTheFuture_orInAClosedMonth_isRefused() {
+        when(securityService.getCurrentUserId()).thenReturn(currentUserId);
+        when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
+        request.setDateIncurred(LocalDate.now().plusDays(1));
+        assertThatThrownBy(() -> expenseService.createExpense(request, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("future");
+
+        LocalDate past = LocalDate.now().minusMonths(2);
+        request.setDateIncurred(past);
+        com.ebee.accounting.entity.AccountingPeriod closed = com.ebee.accounting.entity.AccountingPeriod.builder()
+                .status(com.ebee.accounting.enums.PeriodStatus.CLOSED).build();
+        when(accountingPeriodService.getPeriodByMonthAndYear(past.getMonthValue(), past.getYear()))
+                .thenReturn(Optional.of(closed));
+        assertThatThrownBy(() -> expenseService.createExpense(request, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("open month");
+        verify(expenseRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void cancelExpense_returnsTheMoney_andDropsTheExpense() {
+        UUID expenseId = UUID.randomUUID();
+        Expense expense = Expense.builder().id(expenseId).status(ExpenseStatus.APPROVED)
+                .category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).build();
+        when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
+        when(securityService.getCurrentUserId()).thenReturn(currentUserId);
+        when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
+        when(expenseRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        expenseService.cancelExpense(expenseId, "  duplicate ");
+
+        verify(moneyAccountService).reverseOutgoing(eq("EXPENSE"), eq(expenseId),
+                eq(com.ebee.finance.entity.AccountTransaction.Type.EXPENSE), anyString());
+        assertThat(expense.getStatus()).isEqualTo(ExpenseStatus.CANCELLED);
+        assertThat(expense.getRejectionReason()).isEqualTo("duplicate");
+    }
+
+    @Test
+    void cancelExpense_needsAReason_andAnApprovedExpense() {
+        UUID expenseId = UUID.randomUUID();
+        assertThatThrownBy(() -> expenseService.cancelExpense(expenseId, " "))
+                .isInstanceOf(IllegalArgumentException.class);
+        Expense pending = Expense.builder().id(expenseId).status(ExpenseStatus.PENDING).build();
+        when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(pending));
+        assertThatThrownBy(() -> expenseService.cancelExpense(expenseId, "oops"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Only an approved");
     }
 }

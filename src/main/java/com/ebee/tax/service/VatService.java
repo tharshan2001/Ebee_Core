@@ -55,9 +55,10 @@ public class VatService {
 
         BigDecimal outputTax = sales[1].add(creditNotes[1]);
         BigDecimal inputTax = purchases[1].add(purchaseReturns[1]);
+        BigDecimal paid = byType.getOrDefault(SourceType.REMITTANCE, zero)[1].negate();
         return new VatReport(from, to,
                 sales[0], sales[1], creditNotes[0], creditNotes[1], outputTax,
                 purchases[0], purchases[1], purchaseReturns[0], purchaseReturns[1], inputTax,
-                outputTax.subtract(inputTax));
+                outputTax.subtract(inputTax), paid, outputTax.subtract(inputTax).subtract(paid));
     }
 }

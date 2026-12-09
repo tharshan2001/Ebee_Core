@@ -25,7 +25,9 @@ public class VatEntry {
 
     public enum Direction { OUTPUT, INPUT }
 
-    public enum SourceType { ORDER, CREDIT_NOTE, PURCHASE_RECEIPT, PURCHASE_RETURN }
+    public enum SourceType { ORDER, CREDIT_NOTE, PURCHASE_RECEIPT, PURCHASE_RETURN,
+        /** VAT paid to the tax authority: a negative OUTPUT entry, so it lowers the VAT owed but is not output tax. */
+        REMITTANCE }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

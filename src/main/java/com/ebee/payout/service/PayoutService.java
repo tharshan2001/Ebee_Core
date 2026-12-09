@@ -59,6 +59,9 @@ public class PayoutService {
 
     @Transactional
     public List<PayoutResponse> createBatchPayouts(List<UUID> agentIds) {
+        // Take the agents' locks first: a second batch for the same agents waits here, then sees
+        // these commissions as already on a payout instead of putting them on another one.
+        agentRepository.findAllByIdForUpdate(agentIds);
         // Only PAID commissions not already on a payout — re-running a batch used to include every
         // paid commission again and produce duplicate payouts.
         List<Commission> paidCommissions = commissionRepository.findPaidNotInPayoutForAgents(agentIds);

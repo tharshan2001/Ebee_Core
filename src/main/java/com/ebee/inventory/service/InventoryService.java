@@ -341,6 +341,17 @@ public class InventoryService {
         return applyMovements(locationId, productIds, quantities, type, notes, unitCosts, lots, null, null);
     }
 
+    /**
+     * Sends goods back to a supplier. Recorded as its own movement type, and the batches bought at
+     * {@code unitCosts} (the purchase price) are the ones taken out, so average cost stays right.
+     */
+    @Transactional
+    public List<StockResponse> returnToSupplier(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
+                                                List<BigDecimal> unitCosts, List<String> notes) {
+        return applyMovements(locationId, productIds, quantities, StockMovementType.PURCHASE_RETURN, notes,
+                unitCosts, null, null, null);
+    }
+
     @Transactional
     public List<List<com.ebee.inventory.dto.LotAllocation>> deductStockWithLots(UUID locationId, List<UUID> productIds,
                                                                               List<BigDecimal> quantities, List<String> notes) {
@@ -449,7 +460,8 @@ public class InventoryService {
 
     private static boolean isOutbound(StockMovementType t) {
         return t == StockMovementType.OUT || t == StockMovementType.TRANSFER_OUT || t == StockMovementType.DAMAGE
-                || t == StockMovementType.PRODUCTION_OUT;
+                || t == StockMovementType.PRODUCTION_OUT
+                || t == StockMovementType.PURCHASE_RETURN;
     }
 
     private List<StockResponse> applyMovements(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
@@ -481,7 +493,8 @@ public class InventoryService {
                 && movementType != StockMovementType.TRANSFER_OUT && movementType != StockMovementType.TRANSFER_IN
                 && movementType != StockMovementType.OPENING
                 && movementType != StockMovementType.ADJUSTMENT && movementType != StockMovementType.DAMAGE
-                && movementType != StockMovementType.PRODUCTION_OUT && movementType != StockMovementType.PRODUCTION_IN) {
+                && movementType != StockMovementType.PRODUCTION_OUT && movementType != StockMovementType.PRODUCTION_IN
+                && movementType != StockMovementType.PURCHASE_RETURN) {
             throw new IllegalArgumentException("Unsupported batch movement: " + movementType);
         }
         boolean outbound = outboundOverride != null ? outboundOverride : isOutbound(movementType);
@@ -525,7 +538,9 @@ public class InventoryService {
             BigDecimal after = before.add(change);
 
             if (outbound) {
-                List<com.ebee.inventory.dto.LotAllocation> taken = consumeLayers(inv, qty);
+                BigDecimal preferredCost = movementType == StockMovementType.PURCHASE_RETURN && returnUnitCosts != null
+                        ? returnUnitCosts.get(i) : null;
+                List<com.ebee.inventory.dto.LotAllocation> taken = consumeLayers(inv, qty, preferredCost);
                 if (lineCostsOut != null) {
                     lineCostsOut.add(taken.stream().map(com.ebee.inventory.dto.LotAllocation::cost)
                             .reduce(BigDecimal.ZERO, BigDecimal::add));
@@ -842,6 +857,16 @@ public class InventoryService {
      * Other products: oldest received first (FIFO).
      */
     private List<com.ebee.inventory.dto.LotAllocation> consumeLayers(Inventory inventory, BigDecimal quantity) {
+        return consumeLayers(inventory, quantity, null);
+    }
+
+    /**
+     * Takes stock from the batches. With a {@code preferredCost} (a purchase return) the batches bought at
+     * that price go first, oldest first, so the goods sent back leave at the cost they came in at and the
+     * remaining batches keep their own cost; anything not covered falls back to the normal order.
+     */
+    private List<com.ebee.inventory.dto.LotAllocation> consumeLayers(Inventory inventory, BigDecimal quantity,
+                                                                     BigDecimal preferredCost) {
         List<InventoryLayer> layers = new ArrayList<>(inventoryLayerRepository
                 .findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(inventory.getId(), BigDecimal.ZERO));
         boolean byExpiry = inventory.getProduct() != null && inventory.getProduct().tracksExpiry();
@@ -850,6 +875,10 @@ public class InventoryService {
             layers.removeIf(l -> l.isExpired(today));
             layers.sort(Comparator.comparing(InventoryLayer::getExpiryDate, Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparing(InventoryLayer::getReceivedAt));
+        }
+        if (preferredCost != null) {
+            // Stable sort: matching-cost batches move to the front, keeping their existing order.
+            layers.sort(Comparator.comparing((InventoryLayer l) -> l.getUnitCost().compareTo(preferredCost) == 0 ? 0 : 1));
         }
 
         BigDecimal toConsume = quantity;

@@ -462,6 +462,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
         List<UUID> productIds = new ArrayList<>();
         List<BigDecimal> quantities = new ArrayList<>();
+        List<BigDecimal> unitCosts = new ArrayList<>();
         List<String> notes = new ArrayList<>();
         BigDecimal returnTotal = BigDecimal.ZERO;
         BigDecimal returnTax = BigDecimal.ZERO;
@@ -486,6 +487,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
             productIds.add(item.getProduct().getId());
             quantities.add(ret.returnQuantity());
+            unitCosts.add(item.getUnitPrice());
             String reason = request.reason() != null ? request.reason() : "Return to supplier";
             notes.add("PO " + order.getPoNumber() + " return - " + item.getProduct().getName() + " - " + reason);
 
@@ -499,7 +501,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         // Judge every line of the order, not only the ones in this request: lines left out may still hold stock.
         boolean allFullyReturned = order.getItems().stream().allMatch(PurchaseOrderServiceImpl::isFullyReturned);
 
-        inventoryService.recordOrderStocks(poLocationId(order), productIds, quantities, StockMovementType.OUT, notes);
+        inventoryService.returnToSupplier(poLocationId(order), productIds, quantities, unitCosts, notes);
         vatService.post(com.ebee.tax.entity.VatEntry.Direction.INPUT,
                 com.ebee.tax.entity.VatEntry.SourceType.PURCHASE_RETURN, order.getId(), order.getPoNumber(),
                 returnTotal.subtract(returnTax).negate(), returnTax.negate());

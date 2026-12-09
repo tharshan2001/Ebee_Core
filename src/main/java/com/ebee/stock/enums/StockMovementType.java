@@ -20,5 +20,7 @@ public enum StockMovementType {
     /** Ingredients used by a production run. */
     PRODUCTION_OUT,
     /** Finished goods made by a production run. */
-    PRODUCTION_IN
+    PRODUCTION_IN,
+    /** Goods sent back to a supplier. */
+    PURCHASE_RETURN
 }

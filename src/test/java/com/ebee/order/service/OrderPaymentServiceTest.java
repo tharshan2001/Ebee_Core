@@ -286,4 +286,18 @@ class OrderPaymentServiceTest {
                 .hasMessageContaining("exceeds the order's outstanding balance");
         org.assertj.core.api.Assertions.assertThat(customer.getAdvanceBalance()).isEqualByComparingTo("10000.00");
     }
+
+    @Test
+    void useAdvanceForOrder_usesTheBalanceInTheDatabase_notTheStaleLoadedOne() {
+        Order order = unpaidOrder(new BigDecimal("2000.00"), PaymentMethod.CREDIT);
+        // Loaded with 1,500, but another order has since spent it: the locked read says 100.
+        customer.setAdvanceBalance(new BigDecimal("1500.00"));
+        org.mockito.Mockito.when(customerRepository.lockAdvanceBalance(customer.getId())).thenReturn(new BigDecimal("100.00"));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        orderPaymentService.useAdvanceForOrder(order, new BigDecimal("1000.00")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Insufficient advance balance");
+        org.assertj.core.api.Assertions.assertThat(customer.getAdvanceBalance()).isEqualByComparingTo("100.00");
+    }
 }

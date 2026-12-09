@@ -97,4 +97,12 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
     @Query("SELECT c FROM Customer c LEFT JOIN FETCH c.address WHERE " + VISIBLE_TO_AGENT + " AND " + MATCHES_SEARCH)
     List<Customer> searchVisibleToAgent(@Param("search") String search, @Param("userId") UUID userId);
+
+    /**
+     * Locks the customer's row and returns the advance balance as it is in the database right now.
+     * Two orders of one customer each lock their own order row, so without this both could read the
+     * same advance and spend it twice.
+     */
+    @Query(value = "SELECT advance_balance FROM customers WHERE id = :id FOR UPDATE", nativeQuery = true)
+    java.math.BigDecimal lockAdvanceBalance(@Param("id") java.util.UUID id);
 }

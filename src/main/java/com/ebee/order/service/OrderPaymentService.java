@@ -230,6 +230,11 @@ public class OrderPaymentService {
         }
 
         Customer customer = order.getCustomer();
+        // Serialise advance spending per customer and read the balance as it is now, not as loaded earlier.
+        BigDecimal currentAdvance = customerRepository.lockAdvanceBalance(customer.getId());
+        if (currentAdvance != null) {
+            customer.setAdvanceBalance(currentAdvance);
+        }
         if (customer.getAdvanceBalance().compareTo(amount) < 0) {
             throw new IllegalArgumentException("Insufficient advance balance");
         }

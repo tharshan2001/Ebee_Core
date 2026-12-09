@@ -38,6 +38,7 @@ public class SupplierServiceImpl implements SupplierService {
     private final LedgerService ledgerService;
     private final SecurityService securityService;
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
+    private final com.ebee.purchase.service.PurchaseOrderPaymentService purchaseOrderPaymentService;
 
     public SupplierServiceImpl(SupplierRepository supplierRepository,
                                SupplierMapper supplierMapper,
@@ -45,7 +46,8 @@ public class SupplierServiceImpl implements SupplierService {
                                SupplierLedgerRepository supplierLedgerRepository,
                                LedgerService ledgerService,
                                SecurityService securityService,
-                               com.ebee.finance.service.MoneyAccountService moneyAccountService) {
+                               com.ebee.finance.service.MoneyAccountService moneyAccountService,
+                               com.ebee.purchase.service.PurchaseOrderPaymentService purchaseOrderPaymentService) {
         this.supplierRepository = supplierRepository;
         this.supplierMapper = supplierMapper;
         this.purchaseOrderRepository = purchaseOrderRepository;
@@ -53,6 +55,7 @@ public class SupplierServiceImpl implements SupplierService {
         this.ledgerService = ledgerService;
         this.securityService = securityService;
         this.moneyAccountService = moneyAccountService;
+        this.purchaseOrderPaymentService = purchaseOrderPaymentService;
     }
 
     @Override
@@ -194,18 +197,17 @@ public class SupplierServiceImpl implements SupplierService {
         BigDecimal remaining = amount;
         int settledCount = 0;
 
-        for (PurchaseOrder order : unpaidOrders) {
+        for (PurchaseOrder candidate : unpaidOrders) {
             if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
+            // Re-read under lock: a concurrent payment may have settled this PO since the list was loaded.
+            PurchaseOrder order = purchaseOrderRepository.findByIdWithItemsLocked(candidate.getId()).orElse(null);
+            if (order == null || order.getPaymentStatus() == PurchasePaymentStatus.PAID
+                    || order.getOutstandingBalance().signum() <= 0) {
+                continue;
+            }
             BigDecimal payAmount = remaining.min(order.getOutstandingBalance());
-            ledgerService.recordSupplierPayment(
-                    supplierId,
-                    order.getId(),
-                    payAmount,
-                    "Payment for PO " + order.getPoNumber() + " via " + paymentMethod,
-                    java.time.LocalDate.now(),
-                    "PO Payment: " + order.getPoNumber(),
-                    securityService.getCurrentUserId()
-            );
+            purchaseOrderPaymentService.applyToOrder(order, payAmount, paymentMethod,
+                    "Payment for PO " + order.getPoNumber() + " via " + paymentMethod);
             remaining = remaining.subtract(payAmount);
             settledCount++;
         }

@@ -118,16 +118,19 @@ public class InventoryService {
             throw new IllegalArgumentException("Inventory already exists for product: " + productId);
         }
 
+        BigDecimal quantity = initialQuantity != null ? initialQuantity : BigDecimal.ZERO;
         Inventory inventory = Inventory.builder()
                 .product(product)
                 .location(location)
-                .quantity(initialQuantity != null ? initialQuantity : BigDecimal.ZERO)
+                .quantity(quantity)
                 .reservedQuantity(BigDecimal.ZERO)
                 .reorderLevel(reorderLevel)
                 .build();
 
         Inventory saved = inventoryRepository.save(inventory);
-        inventoryAlertService.checkAndNotify(saved);
+        if (quantity.signum() > 0) {
+            inventoryAlertService.checkAndNotify(saved);
+        }
         return inventoryMapper.toResponse(saved);
     }
 

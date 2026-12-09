@@ -1,7 +1,9 @@
 package com.ebee.location.entity;
 
 import com.ebee.product.entity.Product;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -12,6 +14,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -37,6 +41,11 @@ public class StockTransferItem {
     @Column(name = "total_cost", precision = 14, scale = 4)
     private BigDecimal totalCost;
 
+    /** The batches taken on dispatch; empty for transfers dispatched before lots were tracked. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "stock_transfer_item_lots", joinColumns = @JoinColumn(name = "item_id"))
+    private List<TransferLot> lots = new ArrayList<>();
+
     protected StockTransferItem() {
     }
 
@@ -60,4 +69,5 @@ public class StockTransferItem {
     public BigDecimal getQuantity() { return quantity; }
     public BigDecimal getTotalCost() { return totalCost; }
     public void setTotalCost(BigDecimal totalCost) { this.totalCost = totalCost; }
+    public List<TransferLot> getLots() { return lots; }
 }

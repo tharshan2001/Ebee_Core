@@ -77,6 +77,22 @@ public class MoneyAccountService {
                 referenceType, referenceId, null, description, securityService.getCurrentUserId()));
     }
 
+    /**
+     * Puts back, into the account each one left, the money that went OUT for a reference (an expense
+     * that is cancelled). Returns the total returned; zero when nothing had been recorded.
+     */
+    @Transactional
+    public BigDecimal reverseOutgoing(String referenceType, UUID referenceId, Type type, String description) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (AccountTransaction t : transactionRepository
+                .findByReferenceTypeAndReferenceIdAndDirection(referenceType, referenceId, Direction.OUT)) {
+            transactionRepository.save(new AccountTransaction(t.getAccount(), LocalDate.now(), Direction.IN, t.getAmount(),
+                    type, referenceType, referenceId, null, description, securityService.getCurrentUserId()));
+            total = total.add(t.getAmount());
+        }
+        return total;
+    }
+
     /** Money going out where some account must pay it (refunds): falls back to the REFUND default. */
     @Transactional
     public AccountTransaction recordPayout(BigDecimal amount, String purpose, UUID accountId, Type type,

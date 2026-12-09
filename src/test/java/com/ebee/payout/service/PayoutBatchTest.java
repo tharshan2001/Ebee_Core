@@ -38,6 +38,7 @@ class PayoutBatchTest {
     @Mock private PayoutRepository payoutRepository;
     @Mock private com.ebee.payout.mapper.PayoutMapper payoutMapper;
     @Mock private com.ebee.common.service.PrintTemplateService printTemplateService;
+    @Mock private com.ebee.audit.service.AuditLogService auditLogService;
     @InjectMocks private PayoutService payoutService;
 
     @Test
@@ -50,6 +51,7 @@ class PayoutBatchTest {
                 .commissionAmount(new BigDecimal("300.00")).build(); // paid before V124: no paidAmount
         when(commissionRepository.findPaidNotInPayoutForAgents(List.of(agent.getId()))).thenReturn(List.of(a, legacy));
         when(agentRepository.findById(agent.getId())).thenReturn(Optional.of(agent));
+        when(agentRepository.findAllByIdForUpdate(List.of(agent.getId()))).thenReturn(List.of(agent));
         when(payoutRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         payoutService.createBatchPayouts(List.of(agent.getId()));
@@ -64,11 +66,39 @@ class PayoutBatchTest {
     @Test
     void nothingLeftToInclude_isRejected() {
         UUID agentId = UUID.randomUUID();
+        when(agentRepository.findAllByIdForUpdate(List.of(agentId))).thenReturn(List.of(Agent.builder().id(agentId).build()));
         when(commissionRepository.findPaidNotInPayoutForAgents(List.of(agentId))).thenReturn(List.of());
 
         assertThatThrownBy(() -> payoutService.createBatchPayouts(List.of(agentId)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("No paid commissions left");
+        verify(payoutRepository, never()).save(any());
+    }
+
+    @Test
+    void unknownAgentId_isRefused() {
+        UUID known = UUID.randomUUID();
+        UUID typo = UUID.randomUUID();
+        when(agentRepository.findAllByIdForUpdate(List.of(known, typo)))
+                .thenReturn(List.of(Agent.builder().id(known).build()));
+
+        assertThatThrownBy(() -> payoutService.createBatchPayouts(List.of(known, typo)))
+                .isInstanceOf(com.ebee.common.exception.ResourceNotFoundException.class);
+        verify(payoutRepository, never()).save(any());
+    }
+
+    @Test
+    void processPayout_refusesWhenACommissionIsNoLongerPaid() {
+        UUID id = UUID.randomUUID();
+        UUID c1 = UUID.randomUUID();
+        Payout payout = Payout.builder().id(id).status(com.ebee.payout.enums.PayoutStatus.PENDING)
+                .commissionIds(new java.util.ArrayList<>(List.of(c1))).build();
+        when(payoutRepository.findById(id)).thenReturn(Optional.of(payout));
+        when(commissionRepository.findAllById(payout.getCommissionIds())).thenReturn(List.of(
+                Commission.builder().id(c1).status(CommissionStatus.CANCELLED).build()));
+
+        assertThatThrownBy(() -> payoutService.processPayout(id))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("no longer paid");
         verify(payoutRepository, never()).save(any());
     }
 }

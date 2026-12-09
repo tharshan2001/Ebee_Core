@@ -50,6 +50,7 @@ public class ExpenseService {
     private final StoragePort storagePort;
     private final TripRepository tripRepository;
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
+    private final com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
 
     @Transactional
     public ExpenseResponse createExpense(ExpenseRequest request, MultipartFile receipt) {
@@ -62,10 +63,13 @@ public class ExpenseService {
                 .dateIncurred(request.getDateIncurred())
                 .createdBy(currentUser);
 
-        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+        BigDecimal amount = request.getAmount() == null ? null
+                : request.getAmount().setScale(2, java.math.RoundingMode.HALF_UP);
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalStateException("Amount must be positive for " + request.getCategory() + " category");
         }
-        builder.amount(request.getAmount());
+        builder.amount(amount);
+        requireUsableDate(request.getDateIncurred());
 
         // There is no per-km rate, so a mileage claim carries the amount entered, with the distance alongside it.
         if (request.getCategory() == ExpenseCategory.MILEAGE) {
@@ -95,7 +99,7 @@ public class ExpenseService {
             builder.trip(trip);
         }
 
-        if (currentUser.getRole() == RoleType.ADMIN) {
+        if (isStaff(currentUser)) {
             builder.status(ExpenseStatus.APPROVED);
             builder.approvedBy(currentUser);
             builder.approvedAt(LocalDateTime.now());
@@ -103,13 +107,14 @@ public class ExpenseService {
 
         Expense expense = builder.build();
 
-        if (receipt != null && !receipt.isEmpty()) {
-            expense.setReceiptUrl(storagePort.uploadFile(receipt, "expenses", currentUser.getEmail() + "_Expense"));
-        }
-
         expense = expenseRepository.save(expense);
         if (expense.getStatus() == ExpenseStatus.APPROVED) {
             payOut(expense, null);
+        }
+        // Last, so a failure above can't leave an uploaded file nobody points to.
+        if (receipt != null && !receipt.isEmpty()) {
+            expense.setReceiptUrl(storagePort.uploadFile(receipt, "expenses", currentUser.getEmail() + "_Expense"));
+            expense = expenseRepository.save(expense);
         }
 
         auditLogService.record(AuditAction.CREATE, "Expense", expense.getId(),
@@ -228,6 +233,9 @@ public class ExpenseService {
         User admin = userRepository.findById(securityService.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", securityService.getCurrentUserId()));
 
+        if (expense.getCreatedBy() != null && admin.getId().equals(expense.getCreatedBy().getId())) {
+            throw new IllegalStateException("You cannot approve an expense you filed yourself");
+        }
         expense.setStatus(ExpenseStatus.APPROVED);
         expense.setApprovedBy(admin);
         expense.setApprovedAt(LocalDateTime.now());
@@ -266,8 +274,58 @@ public class ExpenseService {
 
     /** Approved spending leaves {@code accountId}, or the default account for expenses when none is given. */
     private void payOut(Expense expense, UUID accountId) {
+        // Cash goes out of the books now: not into a closed month, and not into thin air.
+        accountingPeriodService.requireOpenCurrentPeriod("Expense");
+        if (accountId == null && moneyAccountService.defaultAccountName("EXPENSE").isEmpty()) {
+            throw new IllegalStateException(
+                    "No account is set to pay expenses from. Choose an account, or set a default EXPENSE account in Finance.");
+        }
         moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.OUT, expense.getAmount(), "EXPENSE", accountId,
                 com.ebee.finance.entity.AccountTransaction.Type.EXPENSE, "EXPENSE", expense.getId(), "Expense " + expense.getCategory());
+    }
+
+    /**
+     * Takes back an approved expense (a duplicate or a wrong amount): the money returns to the
+     * account it left, and the expense drops out of the reports.
+     */
+    @Transactional
+    public ExpenseResponse cancelExpense(UUID id, String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("A reason is required to cancel an expense");
+        }
+        Expense expense = findExpense(id);
+        if (expense.getStatus() != ExpenseStatus.APPROVED) {
+            throw new IllegalStateException("Only an approved expense can be cancelled (current: " + expense.getStatus() + ")");
+        }
+        User admin = userRepository.findById(securityService.getCurrentUserId())
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", securityService.getCurrentUserId()));
+        accountingPeriodService.requireOpenCurrentPeriod("Expense cancellation");
+        moneyAccountService.reverseOutgoing("EXPENSE", expense.getId(),
+                com.ebee.finance.entity.AccountTransaction.Type.EXPENSE, "Expense cancelled: " + reason.trim());
+        expense.setStatus(ExpenseStatus.CANCELLED);
+        expense.setRejectionReason(reason.trim());
+        expense = expenseRepository.save(expense);
+        auditLogService.record(AuditAction.UPDATE, "Expense", expense.getId(),
+                "Expense " + expense.getCategory() + " LKR " + expense.getAmount() + " cancelled by "
+                        + admin.getEmail() + ": " + reason.trim());
+        return expenseMapper.toResponse(expense);
+    }
+
+    /** Not in the future, and not in a month that has been closed. */
+    private void requireUsableDate(LocalDate date) {
+        if (date == null) {
+            return;
+        }
+        if (date.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("The expense date cannot be in the future");
+        }
+        accountingPeriodService.getPeriodByMonthAndYear(date.getMonthValue(), date.getYear())
+                .filter(p -> p.getStatus() != com.ebee.accounting.enums.PeriodStatus.OPEN)
+                .ifPresent(p -> {
+                    throw new IllegalArgumentException("The accounting period for " + date.getYear() + "-"
+                            + String.format("%02d", date.getMonthValue()) + " is " + p.getStatus()
+                            + "; use a date in an open month");
+                });
     }
 
     /** Row-locked: approve and reject check the status and then pay out, so two requests must queue. */

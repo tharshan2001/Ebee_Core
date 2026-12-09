@@ -1,5 +1,6 @@
 package com.ebee.product.service;
 
+import com.ebee.brand.service.BrandService;
 import com.ebee.category.service.CategoryService;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.service.PrintTemplateService;
@@ -49,6 +50,7 @@ public class ProductServiceImpl implements ProductService {
     private final InventoryMapper inventoryMapper;
     private final EntityManager entityManager;
     private final CategoryService categoryService;
+    private final BrandService brandService;
     private final PrintTemplateService printTemplateService;
     private final com.ebee.tax.service.TaxService taxService;
 
@@ -70,6 +72,7 @@ public class ProductServiceImpl implements ProductService {
             categoryService.requireSubCategory(request.getCategory(), sub);
         }
         validateDiscount(request);
+        request.setBrand(brandService.resolve(request.getBrand()));
 
         Product product = productMapper.toEntity(request);
         if (request.getTaxRateId() != null) {
@@ -368,7 +371,7 @@ public class ProductServiceImpl implements ProductService {
             product.setMaxDiscountValue(request.getMaxDiscountValue());
         }
         if (request.getBrand() != null) {
-            product.setBrand(request.getBrand());
+            product.setBrand(brandService.resolve(request.getBrand()));
         }
         if (request.getSubCategory() != null) {
             String sub = request.getSubCategory().isBlank() ? null : request.getSubCategory().trim();

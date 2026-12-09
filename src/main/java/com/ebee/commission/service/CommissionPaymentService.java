@@ -83,6 +83,11 @@ public class CommissionPaymentService {
         agent.setClawbackBalance(agent.getClawbackBalance().subtract(recovered));
         commission.setPaidAmount(cash);
         if (cash.signum() > 0) {
+            // Without a payout account the cash book would silently miss this payment.
+            if (moneyAccountService.defaultAccountName("COMMISSION_PAYOUT").isEmpty()) {
+                throw new IllegalStateException(
+                        "No active account is set for commission payouts. Set a default COMMISSION_PAYOUT account in Finance, then pay again.");
+            }
             ledgerService.recordAgentPayout(agent.getId(), null, cash, description, securityService.getCurrentUserId());
             moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.OUT, cash, "COMMISSION_PAYOUT", null,
                     com.ebee.finance.entity.AccountTransaction.Type.COMMISSION_PAYOUT, "COMMISSION", commission.getId(), description);
@@ -104,7 +109,12 @@ public class CommissionPaymentService {
         // One transaction: a failure rolls the whole run back (it used to be logged per item while
         // the transaction was already doomed) and ScheduledJobMonitor alerts admins.
         // Notifications are best-effort inside NotificationService and can't fail the run.
-        for (Commission c : commissions) {
+        for (Commission candidate : commissions) {
+            // Re-read under lock: it may have been rejected or cancelled since the list was loaded.
+            Commission c = commissionRepository.findByIdForUpdate(candidate.getId()).orElse(null);
+            if (c == null || c.getStatus() != CommissionStatus.APPROVED) {
+                continue;
+            }
             c.setStatus(CommissionStatus.PROCESSING);
             commissionRepository.save(c);
             commissionNotificationService.sendCommissionNotification(c, "Processing",

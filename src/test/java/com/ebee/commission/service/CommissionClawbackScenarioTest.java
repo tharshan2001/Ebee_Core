@@ -71,7 +71,7 @@ class CommissionClawbackScenarioTest {
         when(agentRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         payments = new CommissionPaymentService(commissionRepo, mapper, notifications, audit, ledgerService, security,
-                mock(com.ebee.finance.service.MoneyAccountService.class));
+                payoutAccounts());
         lifecycle = new CommissionLifecycleService(commissionRepo, mapper, notifications, payments, audit,
                 ledgerService, security, agentRepo);
 
@@ -210,5 +210,11 @@ class CommissionClawbackScenarioTest {
 
         assertThat(c.getStatus()).isEqualTo(CommissionStatus.REJECTED);
         assertThat(agentBalance()).isZero();
+    }
+
+    private static com.ebee.finance.service.MoneyAccountService payoutAccounts() {
+        var accounts = mock(com.ebee.finance.service.MoneyAccountService.class);
+        org.mockito.Mockito.when(accounts.defaultAccountName("COMMISSION_PAYOUT")).thenReturn(java.util.Optional.of("Cash"));
+        return accounts;
     }
 }

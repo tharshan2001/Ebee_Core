@@ -14,6 +14,20 @@ import java.util.UUID;
 @Repository
 public interface AccountingPeriodRepository extends JpaRepository<AccountingPeriod, UUID> {
 
+    /** Close / reopen / archive take this so they wait for in-flight postings and block new ones. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM AccountingPeriod p WHERE p.id = :id")
+    Optional<AccountingPeriod> findByIdForUpdate(@Param("id") UUID id);
+
+    /** Postings share this lock (many at once), so a close cannot slip in between the check and the write. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_READ)
+    @Query("SELECT p FROM AccountingPeriod p WHERE p.id = :id")
+    Optional<AccountingPeriod> findByIdForShare(@Param("id") UUID id);
+
+    /** Serialises creation of a missing fiscal year / period until the transaction ends. */
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(7461001) AS text)", nativeQuery = true)
+    String lockPeriodCreation();
+
     Optional<AccountingPeriod> findByMonthAndYear(Integer month, Integer year);
 
     List<AccountingPeriod> findByYear(Integer year);

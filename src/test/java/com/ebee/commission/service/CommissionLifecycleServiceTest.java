@@ -110,7 +110,7 @@ class CommissionLifecycleServiceTest {
         assertThat(commission.getStatus()).isEqualTo(CommissionStatus.REJECTED);
         assertThat(commission.getErrorMessage()).isEqualTo("Invalid documentation");
         // The calculation credit is reversed so the agent ledger no longer shows it as owed.
-        verify(ledgerService).recordAgentPayout(eq(commission.getAgent().getId()), isNull(),
+        verify(ledgerService).recordAgentCommissionReversal(eq(commission.getAgent().getId()), eq(commission.getId()),
                 argThat(a -> a.compareTo(new BigDecimal("500.00")) == 0), contains("rejected"), any());
     }
 

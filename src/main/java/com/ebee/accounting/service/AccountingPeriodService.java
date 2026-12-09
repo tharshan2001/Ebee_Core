@@ -110,11 +110,15 @@ public class AccountingPeriodService {
 
     @Transactional
     public AccountingPeriod closePeriod(UUID periodId, UUID closedBy, String reason) {
-        AccountingPeriod period = accountingPeriodRepository.findById(periodId)
+        AccountingPeriod period = accountingPeriodRepository.findByIdForUpdate(periodId)
                 .orElseThrow(() -> new IllegalArgumentException("Period not found: " + periodId));
 
         if (period.getStatus() != PeriodStatus.OPEN) {
             throw new IllegalStateException("Can only close OPEN periods");
+        }
+        if (period.getStartDate() != null && period.getStartDate().isAfter(LocalDate.now())) {
+            throw new IllegalStateException("Period " + period.getYear() + "-"
+                    + String.format("%02d", period.getMonth()) + " has not started yet and cannot be closed");
         }
 
         // Capture balance snapshot before closing
@@ -155,7 +159,9 @@ public class AccountingPeriodService {
                 .transactionType(SNAPSHOT_TYPE)
                 .debit(totalDebits)
                 .credit(totalCredits)
-                .description("Period-end snapshot: " + transactions.size() + " transactions, "
+                .description("Period-end activity snapshot (customer, supplier and agent ledgers are kept "
+                        + "separately, so debits and credits are not expected to balance): "
+                        + transactions.size() + " transactions, "
                         + "total debits=" + totalDebits + ", total credits=" + totalCredits)
                 .recordedBy(closedBy)
                 .recordedAt(LocalDateTime.now())
@@ -168,7 +174,7 @@ public class AccountingPeriodService {
 
     @Transactional
     public AccountingPeriod reopenPeriod(UUID periodId, UUID reopenedBy, String reason) {
-        AccountingPeriod period = accountingPeriodRepository.findById(periodId)
+        AccountingPeriod period = accountingPeriodRepository.findByIdForUpdate(periodId)
                 .orElseThrow(() -> new IllegalArgumentException("Period not found: " + periodId));
 
         if (period.getStatus() != PeriodStatus.CLOSED) {
@@ -188,7 +194,7 @@ public class AccountingPeriodService {
 
     @Transactional
     public AccountingPeriod archivePeriod(UUID periodId, UUID archivedBy, String reason) {
-        AccountingPeriod period = accountingPeriodRepository.findById(periodId)
+        AccountingPeriod period = accountingPeriodRepository.findByIdForUpdate(periodId)
                 .orElseThrow(() -> new IllegalArgumentException("Period not found: " + periodId));
 
         if (period.getStatus() == PeriodStatus.ARCHIVED) {
@@ -238,6 +244,8 @@ public class AccountingPeriodService {
     public AccountingPeriod requireOpenCurrentPeriod(String transactionType) {
         LocalDate today = LocalDate.now();
         AccountingPeriod period = ensurePeriod(today);
+        // Share-lock the row so a concurrent close waits for this posting to finish (and vice versa).
+        period = accountingPeriodRepository.findByIdForShare(period.getId()).orElse(period);
         if (period.getStatus() != PeriodStatus.OPEN) {
             throw new PeriodClosedException("Accounting period " + today.getYear() + "-"
                     + String.format("%02d", today.getMonthValue()) + " is " + period.getStatus()
@@ -320,6 +328,12 @@ public class AccountingPeriodService {
         int month = date.getMonthValue();
         int year = date.getYear();
         Optional<AccountingPeriod> existing = accountingPeriodRepository.findByMonthAndYear(month, year);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        // Two first postings of a month can arrive together: take a creation lock, then look again.
+        accountingPeriodRepository.lockPeriodCreation();
+        existing = accountingPeriodRepository.findByMonthAndYear(month, year);
         if (existing.isPresent()) {
             return existing.get();
         }

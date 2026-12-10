@@ -50,6 +50,8 @@ public class ExpenseService {
     private final StoragePort storagePort;
     private final TripRepository tripRepository;
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final com.ebee.notification.DriverNotifier driverNotifier;
     private final com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
 
     @Transactional
@@ -121,6 +123,7 @@ public class ExpenseService {
                 "Expense " + expense.getCategory() + " LKR " + expense.getAmount() + " created by " + currentUser.getEmail());
 
         log.info("Expense {} created with status {} by user {}", expense.getId(), expense.getStatus(), currentUser.getEmail());
+        changed(expense);
         return expenseMapper.toResponse(expense);
     }
 
@@ -248,6 +251,9 @@ public class ExpenseService {
                 "Expense " + expense.getCategory() + " LKR " + expense.getAmount() + " approved by " + admin.getEmail());
 
         log.info("Expense {} approved by {}", expense.getId(), admin.getEmail());
+        changed(expense);
+        tellDriver(expense, com.ebee.alert.enums.AlertType.EXPENSE_APPROVED, "Expense approved",
+                "Your expense of LKR " + expense.getAmount() + " was approved.");
         return expenseMapper.toResponse(expense);
     }
 
@@ -271,6 +277,10 @@ public class ExpenseService {
                         + (reason != null ? " reason: " + reason : ""));
 
         log.info("Expense {} rejected by {}", expense.getId(), admin.getEmail());
+        changed(expense);
+        tellDriver(expense, com.ebee.alert.enums.AlertType.EXPENSE_REJECTED, "Expense rejected",
+                "Your expense of LKR " + expense.getAmount() + " was rejected"
+                        + (reason == null || reason.isBlank() ? "." : ": " + reason));
         return expenseMapper.toResponse(expense);
     }
 
@@ -310,7 +320,21 @@ public class ExpenseService {
         auditLogService.record(AuditAction.UPDATE, "Expense", expense.getId(),
                 "Expense " + expense.getCategory() + " LKR " + expense.getAmount() + " cancelled by "
                         + admin.getEmail() + ": " + reason.trim());
+        changed(expense);
         return expenseMapper.toResponse(expense);
+    }
+
+    private void changed(Expense expense) {
+        eventPublisher.publishEvent(new com.ebee.expense.event.ExpenseChangedEvent(
+                expense.getId(), expense.getStatus().name()));
+    }
+
+    private void tellDriver(Expense expense, com.ebee.alert.enums.AlertType type, String title, String message) {
+        Driver driver = expense.getDriver();
+        if (driver != null) {
+            driverNotifier.notify(driver.getUser(), driver.getFcmToken(), type, title, message,
+                    expense.getId(), "EXPENSE");
+        }
     }
 
     /** Not in the future, and not in a month that has been closed. */

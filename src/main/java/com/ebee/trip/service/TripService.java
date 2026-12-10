@@ -61,6 +61,7 @@ public class TripService {
     private final DriverRepository driverRepository;
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
+    private final TripNotices tripNotices;
     private final DeliveryStateTransition deliveryStateTransition;
     private final DeliveryService deliveryService;
     private final TripOrderLifecycle tripOrderLifecycle;
@@ -121,6 +122,8 @@ public class TripService {
                 "Trip '" + trip.getName() + "' created");
 
         log.info("Trip {} created with name {}", trip.getId(), trip.getName());
+        tripNotices.assigned(trip);
+        eventPublisher.publishEvent(new TripStatusChangedEvent(this, trip, null, 0));
         return tripViews.toTripResponse(trip);
     }
 
@@ -162,6 +165,7 @@ public class TripService {
             throw new IllegalStateException("End date cannot be before start date");
         }
 
+        Driver driverBefore = trip.getDriver();
         if (request.getDriverId() != null && trip.getDriver() == null) {
             Driver driver = driverRepository.findById(request.getDriverId())
                     .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", request.getDriverId()));
@@ -189,6 +193,15 @@ public class TripService {
 
         auditLogService.record(AuditAction.UPDATE, "Trip", trip.getId(),
                 "Trip '" + trip.getName() + "' updated");
+
+        if (trip.getDriver() != null && (driverBefore == null || !trip.getDriver().getId().equals(driverBefore.getId()))) {
+            if (driverBefore != null) {
+                tripNotices.takenAway(trip, driverBefore);
+            }
+            tripNotices.assigned(trip);
+        }
+        eventPublisher.publishEvent(new TripStatusChangedEvent(
+                this, trip, trip.getStatus(), tripOrderLifecycle.getTripOrders(trip.getId()).size()));
 
         return tripViews.toTripResponse(trip);
     }
@@ -232,6 +245,7 @@ public class TripService {
 
         eventPublisher.publishEvent(new TripStatusChangedEvent(this, trip, previousStatus, orders.size()));
         eventPublisher.publishEvent(new TripOrdersChangedEvent(this, trip, List.of()));
+        tripNotices.cancelled(trip);
 
         return tripViews.toTripResponse(trip);
     }
@@ -313,6 +327,9 @@ public class TripService {
             throw new IllegalStateException("Cannot add orders to a trip without a driver");
         }
 
+        int added = 0;
+        int removed = 0;
+
         if (request.getOrderIdsToAdd() != null && !request.getOrderIdsToAdd().isEmpty()) {
             for (UUID orderId : request.getOrderIdsToAdd()) {
                 Order order = orderRepository.findById(orderId)
@@ -336,6 +353,7 @@ public class TripService {
                             + " is already on trip '" + order.getTrip().getName() + "'");
                 }
 
+                added++;
                 order.setTrip(trip);
                 order.setDeliveryAssignedTo(trip.getDriver().getUser());
                 orderRepository.save(order);
@@ -353,6 +371,7 @@ public class TripService {
                 if (order.getTrip() == null || !order.getTrip().getId().equals(tripId)) {
                     throw new IllegalStateException("Order " + order.getOrderNumber() + " is not on this trip");
                 }
+                removed++;
 
                 if (tripOrderLifecycle.isUnresolved(order)) {
                     DeliveryStatus previousDeliveryStatus = order.getDeliveryStatus();
@@ -376,6 +395,9 @@ public class TripService {
                 "Orders updated on trip '" + trip.getName() + "'");
 
         eventPublisher.publishEvent(new TripOrdersChangedEvent(this, trip, tripViews.buildOrderMarkers(trip)));
+        eventPublisher.publishEvent(new TripStatusChangedEvent(
+                this, trip, trip.getStatus(), tripOrderLifecycle.getTripOrders(trip.getId()).size()));
+        tripNotices.ordersChanged(trip, added, removed);
 
         return tripViews.toTripResponse(trip);
     }

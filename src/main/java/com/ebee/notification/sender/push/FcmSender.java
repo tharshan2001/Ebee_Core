@@ -137,8 +137,11 @@ public class FcmSender implements PushSender {
         notification.put("title", request.title());
         notification.put("body", request.body());
 
-        if (request.data() != null && !request.data().isEmpty()) {
-            ObjectNode data = inner.putObject("data");
+        // Also in the data, which is all the app is handed while it is open.
+        ObjectNode data = inner.putObject("data");
+        data.put("title", request.title());
+        data.put("message", request.body());
+        if (request.data() != null) {
             request.data().forEach(data::put);
         }
 

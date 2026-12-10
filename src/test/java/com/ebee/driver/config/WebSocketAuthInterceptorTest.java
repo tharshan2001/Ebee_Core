@@ -65,6 +65,14 @@ class WebSocketAuthInterceptorTest {
     }
 
     @Test
+    void patternsAndOtherPeoplesQueuesAreRefused() {
+        for (String destination : List.of("/topic/**", "/**", "/queue/**", "/queue/alerts-userabc")) {
+            assertThatThrownBy(() -> interceptor.preSend(subscribeMessage(destination, "DRIVER"), null))
+                    .isInstanceOf(MessageDeliveryException.class);
+        }
+    }
+
+    @Test
     void driverSubscribesToOwnTripOrders_allowed() {
         when(authorizationRegistry.getAllowedRoles("/topic/trip-orders/" + ownDriverId))
                 .thenReturn(Optional.of(java.util.Set.of(com.ebee.user.enums.RoleType.DRIVER)));

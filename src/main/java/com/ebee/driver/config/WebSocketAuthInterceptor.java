@@ -121,6 +121,13 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
         String destination = accessor.getDestination();
         if (destination == null) return;
 
+        // The broker matches patterns, so "/topic/**" would hand over every feed. Personal queues are
+        // only reachable through "/user/queue/...", which resolves to the subscriber's own.
+        if (destination.contains("*") || destination.contains("?") || destination.contains("{")
+                || destination.startsWith("/queue")) {
+            throw new MessageDeliveryException((Message<?>) null, "Insufficient privileges to subscribe to " + destination);
+        }
+
         authorizationRegistry.getAllowedRoles(destination).ifPresent(allowedRoles -> {
             if (accessor.getUser() == null) {
                 throw new MessageDeliveryException((Message<?>) null, "Authentication required for feed subscription");

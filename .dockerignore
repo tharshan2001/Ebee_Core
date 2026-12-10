@@ -16,3 +16,4 @@ application-prod.yml
 backups/
 docs/
 scripts/
+site/

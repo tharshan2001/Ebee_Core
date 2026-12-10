@@ -192,7 +192,7 @@ location /ws {
 The backend WebSocket endpoint uses `setAllowedOriginPatterns` from `APP_CORS_ALLOWED_ORIGINS`. Ensure the env var includes all frontend origins:
 
 ```
-APP_CORS_ALLOWED_ORIGINS=https://ebee.lk,https://www.ebee.lk
+APP_CORS_ALLOWED_ORIGINS=https://ebee.lk,https://www.ebee.lk,https://admin.ebee.lk
 ```
 
 ## STOMP/WebSocket Endpoints
@@ -268,3 +268,47 @@ docker compose restart nginx
 # Full redeploy
 docker compose down && docker compose up -d
 ```
+
+## Public site on ebee.lk, admin on admin.ebee.lk
+
+| Address | Serves | Folder on the server |
+|---------|--------|----------------------|
+| ebee.lk | Public site ([ebee-landing](https://github.com/tharshan2001/ebee-landing)) | `/opt/ebee-core/site/dist` |
+| admin.ebee.lk | Admin app | `/opt/ebee-core/frontend/dist` |
+
+`/api` and `/ws` work on both addresses, so the phone apps keep using `ebee.lk`.
+
+### One-time cutover
+
+Do these in order. Nothing changes for users until step 5.
+
+1. Add a DNS A record: `admin.ebee.lk` → `129.121.117.178`. Wait until `dig +short admin.ebee.lk` returns it.
+2. On the server, get the certificate (the running nginx already answers the check):
+
+   ```bash
+   cd /opt/ebee-core
+   docker compose --profile tools run --rm certbot certonly --webroot -w /var/www/certbot -d admin.ebee.lk
+   ```
+
+3. In `/opt/ebee-core/.env`, add `https://admin.ebee.lk` to `APP_CORS_ALLOWED_ORIGINS`, then `docker compose up -d --force-recreate app`.
+4. Build the public site on your machine (`npm run build` in `ebee-site`) and copy it up:
+
+   ```bash
+   ssh root@129.121.117.178 mkdir -p /opt/ebee-core/site/dist
+   scp -r out/. root@129.121.117.178:/opt/ebee-core/site/dist/
+   ```
+
+5. On the server, rebuild nginx. `nginx -s reload` is not enough: the config is baked into the image.
+
+   ```bash
+   cd /opt/ebee-core
+   git pull origin main
+   docker compose up -d --build --force-recreate --no-deps nginx
+   ```
+
+6. Check `https://ebee.lk`, `https://admin.ebee.lk` (sign in), and send one agent application.
+7. Merge the admin repository change, which builds with relative `/api` and `/ws` addresses.
+
+Staff must open `admin.ebee.lk`, sign in again, and reinstall the app if they had installed it. The public site's `sw.js` removes the old admin offline cache from their browsers.
+
+To go back, check out the previous commit and run the command in step 5 again.

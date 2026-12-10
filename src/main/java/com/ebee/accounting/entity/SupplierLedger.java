@@ -1,5 +1,7 @@
 package com.ebee.accounting.entity;
 
+import com.ebee.common.live.LiveFeed;
+import com.ebee.common.live.LiveFeedListener;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
@@ -15,6 +17,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
+@EntityListeners(LiveFeedListener.class)
 @Table(name = "supplier_ledger")
 @Getter
 @Setter
@@ -22,7 +25,13 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class SupplierLedger {
+public class SupplierLedger implements LiveFeed {
+
+    @Override
+    public String liveTopic() {
+        return "/topic/supplier-dues";
+    }
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

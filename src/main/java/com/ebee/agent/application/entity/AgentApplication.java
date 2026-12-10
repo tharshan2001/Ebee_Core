@@ -1,5 +1,7 @@
 package com.ebee.agent.application.entity;
 
+import com.ebee.common.live.LiveFeed;
+import com.ebee.common.live.LiveFeedListener;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -12,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
+@EntityListeners(LiveFeedListener.class)
 @Table(name = "agent_applications")
 @Getter
 @Setter
@@ -19,7 +22,13 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AgentApplication {
+public class AgentApplication implements LiveFeed {
+
+    @Override
+    public String liveTopic() {
+        return "/topic/agent-applications";
+    }
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

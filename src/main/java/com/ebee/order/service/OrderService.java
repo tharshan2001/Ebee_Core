@@ -13,12 +13,17 @@ import com.ebee.order.enums.PaymentStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import com.ebee.order.dto.OrderPreviewRequest;
+import com.ebee.order.dto.OrderPreviewResponse;
 import java.util.List;
 import java.util.UUID;
 
 public interface OrderService {
 
     OrderResponse createOrder(OrderRequest request);
+
+    /** Prices and stock for an order, worked out as {@link #createOrder} would, without saving anything. */
+    OrderPreviewResponse previewOrder(OrderPreviewRequest request);
 
     OrderResponse getOrderById(UUID id);
 

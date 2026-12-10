@@ -27,6 +27,8 @@ import com.ebee.product.repository.ProductRepository;
 import com.ebee.user.entity.User;
 import com.ebee.user.repository.UserRepository;
 import com.ebee.order.dto.OrderItemRequest;
+import com.ebee.order.dto.OrderPreviewRequest;
+import com.ebee.order.dto.OrderPreviewResponse;
 import com.ebee.order.dto.OrderRequest;
 import com.ebee.order.dto.OrderResponse;
 import com.ebee.order.dto.OrderSettlementRequest;
@@ -112,7 +114,7 @@ public class OrderServiceImpl implements OrderService {
         ctx.vatOn = taxSettings.isVatRegistered();
         ctx.pricesIncludeTax = taxSettings.isPricesIncludeTax();
 
-        ctx.agent = resolveAgent(request);
+        ctx.agent = resolveAgent(request.getAgentCode());
         ctx.currentUser = resolveCurrentUser();
         ctx.customer = customerService.findByPhone(request.getCustomerPhoneNumber());
         // Ship from: chosen location, else the agent's home location, else the default (L1).
@@ -165,6 +167,52 @@ public class OrderServiceImpl implements OrderService {
         return orderMapper.toResponse(savedOrder);
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public OrderPreviewResponse previewOrder(OrderPreviewRequest request) {
+        CreationContext ctx = new CreationContext();
+        ctx.preview = true;
+        var taxSettings = taxService.getSettings();
+        ctx.vatOn = taxSettings.isVatRegistered();
+        ctx.pricesIncludeTax = taxSettings.isPricesIncludeTax();
+        ctx.agent = resolveAgent(request.getAgentCode());
+        String phone = request.getCustomerPhoneNumber();
+        ctx.customer = phone == null || phone.isBlank() ? null : customerService.findByPhone(phone);
+        ctx.location = locationService.resolve(request.getLocationId(),
+                ctx.agent != null && ctx.agent.getLocation() != null ? ctx.agent.getLocation().getId() : null);
+        ctx.order = Order.builder().items(new ArrayList<>()).build();
+
+        // One item at a time, so each priced line matches its place in the request.
+        List<OrderPreviewResponse.Line> lines = new ArrayList<>();
+        for (OrderItemRequest item : request.getItems()) {
+            int next = ctx.order.getItems().size();
+            if (item.getComboId() != null) {
+                processComboItems(List.of(item), ctx);
+            } else {
+                processRegularItems(List.of(item), ctx);
+            }
+            OrderItem priced = ctx.order.getItems().get(next);
+            lines.add(new OrderPreviewResponse.Line(
+                    priced.getUnitPrice(), priced.getOriginalUnitPrice(), priced.getSubtotal()));
+        }
+        return new OrderPreviewResponse(lines, ctx.totalAmount, ctx.taxTotal, findShortages(ctx));
+    }
+
+    private List<OrderPreviewResponse.Shortage> findShortages(CreationContext ctx) {
+        Map<UUID, BigDecimal> needed = new LinkedHashMap<>();
+        for (int i = 0; i < ctx.stockProductIds.size(); i++) {
+            needed.merge(ctx.stockProductIds.get(i), ctx.stockQuantities.get(i), BigDecimal::add);
+        }
+        Map<UUID, BigDecimal> available = inventoryService.availableAt(ctx.location.getId(), needed.keySet());
+        Map<UUID, String> names = productRepository.findAllById(needed.keySet()).stream()
+                .collect(Collectors.toMap(Product::getId, Product::getName));
+        return needed.entrySet().stream()
+                .filter(e -> e.getValue().compareTo(available.getOrDefault(e.getKey(), BigDecimal.ZERO)) > 0)
+                .map(e -> new OrderPreviewResponse.Shortage(names.get(e.getKey()), e.getValue(),
+                        available.getOrDefault(e.getKey(), BigDecimal.ZERO)))
+                .toList();
+    }
+
     private static class CreationContext {
         Agent agent;
         User currentUser;
@@ -184,6 +232,8 @@ public class OrderServiceImpl implements OrderService {
         Map<UUID, BigDecimal> rateCache = new java.util.HashMap<>();
         /** Which stock rows (indexes into stockProductIds) belong to each order line. */
         Map<OrderItem, List<Integer>> lineRows = new java.util.IdentityHashMap<>();
+        /** A preview reports shortages for the whole order instead of failing on the first. */
+        boolean preview;
     }
 
     /** Which batches each saved order line took (recalls, and returns back to the same lot). */
@@ -234,11 +284,11 @@ public class OrderServiceImpl implements OrderService {
         return new ItemProcessing(regularItems, comboItems);
     }
 
-    private Agent resolveAgent(OrderRequest request) {
+    private Agent resolveAgent(String agentCode) {
         if (securityService.isAdmin()) {
-            if (request.getAgentCode() != null) {
-                Agent agent = agentRepository.findByAgentCode(request.getAgentCode())
-                        .orElseThrow(() -> new ResourceNotFoundException("Agent", "agentCode", request.getAgentCode()));
+            if (agentCode != null) {
+                Agent agent = agentRepository.findByAgentCode(agentCode)
+                        .orElseThrow(() -> new ResourceNotFoundException("Agent", "agentCode", agentCode));
                 if (!Boolean.TRUE.equals(agent.getIsActive())) {
                     throw new IllegalArgumentException("Agent is not active");
                 }
@@ -372,7 +422,9 @@ public class OrderServiceImpl implements OrderService {
                         + " - FREE " + rule.getFreeProduct().getName());
             }
 
-            inventoryService.checkStockAvailability(ctx.location.getId(), comboStockProductIds, comboStockQuantities);
+            if (!ctx.preview) {
+                inventoryService.checkStockAvailability(ctx.location.getId(), comboStockProductIds, comboStockQuantities);
+            }
             int firstRow = ctx.stockProductIds.size();
             int componentRows = combo.getItems().size();
             ctx.stockProductIds.addAll(comboStockProductIds);
@@ -502,7 +554,7 @@ public class OrderServiceImpl implements OrderService {
             initialPayment.setProofFileUrl(request.getProofFileUrl());
             initialPayment.setRecordedBy(securityService.getCurrentUserId());
             initialPayment.setRecordedByName(securityService.getCurrentUserEmail());
-            paymentRepository.save(initialPayment);
+            paymentRepository.saveAndFlush(initialPayment);  // the ledger row references it; batched inserts would reorder
 
             // Upfront money must reach the receivable ledger, otherwise a fully paid order
             // still shows as owed once outstanding is re-synced from the ledger.

@@ -4,6 +4,8 @@ import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
 import com.ebee.common.util.PaginationUtils;
 import com.ebee.common.util.SortableFields;
+import com.ebee.order.dto.OrderPreviewRequest;
+import com.ebee.order.dto.OrderPreviewResponse;
 import com.ebee.order.dto.OrderRequest;
 import com.ebee.order.dto.OrderResponse;
 import com.ebee.order.dto.OrderSettlementRequest;
@@ -46,6 +48,12 @@ public class OrderController {
         OrderResponse response = orderService.createOrder(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Order created successfully", response));
+    }
+
+    @PostMapping("/preview")
+    @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
+    public ResponseEntity<ApiResponse<OrderPreviewResponse>> previewOrder(@Valid @RequestBody OrderPreviewRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Order priced", orderService.previewOrder(request)));
     }
 
     @GetMapping("/my")

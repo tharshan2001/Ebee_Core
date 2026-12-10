@@ -46,10 +46,10 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
            countQuery = "SELECT COUNT(c) FROM Customer c")
     Page<Customer> findAll(Pageable pageable);
 
-    @Query("SELECT c FROM Customer c LEFT JOIN FETCH c.address WHERE LOWER(c.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.phoneNumber2) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.email) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.customerCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.bookNo) LIKE LOWER(CONCAT('%', :search, '%'))")
+    @Query("SELECT c FROM Customer c LEFT JOIN FETCH c.address WHERE LOWER(c.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.phoneNumber2) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(CONCAT(c.firstName, ' ', c.lastName)) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.email) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.customerCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.bookNo) LIKE LOWER(CONCAT('%', :search, '%'))")
     Page<Customer> findBySearchTerm(@Param("search") String search, Pageable pageable);
 
-    @Query("SELECT c FROM Customer c LEFT JOIN FETCH c.address WHERE LOWER(c.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.phoneNumber2) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.email) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.customerCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.bookNo) LIKE LOWER(CONCAT('%', :search, '%'))")
+    @Query("SELECT c FROM Customer c LEFT JOIN FETCH c.address WHERE LOWER(c.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.phoneNumber2) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(CONCAT(c.firstName, ' ', c.lastName)) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.email) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.customerCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.bookNo) LIKE LOWER(CONCAT('%', :search, '%'))")
     List<Customer> findBySearchTerm(@Param("search") String search);
 
     List<Customer> findByOutstandingBalanceGreaterThan(BigDecimal balance, Sort sort);
@@ -81,6 +81,7 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
             + "(SELECT 1 FROM Order o WHERE o.customer = c AND o.agent.user.id = :userId))";
     String MATCHES_SEARCH = "(LOWER(c.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.phoneNumber2) LIKE LOWER(CONCAT('%', :search, '%')) "
             + "OR LOWER(c.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.lastName) LIKE LOWER(CONCAT('%', :search, '%')) "
+            + "OR LOWER(CONCAT(c.firstName, ' ', c.lastName)) LIKE LOWER(CONCAT('%', :search, '%')) "
             + "OR LOWER(c.email) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.customerCode) LIKE LOWER(CONCAT('%', :search, '%')) "
             + "OR LOWER(c.bookNo) LIKE LOWER(CONCAT('%', :search, '%')))";
 

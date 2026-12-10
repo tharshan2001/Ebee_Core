@@ -502,7 +502,7 @@ public class OrderServiceImpl implements OrderService {
             initialPayment.setProofFileUrl(request.getProofFileUrl());
             initialPayment.setRecordedBy(securityService.getCurrentUserId());
             initialPayment.setRecordedByName(securityService.getCurrentUserEmail());
-            paymentRepository.save(initialPayment);
+            paymentRepository.saveAndFlush(initialPayment);  // the ledger row references it; batched inserts would reorder
 
             // Upfront money must reach the receivable ledger, otherwise a fully paid order
             // still shows as owed once outstanding is re-synced from the ledger.

@@ -51,10 +51,10 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
     @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user")
     Page<Agent> findAllWithUser(Pageable pageable);
 
-    @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user WHERE LOWER(a.agentCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.nicNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR a.district LIKE %:search% OR LOWER(a.user.email) LIKE LOWER(CONCAT('%', :search, '%'))")
+    @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user WHERE LOWER(a.agentCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.nicNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(CAST(a.district AS string)) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(CONCAT(a.user.firstName, ' ', a.user.lastName)) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.email) LIKE LOWER(CONCAT('%', :search, '%'))")
     Page<Agent> findBySearchTerm(@Param("search") String search, Pageable pageable);
 
-    @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user WHERE LOWER(a.agentCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.nicNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR a.district LIKE %:search% OR LOWER(a.user.email) LIKE LOWER(CONCAT('%', :search, '%'))")
+    @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user WHERE LOWER(a.agentCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.nicNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(CAST(a.district AS string)) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(CONCAT(a.user.firstName, ' ', a.user.lastName)) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.email) LIKE LOWER(CONCAT('%', :search, '%'))")
     List<Agent> findBySearchTerm(@Param("search") String search);
 
     @Query("SELECT COUNT(a) FROM Agent a WHERE a.isActive = true")

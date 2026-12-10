@@ -10,6 +10,9 @@ import com.ebee.order.dto.OrderRequest;
 import com.ebee.order.dto.OrderResponse;
 import com.ebee.order.dto.OrderSettlementRequest;
 import com.ebee.order.dto.RecordPaymentRequest;
+import com.ebee.order.dto.ReturnItemRequest;
+import com.ebee.order.dto.ReturnOrderItemRequest;
+import com.ebee.order.enums.OrderStatus;
 import com.ebee.order.enums.PaymentMethod;
 import com.ebee.order.enums.PaymentStatus;
 import com.ebee.order.enums.RefundChoice;
@@ -21,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -124,6 +128,36 @@ class CustomerDuesIntegrationTest extends RealDatabaseTest {
         assertThat(ledger.getCustomerBalance(customer.getId())).isEqualByComparingTo("0");
         assertThat(inventory.getAvailableStock(oil.getId())).isEqualByComparingTo(BigDecimal.valueOf(10));
         assertBooksAgree();
+    }
+
+    @Test
+    void collectedMoney_isLessRefunds() {
+        BigDecimal before = collectedToday();
+        OrderResponse order = codOrder(2);
+        payments.recordPayment(order.getId(), new RecordPaymentRequest(new BigDecimal("2000.00"), PaymentMethod.CASH, null, null));
+        var delivered = orderRepository.findById(order.getId()).orElseThrow();
+        delivered.setStatus(OrderStatus.DELIVERED);
+
+        orders.returnOrder(order.getId(), new ReturnOrderItemRequest(
+                List.of(new ReturnItemRequest(delivered.getItems().get(0).getId(), BigDecimal.ONE)), RefundChoice.REFUND, null));
+
+        assertThat(collectedToday().subtract(before)).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void aRefundedCancelledOrder_isNotTakenOffCollectedMoneyTwice() {
+        BigDecimal before = collectedToday();
+        OrderResponse order = codOrder(1);
+        payments.recordPayment(order.getId(), new RecordPaymentRequest(new BigDecimal("400.00"), PaymentMethod.CASH, null, null));
+
+        orders.cancelOrder(order.getId(), new OrderSettlementRequest(RefundChoice.REFUND, null));
+
+        assertThat(collectedToday().subtract(before)).isEqualByComparingTo("0");
+    }
+
+    private BigDecimal collectedToday() {
+        return orderRepository.sumCollectedRevenueByDateRange(
+                LocalDate.now().atStartOfDay(), LocalDate.now().plusDays(1).atStartOfDay());
     }
 
     @Test

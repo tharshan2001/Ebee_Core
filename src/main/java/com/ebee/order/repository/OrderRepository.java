@@ -97,8 +97,14 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             + " FROM Order o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.createdAt >= :start AND o.createdAt < :end")
     BigDecimal sumRevenueByDateRange(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
-    /** Money received in the period, by the date each payment was recorded (not the date the order was placed). */
-    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM Payment p WHERE p.createdAt >= :start AND p.createdAt < :end AND p.orderId IN (SELECT o.id FROM Order o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE'))")
+    /**
+     * Money received in the period less money refunded in it, each by the date it was recorded (not the date the
+     * order was placed). Cancelled and returned orders are left out on both sides, so a refund on one is not
+     * taken off twice. Refunds are read from the customer ledger, which has one even with no money account set up.
+     */
+    @Query("SELECT COALESCE(SUM(p.amount), 0)"
+            + " - COALESCE((SELECT SUM(l.debit) FROM CustomerLedger l WHERE l.transactionType = 'REFUND' AND l.createdAt >= :start AND l.createdAt < :end AND (l.orderId IS NULL OR l.orderId NOT IN (SELECT o2.id FROM Order o2 WHERE o2.status IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE')))), 0)"
+            + " FROM Payment p WHERE p.createdAt >= :start AND p.createdAt < :end AND p.orderId IN (SELECT o.id FROM Order o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE'))")
     BigDecimal sumCollectedRevenueByDateRange(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Query("SELECT COALESCE(SUM(o.outstandingBalance), 0) FROM Order o WHERE o.paymentStatus IN ('UNPAID', 'PARTIALLY_PAID') AND o.createdAt >= :start AND o.createdAt < :end")

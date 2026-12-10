@@ -165,7 +165,20 @@ public class OrderLifecycleService {
             throw new IllegalArgumentException("Order is already cancelled");
         }
 
-        if (order.getStatus() == OrderStatus.SHIPPED
+        // A shipped order can't be cancelled while it is out; once a failed attempt has been
+        // released (not on a trip, waiting again) the goods are back and it can.
+        boolean releasedAfterFailure = order.getStatus() == OrderStatus.SHIPPED
+                && order.getDeliveryStatus() == DeliveryStatus.PENDING
+                && order.getTrip() == null
+                && order.getFailedDeliveryAttempts() > 0;
+
+        if (order.getStatus() == OrderStatus.SHIPPED && order.getDeliveryStatus() == DeliveryStatus.PENDING
+                && order.getTrip() != null && order.getFailedDeliveryAttempts() > 0) {
+            throw new IllegalArgumentException("Remove order " + order.getOrderNumber()
+                    + " from trip '" + order.getTrip().getName() + "' before cancelling it");
+        }
+
+        if ((order.getStatus() == OrderStatus.SHIPPED && !releasedAfterFailure)
                 || order.getStatus() == OrderStatus.DELIVERED
                 || order.getStatus() == OrderStatus.RETURNED) {
             throw new IllegalArgumentException("Cannot cancel a " + order.getStatus().name().toLowerCase() + " order");
@@ -187,6 +200,9 @@ public class OrderLifecycleService {
 
         OrderStatus oldStatus = order.getStatus();
         order.setStatus(OrderStatus.CANCELLED);
+        if (releasedAfterFailure) {
+            order.setDeliveryStatus(DeliveryStatus.FAILED_PERMANENT);
+        }
         Order updatedOrder = orderRepository.save(order);
         customerRepository.save(order.getCustomer());
 

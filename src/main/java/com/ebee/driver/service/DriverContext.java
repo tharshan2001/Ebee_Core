@@ -97,7 +97,9 @@ public class DriverContext {
                 DeliveryStatus.ASSIGNED, DeliveryStatus.PICKED_UP, DeliveryStatus.IN_TRANSIT);
         long activeCount = deliveryRepository.countByDeliveryAssignedToIdAndDeliveryStatusIn(userId, activeStatuses);
         DriverAvailability newAvailability = activeCount > 0 ? DriverAvailability.ON_TRIP : DriverAvailability.AVAILABLE;
-        driverRepository.findByUserId(userId).ifPresent(d -> {
+        driverRepository.findByUserId(userId)
+                .filter(d -> d.getAvailability() != DriverAvailability.SUSPENDED)
+                .ifPresent(d -> {
             if (d.getAvailability() != newAvailability) {
                 d.setAvailability(newAvailability);
                 driverRepository.save(d);

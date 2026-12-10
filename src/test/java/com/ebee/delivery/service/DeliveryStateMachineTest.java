@@ -17,7 +17,7 @@ class DeliveryStateMachineTest {
 
     @BeforeEach
     void setUp() {
-        stateMachine = new DeliveryStateMachine();
+        stateMachine = new DeliveryStateMachine(org.mockito.Mockito.mock(com.ebee.delivery.repository.DeliveryFailureRepository.class));
     }
 
     private Order orderWithStatus(DeliveryStatus status) {

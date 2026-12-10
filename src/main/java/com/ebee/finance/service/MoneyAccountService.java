@@ -109,6 +109,42 @@ public class MoneyAccountService {
         return recordMovement(Direction.OUT, amount, purpose, chosen, type, referenceType, referenceId, description);
     }
 
+    /**
+     * Refunds a customer from the account(s) their money for this order came into, newest receipt
+     * first. Whatever no receipt covers (paid from an advance, or before receipts were recorded, or
+     * into an account since closed or already banked) goes out as {@link #recordPayout} would.
+     */
+    @Transactional
+    public void recordCustomerRefund(UUID orderId, BigDecimal amount, String fallbackPurpose, String description) {
+        Map<UUID, BigDecimal> held = new java.util.LinkedHashMap<>();
+        Map<UUID, PaymentAccount> received = new java.util.HashMap<>();
+        for (AccountTransaction receipt : transactionRepository.receiptsForOrder(orderId)) {
+            held.merge(receipt.getAccount().getId(), receipt.getAmount(), BigDecimal::add);
+            received.put(receipt.getAccount().getId(), receipt.getAccount());
+        }
+        for (AccountTransaction refunded : transactionRepository
+                .findByReferenceTypeAndReferenceIdAndDirection("ORDER", orderId, Direction.OUT)) {
+            held.computeIfPresent(refunded.getAccount().getId(), (id, sum) -> sum.subtract(refunded.getAmount()));
+        }
+
+        BigDecimal remaining = amount;
+        for (Map.Entry<UUID, BigDecimal> entry : held.entrySet()) {
+            PaymentAccount account = received.get(entry.getKey());
+            BigDecimal part = remaining.min(entry.getValue());
+            // Cheques are banked in bulk: only hand one back while the account still holds enough.
+            if (part.signum() <= 0 || !account.isActive()
+                    || (account.getType() == PaymentAccount.Type.CHEQUES_IN_HAND
+                        && balance(account.getId(), LocalDate.now()).compareTo(part) < 0)) {
+                continue;
+            }
+            recordMovement(Direction.OUT, part, null, account.getId(), Type.CUSTOMER_REFUND, "ORDER", orderId, description);
+            remaining = remaining.subtract(part);
+        }
+        if (remaining.signum() > 0) {
+            recordPayout(remaining, fallbackPurpose, null, Type.CUSTOMER_REFUND, "ORDER", orderId, description);
+        }
+    }
+
     /** The account {@link #recordMovement} would use for {@code purpose} when the caller picks none. */
     @Transactional(readOnly = true)
     public java.util.Optional<String> defaultAccountName(String purpose) {

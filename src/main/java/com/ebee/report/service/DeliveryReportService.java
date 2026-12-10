@@ -3,6 +3,8 @@ package com.ebee.report.service;
 import com.ebee.delivery.enums.DeliveryStatus;
 import com.ebee.delivery.repository.DeliveryRepository;
 import com.ebee.report.dto.*;
+import com.ebee.delivery.service.DriverDeliveryTally;
+import com.ebee.delivery.repository.DeliveryFailureRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,8 @@ import java.util.UUID;
 public class DeliveryReportService {
 
     private final DeliveryRepository deliveryRepository;
+    private final DriverDeliveryTally driverTally;
+    private final DeliveryFailureRepository failureRepository;
 
     public DeliverySummaryReport getSummary(PeriodRange range) {
         LocalDateTime start = DateUtils.toStartDateTime(range.startDate());
@@ -33,8 +37,11 @@ public class DeliveryReportService {
             long count = NumberUtils.toLong(row[1]);
             total += count;
             if ("DELIVERED".equals(status)) success += count;
-            else if ("FAILED".equals(status) || "FAILED_PERMANENT".equals(status)) fail += count;
         }
+
+        // Failures are attempts, not orders: a retried or cancelled order keeps the ones it had.
+        fail = failureRepository.countByFailedAtGreaterThanEqualAndFailedAtLessThan(start, end);
+        total += fail;
 
         double successRate = total > 0 ? (double) success / total * 100 : 0.0;
 
@@ -51,34 +58,23 @@ public class DeliveryReportService {
         LocalDateTime start = DateUtils.toStartDateTime(range.startDate());
         LocalDateTime end = DateUtils.toEndDateTime(range.endDate());
 
-        List<Object[]> results = deliveryRepository.findDeliveryStatsByDriver(start, end);
-        List<DeliveryByDriverReport> list = new ArrayList<>();
-
-        for (Object[] row : results) {
-            UUID driverId = (UUID) row[0];
-            String name = (String) row[1];
-            long total = NumberUtils.toLong(row[2]);
-            long success = NumberUtils.toLong(row[3]);
-            long fail = NumberUtils.toLong(row[4]);
-            double rate = total > 0 ? (double) success / total * 100 : 0.0;
-
-            list.add(DeliveryByDriverReport.builder()
-                    .driverId(driverId)
-                    .driverName(name != null ? name : "")
-                    .totalDeliveries(total)
-                    .successCount(success)
-                    .failCount(fail)
-                    .successRate(Math.round(rate * 100.0) / 100.0)
-                    .build());
-        }
-        return list;
+        return driverTally.byDriver(start, end).stream()
+                .map(row -> DeliveryByDriverReport.builder()
+                        .driverId(row.driverUserId())
+                        .driverName(row.name() != null ? row.name() : "")
+                        .totalDeliveries(row.total())
+                        .successCount(row.success())
+                        .failCount(row.failed())
+                        .successRate(row.successRate())
+                        .build())
+                .toList();
     }
 
     public List<DeliveryFailureReasonReport> getFailureReasons(PeriodRange range) {
         LocalDateTime start = DateUtils.toStartDateTime(range.startDate());
         LocalDateTime end = DateUtils.toEndDateTime(range.endDate());
 
-        List<Object[]> results = deliveryRepository.findFailureReasonBreakdown(start, end);
+        List<Object[]> results = failureRepository.countByReason(start, end);
         long total = results.stream().mapToLong(r -> NumberUtils.toLong(r[1])).sum();
         List<DeliveryFailureReasonReport> list = new ArrayList<>();
 

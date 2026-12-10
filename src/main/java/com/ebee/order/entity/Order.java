@@ -173,6 +173,11 @@ public class Order {
         }
     }
 
+    /** Failed delivery attempts so far; the details are in {@code delivery_failures}. */
+    @Column(name = "failed_delivery_attempts", nullable = false)
+    @Builder.Default
+    private int failedDeliveryAttempts = 0;
+
     /** Optimistic lock: a concurrent update of the same row fails instead of overwriting (column added in V71). */
     @jakarta.persistence.Version
     @Column(nullable = false)

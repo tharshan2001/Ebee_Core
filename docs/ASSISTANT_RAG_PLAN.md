@@ -48,7 +48,7 @@ English only (decided 3 December 2026); Sinhala and Tamil are out of scope.
 | 2. Stop rewording guides | Written summary and steps only | Done |
 | 3. Offer choices when unsure | Up to three "Did you mean" buttons plus chat | Done: 36 of 39 right or offered |
 | 4. Pick by intent | Kind of question counts; more phrasings | Done: 29 of 39 right (goal 32), 2 chats taken (goal 1) |
-| 5. Learn from misses | A "not what I meant" button that stores the question. Needs a decision: questions are not logged today | Not started |
+| 5. Learn from misses | A "not what I meant" button that stores the question. Only questions marked this way are stored, without the user | Done |
 
 Current figures are in `ASSISTANT.md`. The figures above in "Measured" are from before these changes.
 

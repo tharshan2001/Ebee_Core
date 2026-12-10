@@ -3,7 +3,9 @@ package com.ebee.assistant.controller;
 import com.ebee.assistant.dto.AssistantHomeResponse;
 import com.ebee.assistant.dto.AssistantReply;
 import com.ebee.assistant.dto.ChatRequest;
+import com.ebee.assistant.dto.MissedQuestionRequest;
 import com.ebee.assistant.service.AssistantService;
+import com.ebee.assistant.service.MissedQuestionService;
 import com.ebee.common.response.ApiResponse;
 import jakarta.validation.Valid;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,14 +34,25 @@ public class AssistantController {
 
     private final ObjectMapper json;
 
-    public AssistantController(AssistantService assistantService, ObjectMapper json) {
+    private final MissedQuestionService missedQuestions;
+
+    public AssistantController(AssistantService assistantService, ObjectMapper json,
+                               MissedQuestionService missedQuestions) {
         this.assistantService = assistantService;
+        this.missedQuestions = missedQuestions;
         this.json = json;
     }
 
     @GetMapping
     public ResponseEntity<ApiResponse<AssistantHomeResponse>> home() {
         return ResponseEntity.ok(ApiResponse.success("Assistant ready", assistantService.home()));
+    }
+
+    /** The "Not what I meant" button. */
+    @PostMapping("/misses")
+    public ResponseEntity<ApiResponse<Void>> missed(@Valid @RequestBody MissedQuestionRequest request) {
+        missedQuestions.record(request);
+        return ResponseEntity.ok(ApiResponse.success("Noted"));
     }
 
     @PostMapping("/chat")

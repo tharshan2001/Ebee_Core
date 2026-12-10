@@ -140,6 +140,17 @@ Rules the **code** must enforce, because a small model cannot be relied on:
 - A new admin page gets an entry in `pages.json` and at least one guide in its `related` list, so every screen
   can answer "how do I…" without falling back to free chat.
 
+## Missed questions
+
+**Not what I meant** under an answer saves the question and what was shown (no user) to
+`assistant_missed_questions`, through `POST /api/assistant/misses`. Read them with:
+
+```sql
+SELECT created_at, question, shown_kind, shown_title FROM assistant_missed_questions ORDER BY created_at DESC;
+```
+
+Add the wording people used to the right entry's `about` or `keywords`.
+
 ## Checking retrieval and routing
 
 ```

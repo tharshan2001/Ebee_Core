@@ -241,7 +241,7 @@ class ExpenseServiceTest {
     @Test
     void getExpenseById_notFound_throws() {
         UUID id = UUID.randomUUID();
-        when(expenseRepository.findByIdForUpdate(id)).thenReturn(Optional.empty());
+        when(expenseRepository.findById(id)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> expenseService.getExpenseById(id))
                 .isInstanceOf(ResourceNotFoundException.class)

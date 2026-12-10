@@ -153,7 +153,9 @@ public class ExpenseService {
 
     @Transactional(readOnly = true)
     public ExpenseResponse getExpenseById(UUID id) {
-        Expense expense = findExpense(id);
+        // Not findExpense: Postgres refuses a row lock in a read-only transaction.
+        Expense expense = expenseRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Expense", "id", id));
         return expenseMapper.toResponse(expense);
     }
 

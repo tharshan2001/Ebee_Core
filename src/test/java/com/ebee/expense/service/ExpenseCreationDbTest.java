@@ -13,6 +13,7 @@ import com.ebee.support.RealDatabaseTest;
 import com.ebee.user.enums.RoleType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -83,6 +84,17 @@ class ExpenseCreationDbTest extends RealDatabaseTest {
         expenseService.approveExpense(saved.getId());
         assertThat(movements(saved.getId())).hasSize(1);
         assertThat(moneyAccountService.balance(account, LocalDate.now())).isEqualByComparingTo("-500");
+    }
+
+    /** Outside the class transaction, so the read runs in its own read-only one as it does in the app. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void anExpenseCanBeOpened() {
+        // An agent's expense stays pending, so this committed row moves no money.
+        signInAsNewUser(RoleType.AGENT);
+        var saved = expenseService.createExpense(request(ExpenseCategory.PARKING), null);
+
+        assertThat(expenseService.getExpenseById(saved.getId()).getId()).isEqualTo(saved.getId());
     }
 
     /** A fresh, empty account set as the default for expenses, so balances are exact on any database. */

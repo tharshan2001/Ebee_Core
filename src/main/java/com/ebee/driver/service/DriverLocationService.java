@@ -4,6 +4,7 @@ import com.ebee.common.exception.RateLimitException;
 import com.ebee.driver.dto.DriverLocationResponse;
 import com.ebee.driver.dto.DriverLocationRequest;
 import com.ebee.driver.entity.Driver;
+import com.ebee.driver.enums.DriverAvailability;
 import com.ebee.driver.repository.DriverRepository;
 import com.ebee.user.service.UserLookupService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -13,11 +14,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -70,21 +74,38 @@ public class DriverLocationService {
         }
         stringRedisTemplate.opsForValue().set(rateKey, String.valueOf(System.currentTimeMillis()), 5, TimeUnit.SECONDS);
 
+        Driver driver = driverRepository.findById(driverId).orElse(null);
+        if (driver != null && driver.getAvailability() == DriverAvailability.SUSPENDED) {
+            removeLocation(driverId);
+            throw new AccessDeniedException("This driver is suspended.");
+        }
+
+        Instant received = Instant.now();
+        long age = request.ageSeconds() != null ? request.ageSeconds() : 0;
+        Instant timestamp = received.minusSeconds(Math.min(age, TimeUnit.DAYS.toSeconds(1)));
+
+        // A point held back through a signal loss must not move the driver backwards.
+        Optional<DriverLocationResponse> current = getLocation(driverId);
+        if (current.isPresent() && current.get().recordedAt().isAfter(timestamp)) {
+            return current.get();
+        }
+        if (timestamp.isBefore(received.minus(LOCATION_TTL_MINUTES, ChronoUnit.MINUTES))) {
+            return buildResponse(driverId, driverName, null, request.latitude(), request.longitude(),
+                    request.bearing(), request.speed(), request.accuracy(), timestamp, 0);
+        }
+
         String locationKey = LOCATION_KEY_PREFIX + driverId;
         String seqKey = SEQ_KEY_PREFIX + driverId;
 
         long newSeq = stringRedisTemplate.opsForValue().increment(seqKey);
         long now = System.currentTimeMillis();
 
-        String photoUrl = driverRepository.findById(driverId)
-            .map(driver -> driver.getUser().getProfilePictureUrl())
-            .orElse(null);
+        String photoUrl = driver != null ? driver.getUser().getProfilePictureUrl() : null;
 
         double newLat = request.latitude();
         double newLng = request.longitude();
         Float newBearing = request.bearing();
         Float newSpeed = request.speed();
-        Instant timestamp = Instant.now();
 
         try {
             var redisData = new RedisLocationData(
@@ -139,7 +160,8 @@ public class DriverLocationService {
             speed,
             accuracy,
             recordedAt,
-            seq
+            seq,
+            Math.max(0, Duration.between(recordedAt, Instant.now()).getSeconds())
         );
     }
 

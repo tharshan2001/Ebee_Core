@@ -12,6 +12,7 @@ import org.springframework.messaging.handler.annotation.MessageExceptionHandler;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.annotation.SendToUser;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,10 +29,20 @@ public class DriverLocationSnapshotController {
     @MessageMapping("/driver-locations/snapshot")
     @SendToUser("/queue/driver-locations-snapshot")
     public List<DriverLocationResponse> requestSnapshot(Principal principal) {
-        String email = principal != null ? principal.getName() : "anonymous";
+        // Checked here, not on the destination name, which can be spelled more than one way.
+        if (!isAdmin(principal)) {
+            log.warn("Location snapshot refused for {}", principal != null ? principal.getName() : "anonymous");
+            return List.of();
+        }
+        String email = principal.getName();
         List<DriverLocationResponse> locations = driverLocationService.getActiveLocations();
         log.info("Snapshot requested by {} — returning {} locations", email, locations.size());
         return locations;
+    }
+
+    private static boolean isAdmin(Principal principal) {
+        return principal instanceof Authentication auth && auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"));
     }
 
     @MessageMapping("/driver-locations/update")

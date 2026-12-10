@@ -158,4 +158,19 @@ class WebSocketAuthInterceptorTest {
         assertThatThrownBy(() -> interceptor.preSend(connectMessage("   "), null))
                 .isInstanceOf(MessageDeliveryException.class);
     }
+
+    @Test
+    void nothingMayBeSentStraightToAFeed() {
+        for (String destination : List.of("/topic/driver-locations", "/topic/orders", "/queue/alerts-userabc",
+                "/user/someone/queue/alerts")) {
+            StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+            accessor.setDestination(destination);
+            accessor.setUser(new UsernamePasswordAuthenticationToken(
+                    email, null, List.of(new SimpleGrantedAuthority("ROLE_DRIVER"))));
+            Message<byte[]> message = MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+
+            assertThatThrownBy(() -> interceptor.preSend(message, null))
+                    .isInstanceOf(MessageDeliveryException.class);
+        }
+    }
 }

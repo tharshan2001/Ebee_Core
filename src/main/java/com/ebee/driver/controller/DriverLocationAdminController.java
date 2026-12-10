@@ -37,14 +37,6 @@ public class DriverLocationAdminController {
                 .orElse(ResponseEntity.ok(ApiResponse.success("No location data available")));
     }
 
-    @GetMapping("/{driverId}/history")
-    public ResponseEntity<ApiResponse<DriverLocationResponse>> getDriverLocationHistory(
-            @PathVariable UUID driverId) {
-        return driverLocationService.getLocation(driverId)
-                .map(loc -> ResponseEntity.ok(ApiResponse.success("Location history retrieved", loc)))
-                .orElse(ResponseEntity.ok(ApiResponse.success("No location history available")));
-    }
-
     @PostMapping("/test-sms")
     public ResponseEntity<ApiResponse<Void>> testSms(@RequestBody Map<String, String> body) {
         String phone = body.get("phone");

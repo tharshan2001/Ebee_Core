@@ -178,8 +178,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
     /**
      * Enforce role-based authorization for STOMP SEND frames. Only drivers
-     * may send to {@code /app/driver-locations/*} destinations. Unregistered
-     * destinations pass through without restriction.
+     * may send location updates, and nothing may be sent outside {@code /app/}.
      *
      * @throws MessageDeliveryException if the sender is unauthenticated or
      *         lacks the required role
@@ -187,6 +186,11 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private void authorizeSend(StompHeaderAccessor accessor) {
         String destination = accessor.getDestination();
         if (destination == null) return;
+
+        // The broker would pass anything sent straight to /topic or /queue on to its subscribers.
+        if (!destination.startsWith("/app/")) {
+            throw new MessageDeliveryException((Message<?>) null, "Clients may only send to /app destinations");
+        }
 
         if (destination.equals("/app/driver-locations/update")) {
             if (accessor.getUser() == null) {

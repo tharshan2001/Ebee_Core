@@ -13,5 +13,6 @@ public record DriverLocationResponse(
     Float speed,
     Float accuracy,
     Instant recordedAt,
-    long seq
+    long seq,
+    long ageSeconds
 ) {}

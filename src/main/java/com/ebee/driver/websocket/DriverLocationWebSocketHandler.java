@@ -6,13 +6,14 @@ import com.ebee.driver.dto.DriverLocationRequest;
 import com.ebee.driver.entity.Driver;
 import com.ebee.driver.repository.DriverRepository;
 import com.ebee.driver.service.DriverLocationService;
+import com.ebee.user.entity.User;
 import com.ebee.user.enums.RoleType;
 import com.ebee.user.service.UserLookupService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -33,13 +34,12 @@ public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
     private final UserLookupService userLookupService;
     private final DriverRepository driverRepository;
     private final DriverLocationService driverLocationService;
-    private final SimpMessagingTemplate messagingTemplate;
     private final ObjectMapper objectMapper;
     private final AppProperties appProperties;
 
     private final Map<String, SessionInfo> sessions = new ConcurrentHashMap<>();
 
-    record SessionInfo(String email, UUID driverId) {}
+    record SessionInfo(String driverName, UUID driverId) {}
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -65,10 +65,11 @@ public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
 
         try {
             DriverLocationRequest request = objectMapper.readValue(payload, DriverLocationRequest.class);
-            var response = driverLocationService.updateLocation(info.driverId(), info.email(), request);
-            messagingTemplate.convertAndSend("/topic/driver-locations", response);
-            log.debug("Location broadcast for driver {}: ({}, {})",
+            driverLocationService.updateLocation(info.driverId(), info.driverName(), request);
+            log.debug("Location received for driver {}: ({}, {})",
                 info.driverId(), request.latitude(), request.longitude());
+        } catch (AccessDeniedException e) {
+            send(session, "ERROR:Forbidden");
         } catch (Exception e) {
             log.warn("Bad location from driver {}: {}", info.driverId(), e.getMessage());
             send(session, "ERROR:Invalid location JSON");
@@ -86,8 +87,8 @@ public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
                 return false;
             }
 
-            Optional<Driver> driverOpt = userLookupService.findByEmail(email)
-                .flatMap(user -> driverRepository.findByUserId(user.getId()));
+            Optional<User> user = userLookupService.findByEmail(email);
+            Optional<Driver> driverOpt = user.flatMap(u -> driverRepository.findByUserId(u.getId()));
 
             if (driverOpt.isEmpty()) {
                 log.warn("Raw WS auth rejected: no driver record for {}", email);
@@ -97,7 +98,8 @@ public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
             }
 
             UUID driverId = driverOpt.get().getId();
-            sessions.put(session.getId(), new SessionInfo(email, driverId));
+            sessions.put(session.getId(), new SessionInfo(
+                    user.get().getFirstName() + " " + user.get().getLastName(), driverId));
             send(session, "AUTH_OK");
             sendGpsConfig(session);
             log.info("Raw WS auth OK: session={} driverId={}", session.getId(), driverId);

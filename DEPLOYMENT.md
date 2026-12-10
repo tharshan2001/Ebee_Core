@@ -8,10 +8,13 @@ Ebee Core runs on a VPS at `129.121.117.178` using Docker Compose at `/opt/ebee-
 
 ```
 nginx (443 → reverse proxy + static files)
-  └── app (Spring Boot, port 8085)
-  └── db (PostgreSQL 16)
-  └── redis (7)
-  └── minio (S3-compatible object storage)
+  ├── ebee.lk          → public landing page (/usr/share/nginx/site)
+  ├── admin.ebee.lk    → admin app (/usr/share/nginx/html)
+  ├── app (Spring Boot, port 8085) — /api, /ws on both hosts
+  ├── db (PostgreSQL 16 + pgvector)
+  ├── redis (7)
+  ├── minio (S3-compatible object storage)
+  └── myllm-api (external container) — /llm on ebee.lk
 ```
 
 ## Repositories
@@ -21,6 +24,7 @@ nginx (443 → reverse proxy + static files)
 | Ebee_Core | https://github.com/tharshan2001/Ebee_Core | Backend (Spring Boot) + nginx config |
 | bee-driver | https://github.com/tharshan2001/bee-driver | Driver mobile app (React Native/Expo) |
 | Ebee_Admin | https://github.com/tharshan2001/Ebee_Admin | Admin web frontend |
+| ebee-landing | https://github.com/tharshan2001/ebee-landing | Public landing page (Next.js static export) |
 
 ## Environment Variables
 
@@ -75,63 +79,47 @@ docker compose up -d
 
 </details>
 
-### Switching to Test Database
+### Switching Databases
+
+Change `DB_NAME` and `DB_URL` in `/opt/ebee-core/.env`, then recreate the app. The deploy workflow uses the base
+compose file, so the value in `.env` is what survives the next deploy.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --force-recreate app
+cd /opt/ebee-core
+sed -i 's/^DB_NAME=.*/DB_NAME=ebee_test/' .env
+sed -i 's|^DB_URL=.*|DB_URL=jdbc:postgresql://db:5432/ebee_test|' .env
+docker compose up -d --force-recreate --no-deps app
+docker exec ebee-core-app-1 printenv DB_URL
 ```
 
-This overrides `DB_URL` and `POSTGRES_DB` to point at `ebee_test`.
-
-### Switching Back to Production Database
-
-```bash
-docker compose up -d --force-recreate app
-```
+For production, use `ebee_prod` in both lines. `docker-compose.test.yml` is only a one-off override and is not
+persisted across deploys.
 
 ## Deployment
 
-### 1. Backend + Nginx
+### 1. Backend (automated)
 
-```bash
-# SSH to VPS
-ssh root@129.121.117.178
+`.github/workflows/deploy.yml` runs after CI succeeds on `main`:
 
-# Pull latest code
-cd /opt/ebee-core
-git fetch origin
-git pull origin main
+- pulls `ghcr.io/tharshan2001/ebee_core:latest`
+- recreates the app with the base compose file, retries stale-name failures
+- waits for Docker `healthy` and smoke-tests `https://ebee.lk/api/products?size=1`
+- does **not** sync the VPS git checkout, `.env`, nginx config, compose files, or model files
 
-# Rebuild backend image
-docker build --pull -t ghcr.io/tharshan2001/ebee_core:latest .
+When those server-side files change, update `/opt/ebee-core` manually and rebuild the affected container.
 
-# Restart app container
-docker compose up -d --force-recreate app
+### 2. Admin frontend (automated)
 
-# Reload nginx (if nginx config changed)
-docker exec ebee-core-nginx-1 nginx -s reload
-```
+`Ebee_Admin` CI builds `dist` with `VITE_API_URL=/api` and `VITE_WS_URL=/ws`, then uploads it to
+`/opt/ebee-core/frontend/dist`. `frontend/dist` is bind-mounted into nginx, so no container restart is needed.
+The admin app must be opened at `https://admin.ebee.lk`.
 
-### 2. Admin Frontend
+### 3. Landing page (automated)
 
-```bash
-# On local machine
-cd sites/Ebee
-npm run build
+`ebee-landing` CI builds the static `out/` directory and uploads it to `/opt/ebee-core/site/dist`. nginx serves
+that folder at `https://ebee.lk`. No nginx restart is needed for a normal content deploy.
 
-# Copy to VPS
-COPYFILE_DISABLE=1 tar -cf /tmp/ebee-admin-dist.tar -C dist .
-scp /tmp/ebee-admin-dist.tar root@129.121.117.178:/tmp/
-
-# On VPS — extract to frontend/dist (volume mount)
-cd /opt/ebee-core/frontend
-rm -rf dist && mkdir dist
-cd dist && tar -xf /tmp/ebee-admin-dist.tar
-```
-
-Note: The `frontend/dist` directory is mounted into the nginx container as a volume. No container restart needed.
-
-### 3. Driver App
+### 4. Driver App
 
 ```bash
 # On local machine
@@ -143,15 +131,18 @@ cd android && ./gradlew assembleDebug
 # Install on device: adb install android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### 4. Full Sync (all services)
+### 5. Server-side full sync
 
 ```bash
 # On VPS
 cd /opt/ebee-core
 git fetch origin && git pull origin main
-docker build --pull -t ghcr.io/tharshan2001/ebee_core:latest .
-docker compose up -d --force-recreate app
-docker exec ebee-core-nginx-1 nginx -s reload
+
+# Only when nginx files or compose mounts changed — config is baked into the image
+docker compose up -d --build --force-recreate --no-deps nginx
+
+# Only when app-side server files changed
+docker compose up -d --force-recreate --no-deps app
 ```
 
 ## Important Configuration
@@ -168,9 +159,11 @@ listen 443 ssl;
 listen 443 ssl http2;
 ```
 
-After modifying nginx config on VPS, reload with:
+The nginx config is copied into the image by `nginx/Dockerfile`. After changing a config file, rebuild the
+container; `nginx -s reload` alone keeps the old config:
 ```bash
-docker exec ebee-core-nginx-1 nginx -s reload
+cd /opt/ebee-core
+docker compose up -d --build --force-recreate --no-deps nginx
 ```
 
 ### Nginx — WebSocket Proxy
@@ -192,7 +185,7 @@ location /ws {
 The backend WebSocket endpoint uses `setAllowedOriginPatterns` from `APP_CORS_ALLOWED_ORIGINS`. Ensure the env var includes all frontend origins:
 
 ```
-APP_CORS_ALLOWED_ORIGINS=https://ebee.lk,https://www.ebee.lk,https://admin.ebee.lk
+APP_CORS_ALLOWED_ORIGINS=https://ebee.lk,https://www.ebee.lk,https://admin.ebee.lk,https://catalog.ebee.lk
 ```
 
 ## STOMP/WebSocket Endpoints
@@ -276,29 +269,37 @@ docker compose down && docker compose up -d
 | ebee.lk | Public site ([ebee-landing](https://github.com/tharshan2001/ebee-landing)) | `/opt/ebee-core/site/dist` |
 | admin.ebee.lk | Admin app | `/opt/ebee-core/frontend/dist` |
 
-`/api` and `/ws` work on both addresses, so the phone apps keep using `ebee.lk`.
+`/api` and `/ws` work on both addresses, so the phone apps keep using `ebee.lk`. `/llm` is also exposed on
+`ebee.lk` through the nginx → `myllm-api` proxy.
 
-### One-time cutover
+### Cutover status
 
-Do these in order. Nothing changes for users until step 5.
+DNS for `admin.ebee.lk` points at `129.121.117.178`. The one-time cutover requires:
 
-1. Add a DNS A record: `admin.ebee.lk` → `129.121.117.178`. Wait until `dig +short admin.ebee.lk` returns it.
-2. On the server, get the certificate (the running nginx already answers the check):
+1. Issue the `admin.ebee.lk` certificate (nginx must already be able to answer the webroot check):
 
    ```bash
    cd /opt/ebee-core
    docker compose --profile tools run --rm certbot certonly --webroot -w /var/www/certbot -d admin.ebee.lk
    ```
 
-3. In `/opt/ebee-core/.env`, add `https://admin.ebee.lk` to `APP_CORS_ALLOWED_ORIGINS`, then `docker compose up -d --force-recreate app`.
-4. Build the public site on your machine (`npm run build` in `ebee-site`) and copy it up:
+2. In `/opt/ebee-core/.env`, include `https://admin.ebee.lk` in `APP_CORS_ALLOWED_ORIGINS`, then recreate the app:
 
    ```bash
+   docker compose up -d --force-recreate --no-deps app
+   ```
+
+3. Build and upload the landing page (or let `ebee-landing` CI do it):
+
+   ```bash
+   cd ebee-site
+   npm ci && npm run build
    ssh root@129.121.117.178 mkdir -p /opt/ebee-core/site/dist
    scp -r out/. root@129.121.117.178:/opt/ebee-core/site/dist/
    ```
 
-5. On the server, rebuild nginx. `nginx -s reload` is not enough: the config is baked into the image.
+4. On the server, update the checkout and rebuild nginx. `nginx -s reload` is not enough because the config is
+   baked into the image:
 
    ```bash
    cd /opt/ebee-core
@@ -306,9 +307,10 @@ Do these in order. Nothing changes for users until step 5.
    docker compose up -d --build --force-recreate --no-deps nginx
    ```
 
-6. Check `https://ebee.lk`, `https://admin.ebee.lk` (sign in), and send one agent application.
-7. Merge the admin repository change, which builds with relative `/api` and `/ws` addresses.
+5. Verify `https://ebee.lk` (landing page), `https://admin.ebee.lk` (sign in), both `/api/products?size=1`
+   endpoints, and `https://ebee.lk/llm/health`.
 
-Staff must open `admin.ebee.lk`, sign in again, and reinstall the app if they had installed it. The public site's `sw.js` removes the old admin offline cache from their browsers.
+Staff must open `admin.ebee.lk`, sign in again, and reinstall the app if they had installed it. The public site's
+`sw.js` removes the old admin offline cache from browsers that used `ebee.lk` before.
 
-To go back, check out the previous commit and run the command in step 5 again.
+To roll back nginx, check out the previous backend commit and repeat the nginx rebuild command.

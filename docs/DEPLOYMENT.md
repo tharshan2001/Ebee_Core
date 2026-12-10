@@ -1,9 +1,9 @@
 # Deployment Guide
 
 ## VPS Information
-- **IP**: (Ask user)
-- **SSH**: `ssh root@<VPS_IP>` (password: (Ask user))
-- **Location**: `/opt/ebee-core` (backend), `/opt/Ebee` (frontend)
+- **IP**: `129.121.117.178`
+- **SSH**: `ssh root@129.121.117.178`
+- **Location**: `/opt/ebee-core` (backend + nginx), `/opt/ebee-core/frontend/dist` (admin), `/opt/ebee-core/site/dist` (landing)
 
 ## Services
 | Service | Container | Port |
@@ -13,6 +13,9 @@
 | db | ebee-core-db | 5432 |
 | redis | ebee-core-redis | 6379 |
 | minio | ebee-core-minio | 9000, 9001 |
+| myllm-api | external container | 8080 (via `/llm`) |
+
+`ebee.lk` serves the landing page, `admin.ebee.lk` serves the admin app, and `/api` + `/ws` work on both.
 
 ## Database
 
@@ -57,49 +60,55 @@ GitHub Actions deploy (`.github/workflows/deploy.yml`) runs after CI succeeds on
 - waits for Docker health and smoke-tests `https://ebee.lk/api/products?size=1`
 - does **not** sync `/opt/ebee-core` git state, `.env`, compose files, or model files; do those manually when they change
 
-The frontend deploys from its own repo (`tharshan2001/Ebee_Admin`) on every push to `main`: CI builds `dist`, then uploads it to `/opt/ebee-core/frontend/dist`. The manual frontend commands below are a fallback.
+The admin frontend deploys from `tharshan2001/Ebee_Admin` on every push to `main`: CI builds with relative
+`/api` + `/ws`, then uploads `dist` to `/opt/ebee-core/frontend/dist`. The landing page deploys from
+`tharshan2001/ebee-landing`: CI builds the static export and uploads `out` to `/opt/ebee-core/site/dist`.
+
+Nginx config is baked into the image. When `nginx/` or compose mounts change, rebuild it manually:
+
+```bash
+cd /opt/ebee-core
+git pull --ff-only origin main
+docker compose up -d --build --force-recreate --no-deps nginx
+```
 
 If deploy fails, check the GitHub Actions Deploy run, then on VPS: `docker compose ps`, `docker compose logs --tail=100 app`.
 
 ## Deployment Commands
 
-### Full Deployment (Backend + Frontend)
+### Full Sync
+Backend deploys automatically after CI. For a manual server-side sync:
 ```bash
-# 1. Backend - Pull, Build & Restart
-cd /opt/ebee-core && git pull origin main && docker compose build app && docker compose up -d app
-
-# 2. Frontend - Pull, set production URLs BEFORE build, build & deploy
-cd /opt/Ebee
+cd /opt/ebee-core
 git pull --ff-only origin main
-printf 'VITE_API_URL=https://ebee.lk/api\nVITE_WS_URL=https://ebee.lk/ws\n' > .env
-npm install
-npm run build
-rm -rf /opt/ebee-core/frontend/dist && cp -r /opt/Ebee/dist /opt/ebee-core/frontend/
-
-# 3. Restart Nginx
-cd /opt/ebee-core && docker compose stop nginx && docker compose rm -f nginx && docker compose up -d
+docker compose up -d --force-recreate --no-deps app
+docker compose up -d --build --force-recreate --no-deps nginx
 ```
-
-`git stash` must not be used for frontend pulls: `/opt/Ebee/.env` is tracked and locally modified with production
-URLs. If `git pull --ff-only` fails because upstream changed `.env`, review the diff before merging.
 
 ### Backend Only
 ```bash
 cd /opt/ebee-core
-git pull origin main
-docker compose build app
+git pull --ff-only origin main
 docker compose up -d --force-recreate --no-deps app
 ```
 
 ### Frontend Only
+The admin deploys automatically from `Ebee_Admin`. Manual fallback:
 ```bash
-cd /opt/Ebee
+cd /Users/antonabitharshan/sites/Ebee
 git pull --ff-only origin main
-printf 'VITE_API_URL=https://ebee.lk/api\nVITE_WS_URL=https://ebee.lk/ws\n' > .env
-npm install
+npm ci
 npm run build
-rm -rf /opt/ebee-core/frontend/dist && cp -r /opt/Ebee/dist /opt/ebee-core/frontend/
-cd /opt/ebee-core && docker compose stop nginx && docker compose rm -f nginx && docker compose up -d
+rsync -a --delete dist/ root@129.121.117.178:/opt/ebee-core/frontend/dist/
+```
+
+The landing page deploys automatically from `ebee-landing`. Manual fallback:
+```bash
+cd /Users/antonabitharshan/sites/ebee-site
+git pull --ff-only origin main
+npm ci
+npm run build
+rsync -a --delete out/ root@129.121.117.178:/opt/ebee-core/site/dist/
 ```
 
 ### Restart All Services
@@ -124,11 +133,13 @@ DRIVER_GPS_MIN_ACCURACY=10
 ```
 Note: Other secrets are stored in the existing .env file.
 
-### Frontend (.env at /opt/Ebee/.env)
+### Frontend build
 ```
-VITE_API_URL=https://ebee.lk/api
-VITE_WS_URL=https://ebee.lk/ws
+VITE_API_URL=/api
+VITE_WS_URL=/ws
 ```
+The admin CI sets these automatically. Relative addresses keep the admin app on `admin.ebee.lk` without CORS
+problems.
 
 ## Troubleshooting
 
@@ -149,9 +160,10 @@ docker inspect -f '{{.State.Health.Status}}' ebee-core-app-1
 
 ### Nginx Empty/403 Error
 ```bash
-docker exec ebee-core-nginx-1 ls -la /usr/share/nginx/html/
-# If empty:
-docker compose stop nginx && docker compose rm -f nginx && docker compose up -d
+docker exec ebee-core-nginx-1 ls -la /usr/share/nginx/html/   # admin
+docker exec ebee-core-nginx-1 ls -la /usr/share/nginx/site/    # landing
+# If either is empty, redeploy that frontend. If config is stale:
+cd /opt/ebee-core && docker compose up -d --build --force-recreate --no-deps nginx
 ```
 
 ### Build Fails (Test Compilation)
@@ -177,10 +189,14 @@ docker compose logs app --tail 30
 # Check nginx logs
 docker compose logs nginx --tail 30
 
-# Test API
-curl -s -o /dev/null -w '%{http_code}' https://ebee.lk/api/profile
+# Test API and both frontends
+curl -s -o /dev/null -w '%{http_code}' https://ebee.lk/api/products?size=1
+curl -s -o /dev/null -w '%{http_code}' https://ebee.lk/
+curl -s -o /dev/null -w '%{http_code}' https://admin.ebee.lk/
+curl -s -o /dev/null -w '%{http_code}' https://ebee.lk/llm/health
 ```
 
 ## Git Branches
 - **Backend**: `main` at `/opt/ebee-core`
-- **Frontend**: `main` at `/opt/Ebee`
+- **Admin**: `main` in `tharshan2001/Ebee_Admin`
+- **Landing**: `main` in `tharshan2001/ebee-landing`

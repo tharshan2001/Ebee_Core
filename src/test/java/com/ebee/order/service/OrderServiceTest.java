@@ -490,6 +490,31 @@ class OrderServiceTest {
         assertThat(saved.getPaidAt()).isNotNull();
     }
 
+    @Test
+    void previewOrder_pricesEachLineAndAddsUpStockAcrossRepeatedLines() {
+        OrderItemRequest line = orderRequest.getItems().get(0); // 2 × Product One
+        com.ebee.order.dto.OrderPreviewRequest request = new com.ebee.order.dto.OrderPreviewRequest();
+        request.setAgentCode("JF-008");
+        request.setItems(List.of(line, line));
+        when(agentRepository.findByAgentCode("JF-008")).thenReturn(java.util.Optional.of(agent));
+        when(productRepository.findByItemCodeIn(List.of("PROD-001"))).thenReturn(List.of(product1));
+        when(productRepository.findAllById(any())).thenReturn(List.of(product1));
+        when(inventoryService.availableAt(any(), any()))
+                .thenReturn(java.util.Map.of(product1.getId(), new BigDecimal("3")));
+
+        var preview = orderService.previewOrder(request);
+
+        assertThat(preview.total()).isEqualByComparingTo("10000.00");
+        assertThat(preview.lines()).hasSize(2);
+        assertThat(preview.lines().get(0).subtotal()).isEqualByComparingTo("5000.00");
+        assertThat(preview.shortages()).singleElement().satisfies(s -> {
+            assertThat(s.productName()).isEqualTo("Product One");
+            assertThat(s.requested()).isEqualByComparingTo("4");
+            assertThat(s.available()).isEqualByComparingTo("3");
+        });
+        verify(orderRepository, never()).save(any());
+    }
+
     private UUID vatOn(boolean pricesIncludeTax) {
         com.ebee.tax.entity.BusinessSettings s = new com.ebee.tax.entity.BusinessSettings();
         s.setVatRegistered(true);

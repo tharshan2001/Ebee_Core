@@ -155,10 +155,9 @@ class OrderSettlementLedgerScenarioTest {
         var result = settlement.cancel(order, RefundChoice.REFUND, true, "Order cancelled");
 
         assertThat(result.refunded()).isEqualByComparingTo("10000");
-        // Cash leaves the account the order was paid through (the payout falls back to REFUND default).
-        verify(moneyAccountService).recordPayout(org.mockito.ArgumentMatchers.argThat(x -> x.compareTo(new BigDecimal("10000")) == 0),
-                any(), org.mockito.ArgumentMatchers.isNull(), eq(com.ebee.finance.entity.AccountTransaction.Type.CUSTOMER_REFUND),
-                eq("ORDER"), eq(order.getId()), any());
+        // The money goes back from wherever it was received.
+        verify(moneyAccountService).recordCustomerRefund(eq(order.getId()),
+                org.mockito.ArgumentMatchers.argThat(x -> x.compareTo(new BigDecimal("10000")) == 0), any(), any());
         assertThat(ledgerBalance()).isZero();
         assertLedgerMatchesOrder(order);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.REFUNDED);

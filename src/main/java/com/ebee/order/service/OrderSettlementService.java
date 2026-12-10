@@ -184,10 +184,9 @@ public class OrderSettlementService {
             } else {
                 ledgerService.recordCustomerRefund(customer.getId(), order.getId(), overpaid,
                         "Refund: " + label, actor);
-                // Cash/bank goes out of the account the order was paid through (REFUND default otherwise).
-                moneyAccountService.recordPayout(overpaid,
-                        order.getPaymentMethod() != null ? order.getPaymentMethod().name() : null, null,
-                        com.ebee.finance.entity.AccountTransaction.Type.CUSTOMER_REFUND, "ORDER", order.getId(), "Refund: " + label);
+                // Cash/bank goes back out of the account(s) the customer's money came into.
+                moneyAccountService.recordCustomerRefund(order.getId(), overpaid,
+                        order.getPaymentMethod() != null ? order.getPaymentMethod().name() : null, "Refund: " + label);
                 refunded = overpaid;
             }
             paid = paid.subtract(overpaid);

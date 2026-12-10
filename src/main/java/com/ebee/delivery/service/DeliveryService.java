@@ -81,7 +81,11 @@ public class DeliveryService {
             }
         }
 
-        if (order.getDeliveryAssignedTo() != null) {
+        // An inactive driver can't carry a delivery forward, but failing, resetting or closing it
+        // must stay possible, or their orders are stuck.
+        boolean movesForward = Set.of(DeliveryStatus.ASSIGNED, DeliveryStatus.PICKED_UP,
+                DeliveryStatus.IN_TRANSIT, DeliveryStatus.DELIVERED).contains(request.getStatus());
+        if (movesForward && order.getDeliveryAssignedTo() != null) {
             driverRepository.findByUserId(order.getDeliveryAssignedTo().getId())
                     .ifPresent(assignedDriver -> {
                         if (Boolean.FALSE.equals(assignedDriver.getIsActive())
@@ -151,7 +155,7 @@ public class DeliveryService {
         eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
                 this, savedOrder, previousStatus, request.getReason(), LocalDateTime.now()));
 
-        if (result.wasDelivered()) {
+        if (result.wasDelivered() || result.wasFailedPermanent()) {
             eventPublisher.publishEvent(new OrderStatusChangedEvent(
                     this, savedOrder, previousOrderStatus, LocalDateTime.now()));
         }
@@ -288,7 +292,9 @@ public class DeliveryService {
         DriverAvailability newAvailability = activeCount > 0
                 ? DriverAvailability.ON_TRIP
                 : DriverAvailability.AVAILABLE;
-        driverRepository.findByUserId(driverUserId).ifPresent(driver -> {
+        driverRepository.findByUserId(driverUserId)
+                .filter(driver -> driver.getAvailability() != DriverAvailability.SUSPENDED)
+                .ifPresent(driver -> {
             driver.setAvailability(newAvailability);
             driverRepository.save(driver);
         });

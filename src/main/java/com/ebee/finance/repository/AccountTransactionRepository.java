@@ -41,6 +41,13 @@ public interface AccountTransactionRepository extends JpaRepository<AccountTrans
     List<AccountTransaction> findByReferenceTypeAndReferenceIdAndDirection(String referenceType, UUID referenceId,
                                                                            AccountTransaction.Direction direction);
 
+    /** Money received through an order's payments, newest first. */
+    @Query("SELECT t FROM AccountTransaction t WHERE t.referenceType = 'PAYMENT' "
+            + "AND t.direction = com.ebee.finance.entity.AccountTransaction.Direction.IN "
+            + "AND t.referenceId IN (SELECT p.id FROM com.ebee.order.entity.Payment p WHERE p.orderId = :orderId) "
+            + "ORDER BY t.createdAt DESC")
+    List<AccountTransaction> receiptsForOrder(@Param("orderId") UUID orderId);
+
     /** Opening-balance rows of one account (normally zero or one). */
     List<AccountTransaction> findByAccount_IdAndType(UUID accountId, AccountTransaction.Type type);
 }

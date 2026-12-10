@@ -44,6 +44,7 @@ public class OrderResponse {
 
     private String district;
     private DeliveryStatus deliveryStatus;
+    private int failedDeliveryAttempts;
     private UUID deliveryAssignedToId;
     private String deliveryAssignedToName;
     private LocalDate deliveryScheduledDate;

@@ -7,6 +7,7 @@ import com.ebee.driver.repository.DriverRepository;
 import com.ebee.report.dto.DriverPerformanceReport;
 import com.ebee.report.dto.DriverSummaryReport;
 import com.ebee.report.dto.PeriodRange;
+import com.ebee.delivery.service.DriverDeliveryTally;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ public class DriverReportService {
 
     private final DriverRepository driverRepository;
     private final DeliveryRepository deliveryRepository;
+    private final DriverDeliveryTally driverTally;
 
     public DriverSummaryReport getSummary() {
         List<Driver> all = driverRepository.findAll();
@@ -47,27 +49,16 @@ public class DriverReportService {
         LocalDateTime start = DateUtils.toStartDateTime(range.startDate());
         LocalDateTime end = DateUtils.toEndDateTime(range.endDate());
 
-        List<Object[]> results = deliveryRepository.findDeliveryStatsByDriver(start, end);
-        List<DriverPerformanceReport> list = new ArrayList<>();
-
-        for (Object[] row : results) {
-            UUID driverId = (UUID) row[0];
-            String name = (String) row[1];
-            long total = NumberUtils.toLong(row[2]);
-            long success = NumberUtils.toLong(row[3]);
-            long fail = NumberUtils.toLong(row[4]);
-            double rate = total > 0 ? (double) success / total * 100 : 0.0;
-
-            list.add(DriverPerformanceReport.builder()
-                    .driverId(driverId)
-                    .driverName(name != null ? name : "")
-                    .deliveriesAssigned(total)
-                    .deliveriesCompleted(success)
-                    .deliveriesFailed(fail)
-                    .successRate(Math.round(rate * 100.0) / 100.0)
-                    .build());
-        }
-        return list;
+        return driverTally.byDriver(start, end).stream()
+                .map(row -> DriverPerformanceReport.builder()
+                        .driverId(row.driverUserId())
+                        .driverName(row.name() != null ? row.name() : "")
+                        .deliveriesAssigned(row.total())
+                        .deliveriesCompleted(row.success())
+                        .deliveriesFailed(row.failed())
+                        .successRate(row.successRate())
+                        .build())
+                .toList();
     }
 
 }

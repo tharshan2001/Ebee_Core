@@ -43,6 +43,7 @@ import com.ebee.trip.service.TripOrderLifecycle;
 import com.ebee.user.entity.User;
 import com.ebee.user.enums.RoleType;
 import com.ebee.user.repository.UserRepository;
+import com.ebee.delivery.repository.DeliveryFailureRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -71,6 +72,7 @@ public class DriverAppService {
     private final DriverService driverService;
     private final UserRepository userRepository;
     private final DeliveryRepository deliveryRepository;
+    private final DeliveryFailureRepository failureRepository;
     private final ExpenseRepository expenseRepository;
     private final ExpenseMapper expenseMapper;
     private final AlertService alertService;
@@ -111,10 +113,7 @@ public class DriverAppService {
         long completedToday = todayDeliveries.stream()
                 .filter(o -> o.getDeliveryStatus() == DeliveryStatus.DELIVERED)
                 .count();
-        long failedToday = todayDeliveries.stream()
-                .filter(o -> o.getDeliveryStatus() == DeliveryStatus.FAILED
-                        || o.getDeliveryStatus() == DeliveryStatus.FAILED_PERMANENT)
-                .count();
+        long failedToday = failureRepository.countByDriverUserIdAndFailedAtBetween(userId, todayStart, todayEnd);
 
         long unreadAlertsCount = alertService.getUnreadCount(userId);
 
@@ -204,10 +203,7 @@ public class DriverAppService {
         long completed = myDeliveries.stream()
                 .filter(o -> o.getDeliveryStatus() == DeliveryStatus.DELIVERED)
                 .count();
-        long failed = myDeliveries.stream()
-                .filter(o -> o.getDeliveryStatus() == DeliveryStatus.FAILED
-                        || o.getDeliveryStatus() == DeliveryStatus.FAILED_PERMANENT)
-                .count();
+        long failed = failureRepository.countByDriverUserId(userId);
 
         LocalDateTime weekStart = LocalDateTime.of(LocalDate.now().minusDays(LocalDate.now().getDayOfWeek().getValue() - 1), LocalTime.MIN);
         LocalDateTime monthStart = LocalDateTime.of(LocalDate.now().withDayOfMonth(1), LocalTime.MIN);

@@ -1,5 +1,7 @@
 package com.ebee.delivery.service;
 
+import com.ebee.delivery.entity.DeliveryFailure;
+import com.ebee.delivery.repository.DeliveryFailureRepository;
 import com.ebee.delivery.enums.DeliveryStatus;
 import com.ebee.order.entity.Order;
 import com.ebee.order.enums.OrderStatus;
@@ -11,6 +13,12 @@ import java.util.Set;
 
 @Component
 class DeliveryStateMachine implements DeliveryStateTransition {
+
+    private final DeliveryFailureRepository failureRepository;
+
+    DeliveryStateMachine(DeliveryFailureRepository failureRepository) {
+        this.failureRepository = failureRepository;
+    }
 
     /**
      * Strict delivery state machine.
@@ -67,6 +75,9 @@ class DeliveryStateMachine implements DeliveryStateTransition {
 
         if (newStatus == DeliveryStatus.FAILED) {
             order.setDeliveryFailureReason(reason);
+            order.setFailedDeliveryAttempts(order.getFailedDeliveryAttempts() + 1);
+            failureRepository.save(new DeliveryFailure(order.getId(),
+                    order.getDeliveryAssignedTo() != null ? order.getDeliveryAssignedTo().getId() : null, reason));
         }
 
         if (currentStatus == DeliveryStatus.FAILED && newStatus == DeliveryStatus.PENDING) {
@@ -78,6 +89,8 @@ class DeliveryStateMachine implements DeliveryStateTransition {
         if (currentStatus == DeliveryStatus.FAILED && newStatus == DeliveryStatus.FAILED_PERMANENT) {
             if (reason != null) {
                 order.setDeliveryFailureReason(reason);
+                failureRepository.findFirstByOrderIdOrderByFailedAtDesc(order.getId())
+                        .ifPresent(failure -> failure.setReason(reason));
             }
         }
 

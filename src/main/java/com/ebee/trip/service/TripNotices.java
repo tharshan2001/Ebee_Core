@@ -6,9 +6,14 @@ import com.ebee.notification.DriverNotifier;
 import com.ebee.trip.entity.Trip;
 import org.springframework.stereotype.Component;
 
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
 /** What a driver is told when the office changes their trips. */
 @Component
 public class TripNotices {
+
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MMM d", Locale.US);
 
     private final DriverNotifier notifier;
 
@@ -18,7 +23,7 @@ public class TripNotices {
 
     public void assigned(Trip trip) {
         send(trip.getDriver(), trip, AlertType.TRIP_ASSIGNED, "New trip",
-                trip.getName() + " starts on " + trip.getStartDate() + ".");
+                trip.getName() + " starts on " + DAY.format(trip.getStartDate()) + ".");
     }
 
     public void takenAway(Trip trip, Driver previous) {

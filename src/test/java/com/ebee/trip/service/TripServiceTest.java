@@ -59,6 +59,7 @@ class TripServiceTest {
     @Mock private AuditLogService auditLogService;
     @Mock private SecurityService securityService;
     @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock private TripNotices tripNotices;
     @Mock private DeliveryStateTransition deliveryStateTransition;
     @Mock private DeliveryService deliveryService;
 

@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,6 +36,7 @@ public class NotificationService implements NotificationPort {
     private final PushSender pushSender;
     private final NotificationTemplateService templateService;
     private final AlertRepository alertRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Async
@@ -297,6 +299,8 @@ public class NotificationService implements NotificationPort {
                     .referenceType(referenceType)
                     .build();
             alertRepository.save(alert);
+            eventPublisher.publishEvent(new AlertCreatedEvent(
+                    recipient.getEmail(), alert.getId(), title, message, alertType.name()));
         } catch (Exception e) {
             log.warn("Failed to create internal alert for user {}: {}", recipient.getId(), e.getMessage());
         }

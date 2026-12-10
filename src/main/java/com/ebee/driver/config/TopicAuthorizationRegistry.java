@@ -28,6 +28,8 @@ public class TopicAuthorizationRegistry {
     private final List<TopicAuthorization> authorizations = List.of(
             new TopicAuthorization("/topic/deliveries",
                     Set.of(RoleType.ADMIN, RoleType.SUPER_ADMIN, RoleType.AGENT, RoleType.DRIVER)),
+            new TopicAuthorization("/topic/expenses",
+                    Set.of(RoleType.ADMIN, RoleType.SUPER_ADMIN)),
             new TopicAuthorization("/topic/orders",
                     Set.of(RoleType.ADMIN, RoleType.SUPER_ADMIN)),
             new TopicAuthorization("/topic/driver-locations",

@@ -88,14 +88,14 @@ public class DriverTripService {
         List<Trip> trips = tripRepository.findByDriverIdAndStatusIn(
                 driver.getId(),
                 List.of(TripStatus.PLANNED, TripStatus.IN_PROGRESS));
-        return trips.stream().map(tripMapper::toResponse).toList();
+        return trips.stream().map(tripViews::toTripResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public TripResponse getMyInProgressTrip() {
         Driver driver = driverContext.getCurrentDriver();
         return tripRepository.findByDriverIdAndStatus(driver.getId(), TripStatus.IN_PROGRESS)
-                .map(tripMapper::toResponse)
+                .map(tripViews::toTripResponse)
                 .orElse(null);
     }
 
@@ -109,7 +109,7 @@ public class DriverTripService {
             throw new AccessDeniedException("This trip is not assigned to you");
         }
 
-        return tripMapper.toResponse(trip);
+        return tripViews.toTripResponse(trip);
     }
 
     @Transactional
@@ -151,7 +151,7 @@ public class DriverTripService {
 
         eventPublisher.publishEvent(new TripStatusChangedEvent(this, trip, TripStatus.PLANNED, orders.size()));
 
-        return tripMapper.toResponse(trip);
+        return tripViews.toTripResponse(trip);
     }
 
     @Transactional
@@ -228,7 +228,7 @@ public class DriverTripService {
 
         eventPublisher.publishEvent(new TripOrdersChangedEvent(this, trip, tripViews.buildOrderMarkers(trip)));
 
-        return tripMapper.toResponse(trip);
+        return tripViews.toTripResponse(trip);
     }
 
     /** startTrip has already run, so an order joining now must be assigned here or it never moves. */
@@ -262,7 +262,7 @@ public class DriverTripService {
         auditLogService.record(AuditAction.UPDATE, "Trip", trip.getId(),
                 "Mileage updated to " + mileageKm + " km on trip '" + trip.getName() + "'");
 
-        return tripMapper.toResponse(trip);
+        return tripViews.toTripResponse(trip);
     }
 
     @Transactional

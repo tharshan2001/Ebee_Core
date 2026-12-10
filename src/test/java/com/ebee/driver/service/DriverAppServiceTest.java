@@ -19,6 +19,7 @@ import com.ebee.notification.NotificationPort;
 import com.ebee.order.entity.Order;
 import com.ebee.order.enums.OrderStatus;
 import com.ebee.order.repository.OrderRepository;
+import com.ebee.trip.dto.TripResponse;
 import com.ebee.trip.entity.Trip;
 import com.ebee.trip.enums.TripStatus;
 import com.ebee.trip.event.TripStatusChangedEvent;
@@ -136,6 +137,27 @@ class DriverAppServiceTest {
 
         ReflectionTestUtils.setField(driverTripService, "tripOrderLifecycle",
                 new TripOrderLifecycle(orderRepository));
+        lenient().when(tripMapper.toResponse(any(Trip.class))).thenAnswer(call -> new TripResponse());
+    }
+
+    @Test
+    void getAvailableTrips_plannedTrip_reportsOrderCountAndCashToCollect() {
+        trip.setStatus(TripStatus.PLANNED);
+        order.setPaidAmount(new BigDecimal("1500.00"));
+        Order unpaid = Order.builder()
+                .id(UUID.randomUUID())
+                .status(OrderStatus.SHIPPED)
+                .totalAmount(new BigDecimal("2000.00"))
+                .paidAmount(BigDecimal.ZERO)
+                .build();
+        when(tripRepository.findByDriverIdAndStatusIn(driverId,
+                List.of(TripStatus.PLANNED, TripStatus.IN_PROGRESS))).thenReturn(List.of(trip));
+        when(orderRepository.findByTripId(tripId)).thenReturn(List.of(order, unpaid));
+
+        TripResponse response = driverTripService.getAvailableTrips().get(0);
+
+        assertThat(response.getOrderCount()).isEqualTo(2);
+        assertThat(response.getOutstandingAmount()).isEqualByComparingTo("5500.00");
     }
 
     @Test

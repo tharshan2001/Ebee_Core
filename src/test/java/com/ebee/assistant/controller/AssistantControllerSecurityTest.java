@@ -36,6 +36,7 @@ class AssistantControllerSecurityTest {
     @Autowired private MockMvc mockMvc;
 
     @MockBean private AssistantService assistantService;
+    @MockBean private com.ebee.assistant.service.MissedQuestionService missedQuestions;
     @MockBean private com.ebee.assistant.service.ActionService actionService;
     @MockBean private JwtService jwtService;
     @MockBean private UserDetailsServiceImpl userDetailsService;
@@ -47,6 +48,24 @@ class AssistantControllerSecurityTest {
         when(rateLimitingService.isIpAllowed(anyString())).thenReturn(true);
         when(ipWhitelistService.isAllowed(any(), anyString())).thenReturn(true);
         when(assistantService.home()).thenReturn(new AssistantHomeResponse(true));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCanReportAMissedQuestion_butABlankOneIsRefused() throws Exception {
+        mockMvc.perform(post("/api/assistant/misses").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\":\"where is the diesel receipt\",\"kind\":\"CHAT\"}")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/assistant/misses").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\":\" \",\"kind\":\"CHAT\"}")).andExpect(status().isBadRequest());
+        org.mockito.Mockito.verify(missedQuestions, org.mockito.Mockito.times(1)).record(any());
+    }
+
+    @Test
+    @WithMockUser(roles = "AGENT")
+    void agentCannotReportAMissedQuestion() throws Exception {
+        mockMvc.perform(post("/api/assistant/misses").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\":\"orders\",\"kind\":\"CHAT\"}")).andExpect(status().isForbidden());
+        verifyNoInteractions(missedQuestions);
     }
 
     @Test

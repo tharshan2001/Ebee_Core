@@ -12,6 +12,7 @@ import com.ebee.order.dto.OrderSettlementRequest;
 import com.ebee.order.dto.RecordPaymentRequest;
 import com.ebee.order.dto.ReturnItemRequest;
 import com.ebee.order.dto.ReturnOrderItemRequest;
+import com.ebee.order.dto.UseAdvanceRequest;
 import com.ebee.order.enums.OrderStatus;
 import com.ebee.order.enums.PaymentMethod;
 import com.ebee.order.enums.PaymentStatus;
@@ -153,6 +154,34 @@ class CustomerDuesIntegrationTest extends RealDatabaseTest {
         orders.cancelOrder(order.getId(), new OrderSettlementRequest(RefundChoice.REFUND, null));
 
         assertThat(collectedToday().subtract(before)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void spendingAnAdvance_isNotNewMoney() {
+        BigDecimal before = collectedToday();
+        OrderResponse first = codOrder(2);
+        payments.recordPayment(first.getId(), new RecordPaymentRequest(new BigDecimal("2000.00"), PaymentMethod.CASH, null, null));
+        var delivered = orderRepository.findById(first.getId()).orElseThrow();
+        delivered.setStatus(OrderStatus.DELIVERED);
+        orders.returnOrder(first.getId(), new ReturnOrderItemRequest(
+                List.of(new ReturnItemRequest(delivered.getItems().get(0).getId(), BigDecimal.ONE)), RefundChoice.CREDIT_ADVANCE, null));
+
+        orders.useAdvance(codOrder(1).getId(), new UseAdvanceRequest(new BigDecimal("1000.00")));
+
+        assertThat(collectedToday().subtract(before)).isEqualByComparingTo("2000.00");
+    }
+
+    @Test
+    void moneyKeptAsAdvanceFromACancelledOrder_isCountedOnce() {
+        BigDecimal before = collectedToday();
+        OrderResponse first = codOrder(1);
+        payments.recordPayment(first.getId(), new RecordPaymentRequest(new BigDecimal("400.00"), PaymentMethod.CASH, null, null));
+        orders.cancelOrder(first.getId(), new OrderSettlementRequest(RefundChoice.CREDIT_ADVANCE, null));
+        assertThat(collectedToday().subtract(before)).as("held as advance").isEqualByComparingTo("400.00");
+
+        orders.useAdvance(codOrder(1).getId(), new UseAdvanceRequest(new BigDecimal("400.00")));
+
+        assertThat(collectedToday().subtract(before)).as("after spending it").isEqualByComparingTo("400.00");
     }
 
     private BigDecimal collectedToday() {

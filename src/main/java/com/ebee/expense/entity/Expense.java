@@ -1,5 +1,8 @@
 package com.ebee.expense.entity;
 
+import jakarta.persistence.EntityListeners;
+import com.ebee.common.live.LiveFeed;
+import com.ebee.common.live.LiveFeedListener;
 import com.ebee.driver.entity.Driver;
 import com.ebee.expense.enums.ExpenseCategory;
 import com.ebee.expense.enums.ExpenseStatus;
@@ -30,6 +33,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
+@EntityListeners(LiveFeedListener.class)
 @Table(name = "expenses")
 @Getter
 @Setter
@@ -37,7 +41,13 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Expense {
+public class Expense implements LiveFeed {
+
+    @Override
+    public String liveTopic() {
+        return "/topic/expenses";
+    }
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

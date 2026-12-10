@@ -1,5 +1,7 @@
 package com.ebee.order.entity;
 
+import com.ebee.common.live.LiveFeed;
+import com.ebee.common.live.LiveFeedListener;
 import com.ebee.agent.entity.Agent;
 import com.ebee.common.enums.District;
 import com.ebee.customer.entity.Customer;
@@ -28,6 +30,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Entity
+@EntityListeners(LiveFeedListener.class)
 @Table(name = "orders")
 @Getter
 @Setter
@@ -35,7 +38,13 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Order {
+public class Order implements LiveFeed {
+
+    @Override
+    public String liveTopic() {
+        return "/topic/order-changes";
+    }
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

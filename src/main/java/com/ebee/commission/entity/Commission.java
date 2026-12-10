@@ -1,5 +1,7 @@
 package com.ebee.commission.entity;
 
+import com.ebee.common.live.LiveFeed;
+import com.ebee.common.live.LiveFeedListener;
 import com.ebee.agent.entity.Agent;
 import com.ebee.commission.enums.CommissionStatus;
 import com.ebee.order.entity.Order;
@@ -18,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
+@EntityListeners(LiveFeedListener.class)
 @Table(name = "commissions")
 @Getter
 @Setter
@@ -25,7 +28,13 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Commission {
+public class Commission implements LiveFeed {
+
+    @Override
+    public String liveTopic() {
+        return "/topic/commissions";
+    }
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

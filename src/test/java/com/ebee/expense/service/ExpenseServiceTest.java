@@ -51,7 +51,6 @@ class ExpenseServiceTest {
     @Mock private com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
 
     @org.mockito.Mock private com.ebee.finance.service.MoneyAccountService moneyAccountService;
-    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
     @Mock private com.ebee.notification.DriverNotifier driverNotifier;
     @InjectMocks private ExpenseService expenseService;
 

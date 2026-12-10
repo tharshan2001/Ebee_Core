@@ -1,5 +1,7 @@
 package com.ebee.driver.entity;
 
+import com.ebee.common.live.LiveFeed;
+import com.ebee.common.live.LiveFeedListener;
 import com.ebee.driver.enums.DriverAvailability;
 import com.ebee.user.entity.User;
 import jakarta.persistence.*;
@@ -16,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
+@EntityListeners(LiveFeedListener.class)
 @Table(name = "drivers")
 @Getter
 @Setter
@@ -23,7 +26,13 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Driver {
+public class Driver implements LiveFeed {
+
+    @Override
+    public String liveTopic() {
+        return "/topic/drivers";
+    }
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

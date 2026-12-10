@@ -4,6 +4,13 @@ set -e
 if [ -f /etc/letsencrypt/live/ebee.lk/fullchain.pem ]; then
     echo "SSL certificates found — starting with HTTPS"
     cp /etc/nginx/nginx.https.conf /etc/nginx/conf.d/default.conf
+    # Added only once its certificate exists, so a missing one cannot stop the other sites.
+    if [ -f /etc/letsencrypt/live/admin.ebee.lk/fullchain.pem ]; then
+        cp /etc/nginx/nginx.admin.conf /etc/nginx/conf.d/admin.conf
+    else
+        echo "No certificate for admin.ebee.lk — the admin app is not being served"
+        rm -f /etc/nginx/conf.d/admin.conf
+    fi
 else
     echo "No SSL certificates found — starting HTTP-only (run certbot to enable HTTPS)"
     cp /etc/nginx/nginx.http.conf /etc/nginx/conf.d/default.conf

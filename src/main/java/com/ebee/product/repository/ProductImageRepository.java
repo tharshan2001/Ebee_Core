@@ -14,6 +14,11 @@ import java.util.UUID;
 @Repository
 public interface ProductImageRepository extends JpaRepository<ProductImage, UUID> {
 
+    /** PNG and JPEG images in id order, for converting them a batch at a time. */
+    @Query("SELECT pi FROM ProductImage pi WHERE pi.id > :after AND (LOWER(pi.imageUrl) LIKE '%.png' "
+            + "OR LOWER(pi.imageUrl) LIKE '%.jpg' OR LOWER(pi.imageUrl) LIKE '%.jpeg') ORDER BY pi.id")
+    List<ProductImage> findUnoptimized(@Param("after") UUID after, org.springframework.data.domain.Limit limit);
+
     List<ProductImage> findByProductIdOrderBySortOrder(UUID productId);
 
     List<ProductImage> findByProductIdInOrderBySortOrder(List<UUID> productIds);

@@ -43,6 +43,7 @@ import java.util.stream.Collectors;
 public class ProductController {
 
     private final ProductService productService;
+    private final com.ebee.product.service.ProductImageOptimizer productImageOptimizer;
     private final Validator validator;
     private final ObjectMapper objectMapper;
 
@@ -197,6 +198,15 @@ public class ProductController {
     }
 
     /** The agent app's catalogue, a page at a time. */
+    /** One batch of stored images; call again with {@code after=next} until next is null. */
+    @PostMapping("/images/optimize")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<com.ebee.product.service.ProductImageOptimizer.Result>> optimizeImages(
+            @RequestParam(required = false) UUID after,
+            @RequestParam(defaultValue = "20") int limit) {
+        return ResponseEntity.ok(ApiResponse.success("Images processed", productImageOptimizer.optimize(after, limit)));
+    }
+
     @GetMapping("/shop")
     public ResponseEntity<ApiResponse<ProductSearchResponse>> getShopProducts(
             @RequestParam(required = false) String search,

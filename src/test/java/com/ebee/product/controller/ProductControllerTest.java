@@ -49,6 +49,8 @@ class ProductControllerTest {
     @MockBean
     private ProductService productService;
 
+    @MockBean private com.ebee.product.service.ProductImageOptimizer productImageOptimizer;
+
     @MockBean
     private RateLimitingService rateLimitingService;
 

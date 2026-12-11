@@ -33,6 +33,8 @@ class ProductControllerLabelTest {
     @MockBean
     private ProductService productService;
 
+    @MockBean private com.ebee.product.service.ProductImageOptimizer productImageOptimizer;
+
     @MockBean
     private Validator validator;
 

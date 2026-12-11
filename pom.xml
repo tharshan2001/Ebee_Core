@@ -223,6 +223,20 @@
 			<version>3.15.3</version>
 		</dependency>
 
+		<!-- TwelveMonkeys only reads WebP; this one writes it -->
+		<dependency>
+			<groupId>com.github.usefulness</groupId>
+			<artifactId>webp-imageio</artifactId>
+			<version>0.11.0</version>
+		</dependency>
+
+		<!-- Photo orientation, which is lost when an image is re-encoded -->
+		<dependency>
+			<groupId>com.drewnoakes</groupId>
+			<artifactId>metadata-extractor</artifactId>
+			<version>2.22.0</version>
+		</dependency>
+
 		<!-- Retry -->
 		<dependency>
 			<groupId>org.springframework.retry</groupId>

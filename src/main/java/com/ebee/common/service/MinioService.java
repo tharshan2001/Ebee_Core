@@ -44,7 +44,8 @@ public class MinioService implements StoragePort {
 
         try {
             if (imageConversionService.isImage(contentType)) {
-                byte[] webpBytes = imageConversionService.convertToWebP(file);
+                byte[] original = file.getBytes();
+                byte[] webpBytes = imageConversionService.convertToWebP(original, maxEdge(folder));
                 if (webpBytes != null) {
                     ext = ".webp";
                     uploadContentType = "image/webp";
@@ -53,7 +54,7 @@ public class MinioService implements StoragePort {
                 } else {
                     ext = getOriginalExtension(file.getOriginalFilename());
                     uploadContentType = contentType;
-                    fileBytes = file.getBytes();
+                    fileBytes = original;
                 }
             } else {
                 ext = getOriginalExtension(file.getOriginalFilename());
@@ -85,6 +86,37 @@ public class MinioService implements StoragePort {
         } catch (Exception e) {
             log.error("Failed to upload file to MinIO: {}", e.getMessage(), e);
             throw new RuntimeException("Failed to upload file to MinIO", e);
+        }
+    }
+
+    // Product photos are only ever shown small; proofs and documents must stay readable.
+    private static int maxEdge(String folder) {
+        return folder.startsWith("products/") ? 1200 : 2000;
+    }
+
+    @Override
+    public String optimizeImage(String fileUrl, String folder) {
+        String key = extractKeyFromUrl(fileUrl);
+        if (key.equals(fileUrl) || !key.matches("(?i).+\\.(png|jpe?g)")) {
+            return null;
+        }
+        try {
+            byte[] original = s3Client.getObjectAsBytes(b -> b.bucket(minioProperties.getBucketName()).key(key))
+                    .asByteArray();
+            byte[] webp = imageConversionService.convertToWebP(original, maxEdge(folder));
+            if (webp == null) {
+                return null;
+            }
+            String newKey = key.substring(0, key.lastIndexOf('.')) + ".webp";
+            s3Client.putObject(PutObjectRequest.builder()
+                            .bucket(minioProperties.getBucketName())
+                            .key(newKey)
+                            .contentType("image/webp")
+                            .build(),
+                    software.amazon.awssdk.core.sync.RequestBody.fromBytes(webp));
+            return buildFileUrl(newKey);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to optimize " + key, e);
         }
     }
 

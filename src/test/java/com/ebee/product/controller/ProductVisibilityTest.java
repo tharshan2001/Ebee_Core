@@ -42,6 +42,8 @@ class ProductVisibilityTest {
     @Autowired private MockMvc mockMvc;
 
     @MockBean private ProductService productService;
+
+    @MockBean private com.ebee.product.service.ProductImageOptimizer productImageOptimizer;
     @MockBean private Validator validator;
     @MockBean private JwtService jwtService;
     @MockBean private UserDetailsServiceImpl userDetailsService;

@@ -143,7 +143,7 @@ class TripServiceTest {
         request.setEndDate(LocalDate.of(2026, 7, 30));
         request.setDriverId(driverId);
 
-        when(tripRepository.existsByName("Jaffna Morning Route")).thenReturn(false);
+        when(tripRepository.existsByNameAndStatusIn(eq("Jaffna Morning Route"), any())).thenReturn(false);
         when(driverRepository.findById(driverId)).thenReturn(Optional.of(driver));
         when(tripRepository.save(any(Trip.class))).thenReturn(trip);
         when(tripMapper.toResponse(trip)).thenReturn(tripResponse);
@@ -164,11 +164,11 @@ class TripServiceTest {
         request.setStartDate(LocalDate.of(2026, 7, 29));
         request.setEndDate(LocalDate.of(2026, 7, 30));
 
-        when(tripRepository.existsByName("Jaffna Morning Route")).thenReturn(true);
+        when(tripRepository.existsByNameAndStatusIn(eq("Jaffna Morning Route"), any())).thenReturn(true);
 
         assertThatThrownBy(() -> tripService.createTrip(request))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("already exists");
+                .hasMessageContaining("already planned or on the road");
     }
 
     // ----- updateTrip -----

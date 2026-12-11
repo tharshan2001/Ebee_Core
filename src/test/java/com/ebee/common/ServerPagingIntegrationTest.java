@@ -110,6 +110,7 @@ class ServerPagingIntegrationTest extends RealDatabaseTest {
                 org.springframework.data.domain.Sort.by("createdAt").descending());
         assertThat(trips.getAllTripsPaginated(null, null, null, null, "no-such-" + suffix, page).getContent()).isEmpty();
         assertThat(trips.getAllTripsPaginated(null, null, null, null, null, page).getPageSize()).isEqualTo(5);
-        assertThat(trips.countByStatus()).containsKeys(com.ebee.trip.enums.TripStatus.values());
+        assertThat(trips.countByStatus(null, null, null, null)).containsKeys(com.ebee.trip.enums.TripStatus.values());
+        assertThat(trips.countByStatus(null, null, null, "no-such-" + suffix).values()).containsOnly(0L);
     }
 }

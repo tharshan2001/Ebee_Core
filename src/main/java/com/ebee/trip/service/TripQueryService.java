@@ -85,12 +85,14 @@ public class TripQueryService {
 
     /** How many trips are in each status (statuses with none are included as 0). */
     @Transactional(readOnly = true)
-    public java.util.Map<TripStatus, Long> countByStatus() {
+    public java.util.Map<TripStatus, Long> countByStatus(UUID driverId, java.time.LocalDate dateFrom,
+                                                        java.time.LocalDate dateTo, String search) {
         java.util.Map<TripStatus, Long> counts = new java.util.EnumMap<>(TripStatus.class);
         for (TripStatus s : TripStatus.values()) {
             counts.put(s, 0L);
         }
-        tripRepository.countByStatus().forEach(row -> counts.put((TripStatus) row[0], (Long) row[1]));
+        tripRepository.countByStatus(driverId, dateFrom, dateTo,
+                com.ebee.common.util.SearchPatterns.contains(search)).forEach(row -> counts.put((TripStatus) row[0], (Long) row[1]));
         return counts;
     }
 

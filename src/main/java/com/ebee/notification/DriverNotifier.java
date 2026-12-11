@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/** Tells a driver about something twice over: an alert in the app and a push to the phone. */
+/** Tells a driver or an agent about something twice over: an alert in the app and a push to the phone. */
 @Component
 public class DriverNotifier {
 

@@ -54,6 +54,7 @@ class DeliveryServiceTest {
     @Mock private DriverRepository driverRepository;
     @Mock private SecurityService securityService;
     @Mock private NotificationPort notificationPort;
+    @Mock private com.ebee.notification.DriverNotifier pushNotifier;
     @Mock private InventoryService inventoryService;
     @Mock private CommissionLifecycleService commissionLifecycleService;
     @Mock private AuditLogService auditLogService;

@@ -117,6 +117,14 @@ public class OrderQueryService {
     }
 
     @Transactional(readOnly = true)
+    public Page<OrderResponse> getMyOrdersPaginated(Pageable pageable) {
+        UUID userId = securityService.getCurrentUserId();
+        Agent agent = agentRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Agent", "userId", userId));
+        return orderRepository.findByAgentIdWithDetails(agent.getId(), pageable).map(orderMapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
     public List<OrderResponse> getOrdersByCustomerId(UUID customerId) {
         customerService.getCustomerById(customerId);
         // An agent sees only their own orders for the customer, not other agents' sales.

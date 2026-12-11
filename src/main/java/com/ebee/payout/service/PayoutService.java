@@ -58,6 +58,15 @@ public class PayoutService {
         return payoutMapper.toResponseList(payouts);
     }
 
+    /** The signed-in agent's own statements, newest first. */
+    @Transactional(readOnly = true)
+    public List<PayoutResponse> getMyPayouts() {
+        UUID userId = securityService.getCurrentUserId();
+        Agent agent = agentRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Agent", "userId", userId));
+        return getPayoutsByAgentId(agent.getId());
+    }
+
     @Transactional
     public List<PayoutResponse> createBatchPayouts(List<UUID> agentIds) {
         // Take the agents' locks first: a second batch for the same agents waits here, then sees

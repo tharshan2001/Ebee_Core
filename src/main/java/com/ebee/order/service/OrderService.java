@@ -33,6 +33,8 @@ public interface OrderService {
 
     List<OrderResponse> getMyOrders();
 
+    Page<OrderResponse> getMyOrdersPaginated(Pageable pageable);
+
     List<OrderResponse> getOrdersByCustomerId(UUID customerId);
 
     List<OrderResponse> getOrdersByCustomerId(UUID customerId, List<PaymentStatus> paymentStatuses);

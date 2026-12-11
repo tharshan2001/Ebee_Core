@@ -623,6 +623,11 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    public Page<OrderResponse> getMyOrdersPaginated(Pageable pageable) {
+        return orderQueryService.getMyOrdersPaginated(pageable);
+    }
+
+    @Override
     public List<OrderResponse> getOrdersByCustomerId(UUID customerId) {
         return orderQueryService.getOrdersByCustomerId(customerId);
     }

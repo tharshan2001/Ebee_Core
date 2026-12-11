@@ -62,6 +62,7 @@ public class AuthServiceImpl implements AuthService {
     private final NotificationPort notificationPort;
     private final OtpService otpService;
     private final DriverRepository driverRepository;
+    private final com.ebee.agent.repository.AgentRepository agentRepository;
     private final AuditLogService auditLogService;
     private final RateLimitingService rateLimitingService;
     private final IpWhitelistService ipWhitelistService;
@@ -269,6 +270,7 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
         user.setRefreshTokenHash(null);
         userRepository.save(user);
+        agentRepository.clearFcmTokenOfUser(user.getId());
         sendLogoutAlert(user);
         auditLogService.record(AuditAction.LOGOUT, "User", user.getId(),
                 "User " + user.getEmail() + " logged out");

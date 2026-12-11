@@ -52,6 +52,7 @@ class AuthServiceTest {
     @Mock private NotificationPort notificationPort;
     @Mock private OtpService otpService;
     @Mock private DriverRepository driverRepository;
+    @Mock private com.ebee.agent.repository.AgentRepository agentRepository;
     @Mock private AuditLogService auditLogService;
     @Mock private RateLimitingService rateLimitingService;
     @Mock private IpWhitelistService ipWhitelistService;

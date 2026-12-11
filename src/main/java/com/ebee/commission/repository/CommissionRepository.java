@@ -42,6 +42,10 @@ public interface CommissionRepository extends JpaRepository<Commission, UUID> {
     @Query("SELECT c FROM Commission c JOIN FETCH c.agent a JOIN FETCH a.user WHERE c.agent.id = :agentId")
     List<Commission> findByAgentIdWithDetails(@Param("agentId") UUID agentId);
 
+    @Query(value = "SELECT c FROM Commission c JOIN FETCH c.agent a JOIN FETCH a.user WHERE a.id = :agentId",
+           countQuery = "SELECT COUNT(c) FROM Commission c WHERE c.agent.id = :agentId")
+    Page<Commission> findByAgentIdWithDetails(@Param("agentId") UUID agentId, Pageable pageable);
+
     @Query("SELECT c FROM Commission c JOIN FETCH c.agent a JOIN FETCH a.user WHERE c.id = :id")
     Optional<Commission> findByIdWithDetails(@Param("id") UUID id);
 

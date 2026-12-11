@@ -53,6 +53,14 @@ public class CommissionQueryService {
         return responses;
     }
 
+    public Page<CommissionResponse> getCommissionsByAgent(UUID agentId, Pageable pageable) {
+        BigDecimal totalSales = commissionRepository.sumSalesByAgentId(agentId);
+        Page<CommissionResponse> page = commissionRepository.findByAgentIdWithDetails(agentId, pageable)
+                .map(c -> enrichWithAgentTotals(mapper.toResponse(c), totalSales));
+        enrichWithPayoutIds(page.getContent());
+        return page;
+    }
+
     public List<CommissionResponse> getCommissionsByStatus(CommissionStatus status) {
         List<CommissionResponse> responses = commissionRepository.findByStatusWithDetails(status).stream()
                 .map(c -> enrichWithAgentTotals(mapper.toResponse(c), null))

@@ -94,7 +94,7 @@ public class OrderNotificationService {
                     "New order: " + order.getOrderNumber(),
                     "order-created-agent", p, HTML_KEYS);
 
-            String alertMsg = "Order " + order.getOrderNumber() + " assigned for " + customerName
+            String alertMsg = "Order " + order.getOrderNumber() + " placed for " + customerName
                     + ". Total: LKR " + NumberUtils.formatAmount(totalAmount);
             alertAgent(order, AlertType.ORDER_CREATED,
                     "New order: " + order.getOrderNumber(), alertMsg,

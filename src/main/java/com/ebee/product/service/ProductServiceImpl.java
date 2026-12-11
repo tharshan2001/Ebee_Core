@@ -1,5 +1,6 @@
 package com.ebee.product.service;
 
+import com.ebee.common.util.PaginationUtils;
 import com.ebee.brand.service.BrandService;
 import com.ebee.category.service.CategoryService;
 import com.ebee.common.exception.ResourceNotFoundException;
@@ -285,6 +286,18 @@ public class ProductServiceImpl implements ProductService {
             idPage = productRepository.findActiveProductIds(pageable);
         }
 
+        return toSearchResponse(idPage);
+    }
+
+    @Override
+    public ProductSearchResponse getShopProducts(String search, String category, boolean offers, int page, int size) {
+        return toSearchResponse(productRepository.findShopProductIds(
+                search == null ? "" : search.trim(), category == null ? "" : category.trim(), offers,
+                org.springframework.data.domain.PageRequest.of(
+                        PaginationUtils.safePage(page), PaginationUtils.safeSize(size))));
+    }
+
+    private ProductSearchResponse toSearchResponse(Page<UUID> idPage) {
         if (!idPage.hasContent()) {
             return new ProductSearchResponse(List.of(), false, idPage.getTotalPages() - 1, idPage.getTotalElements());
         }

@@ -74,6 +74,9 @@ public interface DeliveryRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT o FROM Order o LEFT JOIN FETCH o.customer c LEFT JOIN FETCH c.address LEFT JOIN FETCH o.trip LEFT JOIN FETCH o.deliveryAssignedTo WHERE o.deliveryStatus IS NOT NULL")
     Page<Order> findByDeliveryStatusNotNullPaged(Pageable pageable);
 
+    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.customer c LEFT JOIN FETCH c.address LEFT JOIN FETCH o.trip LEFT JOIN FETCH o.deliveryAssignedTo WHERE o.deliveryStatus IS NOT NULL AND (o.deliveryStatus NOT IN :closed OR COALESCE(o.deliveredAt, o.updatedAt) >= :since)")
+    Page<Order> findOpenOrRecentlyClosed(@Param("closed") List<DeliveryStatus> closed, @Param("since") LocalDateTime since, Pageable pageable);
+
     @Query("SELECT o FROM Order o LEFT JOIN FETCH o.customer c LEFT JOIN FETCH c.address LEFT JOIN FETCH o.trip LEFT JOIN FETCH o.deliveryAssignedTo WHERE o.deliveryStatus = :status")
     Page<Order> findByDeliveryStatusPaged(@Param("status") DeliveryStatus status, Pageable pageable);
 

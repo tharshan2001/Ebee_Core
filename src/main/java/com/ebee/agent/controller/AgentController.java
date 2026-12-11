@@ -23,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.ebee.common.util.SortUtils;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -101,6 +102,23 @@ public class AgentController {
     public ResponseEntity<ApiResponse<AgentResponse>> rejectAgent(@PathVariable UUID id) {
         AgentResponse response = agentService.rejectAgent(id);
         return ResponseEntity.ok(ApiResponse.success("Agent rejected successfully", response));
+    }
+
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('AGENT')")
+    public ResponseEntity<ApiResponse<AgentResponse>> getMyAgent() {
+        return ResponseEntity.ok(ApiResponse.success("Agent retrieved successfully", agentService.getMyAgent()));
+    }
+
+    @PostMapping("/me/device-token")
+    @PreAuthorize("hasRole('AGENT')")
+    public ResponseEntity<ApiResponse<Void>> registerDeviceToken(@RequestBody Map<String, String> body) {
+        String fcmToken = body.get("fcmToken");
+        if (fcmToken == null || fcmToken.isBlank()) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("fcmToken is required"));
+        }
+        agentService.registerDeviceToken(fcmToken);
+        return ResponseEntity.ok(ApiResponse.success("Device token registered successfully"));
     }
 
     @GetMapping("/{id}")

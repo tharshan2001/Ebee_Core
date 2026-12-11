@@ -27,6 +27,12 @@ public interface AgentService {
 
     AgentResponse getAgentByUserId(UUID userId);
 
+    /** The agent record of the signed-in user. */
+    AgentResponse getMyAgent();
+
+    /** Remembers the signed-in agent's phone, so alerts about their orders reach it. */
+    void registerDeviceToken(String fcmToken);
+
     List<AgentResponse> getAllAgents();
 
     Page<AgentResponse> getAllAgentsPaginated(Pageable pageable);

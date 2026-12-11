@@ -63,6 +63,20 @@ public class OrderController {
         return ResponseEntity.ok(ApiResponse.success("Orders retrieved successfully", response));
     }
 
+    @GetMapping("/my/paginated")
+    @PreAuthorize("hasRole('AGENT')")
+    public ResponseEntity<ApiResponse<PageResponse<OrderResponse>>> getMyOrdersPaginated(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt,desc") String sort) {
+        Pageable pageable = PageRequest.of(
+                PaginationUtils.safePage(page),
+                PaginationUtils.safeSize(size),
+                SortUtils.parse(sort, SortableFields.AllowedFor.ORDER));
+        PageResponse<OrderResponse> response = PageResponse.from(orderService.getMyOrdersPaginated(pageable));
+        return ResponseEntity.ok(ApiResponse.success("Orders retrieved successfully", response));
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
     public ResponseEntity<ApiResponse<OrderResponse>> getOrderById(@PathVariable UUID id) {

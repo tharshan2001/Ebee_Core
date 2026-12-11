@@ -112,6 +112,21 @@ public class CommissionController {
         return ResponseEntity.ok(ApiResponse.success("Commissions retrieved successfully", response));
     }
 
+    @GetMapping("/my/paginated")
+    @PreAuthorize("hasRole('AGENT')")
+    public ResponseEntity<ApiResponse<PageResponse<CommissionResponse>>> getMyCommissionsPaginated(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt,desc") String sort) {
+        Pageable pageable = PageRequest.of(
+                PaginationUtils.safePage(page),
+                PaginationUtils.safeSize(size),
+                SortUtils.parse(sort, SortableFields.AllowedFor.COMMISSION));
+        PageResponse<CommissionResponse> response =
+                PageResponse.from(queryService.getCommissionsByAgent(getCurrentAgentId(), pageable));
+        return ResponseEntity.ok(ApiResponse.success("Commissions retrieved successfully", response));
+    }
+
     @GetMapping("/my/pending-payment")
     @PreAuthorize("hasRole('AGENT')")
     public ResponseEntity<ApiResponse<PendingPaymentSummary>> getMyPendingPayment() {

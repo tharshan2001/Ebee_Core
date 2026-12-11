@@ -13,6 +13,7 @@ import org.springframework.security.access.AccessDeniedException;
 import com.ebee.delivery.dto.DeliveryResponse;
 import com.ebee.delivery.event.DeliveryStatusChangedEvent;
 import com.ebee.notification.NotificationPort;
+import com.ebee.notification.DriverNotifier;
 import com.ebee.notification.model.PushRequest;
 import com.ebee.delivery.dto.DeliveryStatusUpdateRequest;
 import com.ebee.delivery.enums.DeliveryStatus;
@@ -56,6 +57,7 @@ public class DeliveryService {
     private final DriverRepository driverRepository;
     private final SecurityService securityService;
     private final NotificationPort notificationPort;
+    private final DriverNotifier pushNotifier;
     private final CommissionLifecycleService commissionLifecycleService;
     private final AuditLogService auditLogService;
     private final DeliveryStateTransition deliveryStateTransition;
@@ -400,7 +402,35 @@ public class DeliveryService {
                 });
     }
 
+    private static boolean isAgentsOwnOrder(Order order) {
+        return order.getAgent() != null && order.getCreatedBy() != null
+                && order.getCreatedBy().getId().equals(order.getAgent().getUser().getId());
+    }
+
+    /** The end of a delivery matters to the agent who sold the order: delivered or failed. */
+    private void alertAgent(Order order, DeliveryStatus newStatus) {
+        var agent = order.getAgent();
+        if (agent == null) return;
+        String outcome = switch (newStatus) {
+            case DELIVERED -> "delivered";
+            case FAILED -> "delivery failed";
+            case FAILED_PERMANENT -> "delivery cancelled";
+            default -> null;
+        };
+        if (outcome == null) return;
+
+        String customerName = order.getCustomer() != null ? order.getCustomer().getFirstName() : "Walk-in";
+        String reason = newStatus == DeliveryStatus.DELIVERED ? null : order.getDeliveryFailureReason();
+        String message = "Order " + order.getOrderNumber() + " for " + customerName + ": " + outcome + "."
+                + (reason != null ? " Reason: " + reason : "");
+        pushNotifier.notify(agent.getUser(), agent.getFcmToken(),
+                newStatus == DeliveryStatus.DELIVERED ? AlertType.ORDER_STATUS_CHANGED : AlertType.DELIVERY_FAILED,
+                "Order " + outcome + " – " + order.getOrderNumber(), message, order.getId(), "order");
+    }
+
     private void sendDeliveryNotifications(Order order, DeliveryStatus newStatus) {
+        alertAgent(order, newStatus);
+
         if (order.getCustomer() != null) {
             String statusLabel = switch (newStatus) {
                 case DELIVERED -> "Delivered";
@@ -457,8 +487,11 @@ public class DeliveryService {
                     : "Delivery of order %s has %sfailed."
                     .formatted(order.getOrderNumber(),
                             newStatus == DeliveryStatus.FAILED_PERMANENT ? "permanently " : "");
-            notificationPort.createInternalAlert(order.getCreatedBy(), subject, msg,
-                    AlertType.DELIVERY_FAILED, order.getId(), "order");
+            // The agent who placed it is told below, on their phone too.
+            if (!isAgentsOwnOrder(order)) {
+                notificationPort.createInternalAlert(order.getCreatedBy(), subject, msg,
+                        AlertType.DELIVERY_FAILED, order.getId(), "order");
+            }
 
             userRepository.findByRoleIn(List.of(RoleType.ADMIN, RoleType.SUPER_ADMIN)).stream()
                     .filter(admin -> !admin.getId().equals(order.getCreatedBy().getId()))

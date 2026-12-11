@@ -254,6 +254,23 @@ public class AgentServiceImpl implements AgentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public AgentResponse getMyAgent() {
+        return getAgentByUserId(securityService.getCurrentUserId());
+    }
+
+    @Override
+    @Transactional
+    public void registerDeviceToken(String fcmToken) {
+        UUID userId = securityService.getCurrentUserId();
+        Agent agent = agentRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Agent", "userId", userId));
+        // A phone belongs to whoever signed in on it last.
+        agentRepository.clearFcmToken(fcmToken);
+        agentRepository.setFcmToken(agent.getId(), fcmToken);
+    }
+
+    @Override
     public AgentResponse getAgentByUserId(UUID userId) {
         if (!securityService.isAdmin()) {
             UUID currentUserId = securityService.getCurrentUserId();

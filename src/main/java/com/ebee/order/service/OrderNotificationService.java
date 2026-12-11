@@ -3,6 +3,7 @@ package com.ebee.order.service;
 import com.ebee.alert.enums.AlertType;
 import com.ebee.commission.entity.Commission;
 import com.ebee.common.util.NumberUtils;
+import com.ebee.notification.DriverNotifier;
 import com.ebee.notification.NotificationPort;
 import com.ebee.order.entity.Order;
 import com.ebee.order.enums.OrderStatus;
@@ -14,6 +15,7 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +26,7 @@ public class OrderNotificationService {
     );
 
     private final NotificationPort notificationPort;
+    private final DriverNotifier pushNotifier;
 
     public void sendOrderCreated(Order order, Commission commission) {
         BigDecimal totalSavings = OrderItemSummaryBuilder.totalSavings(order);
@@ -93,9 +96,9 @@ public class OrderNotificationService {
 
             String alertMsg = "Order " + order.getOrderNumber() + " assigned for " + customerName
                     + ". Total: LKR " + NumberUtils.formatAmount(totalAmount);
-            notificationPort.createInternalAlert(order.getAgent().getUser(),
+            alertAgent(order, AlertType.ORDER_CREATED,
                     "New order: " + order.getOrderNumber(), alertMsg,
-                    AlertType.ORDER_CREATED, order.getId(), "order");
+                    order.getId(), "order");
 
             if (commission != null) {
                 String savingsContextHtml = hasSavings
@@ -126,9 +129,9 @@ public class OrderNotificationService {
                 String commissionAlert = "Commission LKR " + NumberUtils.formatAmount(commission.getCommissionAmount())
                         + " at " + commission.getCommissionRate().toPlainString()
                         + "% for order " + order.getOrderNumber() + ".";
-                notificationPort.createInternalAlert(order.getAgent().getUser(),
+                alertAgent(order, AlertType.COMMISSION_CALCULATED,
                         "Commission: " + order.getOrderNumber(), commissionAlert,
-                        AlertType.COMMISSION_CALCULATED, commission.getId(), "commission");
+                        commission.getId(), "commission");
             }
         }
     }
@@ -176,9 +179,9 @@ public class OrderNotificationService {
 
                 String alertMsg = "Order " + order.getOrderNumber() + " for " + customerName
                         + " is now " + statusLabel + ".";
-                notificationPort.createInternalAlert(order.getAgent().getUser(),
+                alertAgent(order, AlertType.ORDER_STATUS_CHANGED,
                         "Order " + statusLabel + " – " + order.getOrderNumber(), alertMsg,
-                        AlertType.ORDER_STATUS_CHANGED, order.getId(), "order");
+                        order.getId(), "order");
             }
         }
     }
@@ -206,9 +209,20 @@ public class OrderNotificationService {
                     "order-cancelled-agent", p, Set.of());
 
             String alertMsg = "Order " + order.getOrderNumber() + " for " + customerName + " has been cancelled.";
-            notificationPort.createInternalAlert(order.getAgent().getUser(),
+            alertAgent(order, AlertType.ORDER_CANCELLED,
                     "Order cancelled: " + order.getOrderNumber(), alertMsg,
-                    AlertType.ORDER_CANCELLED, order.getId(), "order");
+                    order.getId(), "order");
         }
+    }
+
+    /** An alert in the app and, when the agent has signed in on a phone, a push to it. */
+    private void alertAgent(Order order, AlertType type, String title, String message,
+                            UUID referenceId, String referenceType) {
+        var agent = order.getAgent();
+        // No push to say "new order" to the agent who has just placed it.
+        boolean ownOrder = type == AlertType.ORDER_CREATED && order.getCreatedBy() != null
+                && order.getCreatedBy().equals(agent.getUser());
+        pushNotifier.notify(agent.getUser(), ownOrder ? null : agent.getFcmToken(), type, title, message,
+                referenceId, referenceType);
     }
 }

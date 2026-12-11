@@ -59,4 +59,17 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
 
     @Query("SELECT COUNT(a) FROM Agent a WHERE a.isActive = true")
     Long countActive();
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("UPDATE Agent a SET a.fcmToken = :token WHERE a.id = :agentId")
+    void setFcmToken(@org.springframework.data.repository.query.Param("agentId") java.util.UUID agentId,
+                     @org.springframework.data.repository.query.Param("token") String token);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("UPDATE Agent a SET a.fcmToken = NULL WHERE a.fcmToken = :token")
+    void clearFcmToken(@org.springframework.data.repository.query.Param("token") String token);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("UPDATE Agent a SET a.fcmToken = NULL WHERE a.user.id = :userId")
+    void clearFcmTokenOfUser(@org.springframework.data.repository.query.Param("userId") java.util.UUID userId);
 }

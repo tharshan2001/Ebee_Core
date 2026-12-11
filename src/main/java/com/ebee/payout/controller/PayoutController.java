@@ -36,6 +36,12 @@ public class PayoutController {
         return ResponseEntity.ok(ApiResponse.success("Payouts retrieved successfully", response));
     }
 
+    @GetMapping("/my")
+    @PreAuthorize("hasRole('AGENT')")
+    public ResponseEntity<ApiResponse<List<PayoutResponse>>> getMyPayouts() {
+        return ResponseEntity.ok(ApiResponse.success("Payouts retrieved successfully", payoutService.getMyPayouts()));
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<PayoutResponse>> getPayoutById(@PathVariable UUID id) {

@@ -123,6 +123,10 @@ public class Agent {
     @Column(name = "bank_branch")
     private String bankBranch;
 
+    /** The agent's phone, for push notifications. Written only by the repository's token queries. */
+    @Column(name = "fcm_token", length = 512, insertable = false, updatable = false)
+    private String fcmToken;
+
     @OneToMany(mappedBy = "agent")
     private List<Order> orders = new ArrayList<>();
 

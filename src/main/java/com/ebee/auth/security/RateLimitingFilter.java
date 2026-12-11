@@ -23,7 +23,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     private static final Set<String> RATE_LIMIT_EXCLUSIONS = Set.of(
             "/api/driver/location",
-            "/api/driver/device-token"
+            "/api/driver/device-token",
+            "/api/agents/me/device-token"
     );
 
     @Override

@@ -36,7 +36,7 @@ public class Trip {
     @EqualsAndHashCode.Include
     private UUID id;
 
-    @Column(unique = true, nullable = false)
+    @Column(nullable = false)
     private String name;
 
     @Column(name = "start_date", nullable = false)

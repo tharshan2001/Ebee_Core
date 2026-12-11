@@ -25,7 +25,7 @@ PLANNED ──▶ IN_PROGRESS ──▶ COMPLETED
 | Field | Type | Description |
 |-------|------|-------------|
 | `id` | UUID | Unique identifier |
-| `name` | String | Trip name (must be globally unique) |
+| `name` | String | Trip name (unique among planned and in-progress trips) |
 | `driver` | Driver | Assigned driver (optional until start) |
 | `startDate` | LocalDate | Trip start date |
 | `endDate` | LocalDate | Trip end date |
@@ -63,7 +63,7 @@ Content-Type: application/json
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `name` | Yes | Unique trip name |
+| `name` | Yes | Name not used by another planned or in-progress trip |
 | `driverId` | No | Driver UUID (can be assigned later) |
 | `startDate` | Yes | Start date |
 | `endDate` | Yes | End date (must be >= startDate) |

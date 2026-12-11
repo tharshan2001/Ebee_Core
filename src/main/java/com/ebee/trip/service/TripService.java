@@ -55,6 +55,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TripService {
 
+    /** A trip's name is only taken while it is open, so a regular route can reuse it. */
+    private static final List<TripStatus> OPEN_STATUSES = List.of(TripStatus.PLANNED, TripStatus.IN_PROGRESS);
+
     private final TripRepository tripRepository;
     private final OrderRepository orderRepository;
     private final ExpenseRepository expenseRepository;
@@ -82,8 +85,8 @@ public class TripService {
         return tripQueryService.getAllTripsPaginated(status, driverId, dateFrom, dateTo, search, pageable);
     }
 
-    public java.util.Map<TripStatus, Long> countByStatus() {
-        return tripQueryService.countByStatus();
+    public java.util.Map<TripStatus, Long> countByStatus(UUID driverId, java.time.LocalDate dateFrom, java.time.LocalDate dateTo, String search) {
+        return tripQueryService.countByStatus(driverId, dateFrom, dateTo, search);
     }
 
     public List<TripOrderMarkerDto> getActiveTripOrderMarkers(UUID driverId) {
@@ -96,8 +99,8 @@ public class TripService {
 
     @Transactional
     public TripResponse createTrip(CreateTripRequest request) {
-        if (tripRepository.existsByName(request.getName())) {
-            throw new IllegalStateException("Trip with name '" + request.getName() + "' already exists");
+        if (tripRepository.existsByNameAndStatusIn(request.getName(), OPEN_STATUSES)) {
+            throw new IllegalStateException("A trip named '" + request.getName() + "' is already planned or on the road");
         }
         if (request.getEndDate().isBefore(request.getStartDate())) {
             throw new IllegalStateException("End date cannot be before start date");
@@ -145,8 +148,9 @@ public class TripService {
         }
 
         if (request.getName() != null && !request.getName().equals(trip.getName())) {
-            if (tripRepository.existsByNameAndIdNot(request.getName(), tripId)) {
-                throw new IllegalStateException("Trip with name '" + request.getName() + "' already exists");
+            if (OPEN_STATUSES.contains(trip.getStatus())
+                    && tripRepository.existsByNameAndStatusInAndIdNot(request.getName(), OPEN_STATUSES, tripId)) {
+                throw new IllegalStateException("A trip named '" + request.getName() + "' is already planned or on the road");
             }
             trip.setName(request.getName());
         }

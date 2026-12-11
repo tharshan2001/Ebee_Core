@@ -17,9 +17,9 @@ import java.util.UUID;
 @Repository
 public interface TripRepository extends JpaRepository<Trip, UUID> {
 
-    boolean existsByName(String name);
+    boolean existsByNameAndStatusIn(String name, List<TripStatus> statuses);
 
-    boolean existsByNameAndIdNot(String name, UUID id);
+    boolean existsByNameAndStatusInAndIdNot(String name, List<TripStatus> statuses, UUID id);
 
     List<Trip> findByDriverIdAndStatusIn(UUID driverId, List<TripStatus> statuses);
 
@@ -65,7 +65,15 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
                             @Param("q") String q,
                             Pageable pageable);
 
-    /** Rows of [status, number of trips]. */
-    @Query("SELECT t.status, COUNT(t) FROM Trip t GROUP BY t.status")
-    List<Object[]> countByStatus();
+    /** Rows of [status, number of trips], filtered the same way as {@link #searchByText}. */
+    @Query("SELECT t.status, COUNT(t) FROM Trip t LEFT JOIN t.driver d LEFT JOIN d.user u "
+            + "WHERE (:driverId IS NULL OR d.id = :driverId) "
+            + "AND t.startDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) "
+            + "AND t.endDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date)) "
+            + "AND (LOWER(t.name) LIKE :q OR LOWER(CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, ''))) LIKE :q) "
+            + "GROUP BY t.status")
+    List<Object[]> countByStatus(@Param("driverId") UUID driverId,
+                                 @Param("dateFrom") LocalDate dateFrom,
+                                 @Param("dateTo") LocalDate dateTo,
+                                 @Param("q") String q);
 }

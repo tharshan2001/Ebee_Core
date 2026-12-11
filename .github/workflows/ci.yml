@@ -60,7 +60,7 @@ jobs:
 
       - name: Cache assistant embedding model
         id: assistant-model
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .assistant-model
           key: assistant-all-MiniLM-L6-v2-e3dde332c13808c718680e7bf74a574e7e5d06f55bd6e1527e51509dcb8206f3

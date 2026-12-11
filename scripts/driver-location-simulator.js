@@ -72,7 +72,7 @@
  *     longitude: number,
  *     accuracy: number (5.0m),
  *     bearing: number (degrees),
- *     speed: number (km/h)
+ *     speed: number (metres per second)
  *   }
  *
  * =============================================================================
@@ -194,7 +194,6 @@ const ROUTE = [
   { lat: 6.9219, lng: 79.8425 },  // Fort
 ];
 
-let currentWaypointIndex = 0;
 let seq = 0;
 let driverId = null;
 let driverName = null;
@@ -223,43 +222,39 @@ function interpolatePoint(p1, p2, progress) {
   };
 }
 
-// Get current position along the route
+// Straight-line distance in metres
+function distanceMeters(a, b) {
+  const rad = Math.PI / 180;
+  const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
+  const y = (b.lat - a.lat) * rad;
+  return Math.hypot(x, y) * 6371000;
+}
+
+const SEGMENTS = ROUTE.map((from, i) => {
+  const to = ROUTE[(i + 1) % ROUTE.length];
+  return { from, to, length: distanceMeters(from, to) };
+});
+const ROUTE_LENGTH = SEGMENTS.reduce((sum, segment) => sum + segment.length, 0);
+const startedAt = Date.now();
+
+// Where a truck at SPEED_KMH is now, having left the first waypoint when the script started
 function getCurrentPosition() {
-  const from = ROUTE[currentWaypointIndex];
-  const to = ROUTE[(currentWaypointIndex + 1) % ROUTE.length];
-
-  // Calculate distance between waypoints (simplified)
-  const distLat = Math.abs(to.lat - from.lat);
-  const distLng = Math.abs(to.lng - from.lng);
-  const totalDist = Math.sqrt(distLat * distLat + distLng * distLng);
-
-  // Time to travel between waypoints at given speed
-  // Speed is in km/h, distance is in degrees (approximate)
-  // 1 degree lat ≈ 111km
-  const distanceKm = totalDist * 111;
-  const timeSeconds = (distanceKm / SPEED_KMH) * 3600;
-
-  // How far along are we in this segment?
-  const progress = (Date.now() % (timeSeconds * 1000)) / (timeSeconds * 1000);
-
-  const position = interpolatePoint(from, to, Math.min(progress, 1));
-  const bearing = calculateBearing(from.lat, from.lng, to.lat, to.lng);
+  const speed = SPEED_KMH / 3.6;
+  let left = (((Date.now() - startedAt) / 1000) * speed) % ROUTE_LENGTH;
+  const segment = SEGMENTS.find((s) => {
+    if (left <= s.length && s.length > 0) return true;
+    left -= s.length;
+    return false;
+  }) || SEGMENTS[0];
+  const position = interpolatePoint(segment.from, segment.to, Math.max(0, left) / segment.length);
 
   return {
     lat: position.lat,
     lng: position.lng,
-    bearing,
-    speed: SPEED_KMH,
+    bearing: calculateBearing(segment.from.lat, segment.from.lng, segment.to.lat, segment.to.lng),
+    speed, // metres per second, as the app sends it
     accuracy: 5.0
   };
-}
-
-// Move to next waypoint
-function advanceWaypoint() {
-  currentWaypointIndex = (currentWaypointIndex + 1) % ROUTE.length;
-  if (currentWaypointIndex % 3 === 0) {
-    console.log(`[SIM] Advanced to waypoint ${currentWaypointIndex}: lat=${ROUTE[currentWaypointIndex].lat.toFixed(6)}, lng=${ROUTE[currentWaypointIndex].lng.toFixed(6)}`);
-  }
 }
 
 // HTTP request helper
@@ -420,19 +415,27 @@ function connectAndSendLocations() {
       console.error('[WS] Socket error:', error);
     };
 
+    // The backend restarting drops the socket: log in and connect again.
     socket.onclose = () => {
-      console.log('[WS] Connection closed');
+      console.log('[WS] Connection closed, retrying in 3s');
+      clearInterval(updateInterval);
+      reconnect();
     };
 
-    // Handle SIGINT to clean disconnect
-    process.on('SIGINT', () => {
-      console.log('\n[SIM] Shutting down...');
-      if (client.connected) {
-        client.disconnect();
-      }
-      process.exit(0);
-    });
   });
+}
+
+function reconnect() {
+  setTimeout(async () => {
+    try {
+      jwtToken = (await login(DRIVER_EMAIL, DRIVER_PASSWORD)).token;
+      // Opens a new socket, which retries again if it closes.
+      connectAndSendLocations().catch(() => {});
+    } catch (error) {
+      console.warn(`[WS] Still unreachable: ${error.message}`);
+      reconnect();
+    }
+  }, 3000);
 }
 
 // Send location update via STOMP
@@ -458,7 +461,7 @@ function sendLocationUpdate(client, position) {
 
   // Log every 10th update
   if (seq % 10 === 0 || seq <= 3) {
-    console.log(`[GPS] #${seq} lat=${position.lat.toFixed(6)} lng=${position.lng.toFixed(6)} bearing=${position.bearing.toFixed(0)}° speed=${position.speed}km/h`);
+    console.log(`[GPS] #${seq} lat=${position.lat.toFixed(6)} lng=${position.lng.toFixed(6)} bearing=${position.bearing.toFixed(0)}° speed=${SPEED_KMH}km/h`);
   }
 }
 
@@ -472,9 +475,7 @@ function startLocationUpdates(client) {
   sendLocationUpdate(client, getCurrentPosition());
 
   updateInterval = setInterval(() => {
-    const position = getCurrentPosition();
-    sendLocationUpdate(client, position);
-    advanceWaypoint();
+    sendLocationUpdate(client, getCurrentPosition());
   }, INTERVAL_MS);
 }
 

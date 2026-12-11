@@ -94,6 +94,23 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.discountType IS NOT NULL AND p.discountValue > 0 ORDER BY p.createdAt DESC")
     Page<UUID> findDealProductIds(Pageable pageable);
 
+    /**
+     * The order-taking catalogue: what can be sold first, then sold out, newest first within each.
+     * An empty search or category means any; a null one would leave Postgres unable to type it.
+     */
+    @Query(value = "SELECT p.id FROM Product p WHERE p.isActive = true "
+            + "AND (:search = '' OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%'))) "
+            + "AND (:category = '' OR p.category = :category) "
+            + "AND (:offers = false OR (p.discountType IS NOT NULL AND p.discountValue > 0)) "
+            + "ORDER BY CASE WHEN EXISTS (SELECT 1 FROM Inventory i WHERE i.product = p AND i.quantity - i.reservedQuantity > 0) THEN 0 ELSE 1 END, "
+            + "p.createdAt DESC, p.id",
+           countQuery = "SELECT COUNT(p) FROM Product p WHERE p.isActive = true "
+            + "AND (:search = '' OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%'))) "
+            + "AND (:category = '' OR p.category = :category) "
+            + "AND (:offers = false OR (p.discountType IS NOT NULL AND p.discountValue > 0))")
+    Page<UUID> findShopProductIds(@Param("search") String search, @Param("category") String category,
+                                  @Param("offers") boolean offers, Pageable pageable);
+
     @Query("SELECT oi.product.id FROM OrderItem oi WHERE oi.order.status NOT IN ('CANCELLED', 'RETURNED') AND oi.product.isActive = true GROUP BY oi.product.id ORDER BY SUM(oi.quantity * oi.unitsPerSalesUnit) DESC")
     Page<UUID> findBestSellerProductIds(Pageable pageable);
 

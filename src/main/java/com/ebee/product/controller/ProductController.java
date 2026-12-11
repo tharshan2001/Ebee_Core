@@ -196,6 +196,18 @@ public class ProductController {
         return ResponseEntity.ok(ApiResponse.success("Featured products retrieved successfully", response));
     }
 
+    /** The agent app's catalogue, a page at a time. */
+    @GetMapping("/shop")
+    public ResponseEntity<ApiResponse<ProductSearchResponse>> getShopProducts(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String category,
+            @RequestParam(defaultValue = "false") boolean offers,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "24") int size) {
+        ProductSearchResponse response = productService.getShopProducts(search, category, offers, page, size);
+        return ResponseEntity.ok(ApiResponse.success("Products retrieved successfully", response));
+    }
+
     @GetMapping("/deals")
     public ResponseEntity<ApiResponse<PageResponse<ProductResponse>>> getDealProducts(
             @RequestParam(defaultValue = "0") int page,

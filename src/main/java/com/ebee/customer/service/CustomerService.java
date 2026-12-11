@@ -191,7 +191,7 @@ public class CustomerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", id));
         if (!visible(customer, agentScope())) {
             throw new org.springframework.security.access.AccessDeniedException(
-                    "You can only edit customers you created or have sold to");
+                    "You can only edit your own customers");
         }
 
         request.setPhoneNumber(PhoneUtils.normalize(request.getPhoneNumber()));
@@ -256,13 +256,15 @@ public class CustomerService {
     @Transactional(readOnly = true)
     public Customer findByPhone(String phoneNumber) {
         String normalized = PhoneUtils.normalize(phoneNumber);
+        UUID scope = agentScope();
         return customerRepository.findByPhoneNumber(normalized)
+                .filter(c -> visible(c, scope))
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "phoneNumber", phoneNumber));
     }
 
     /**
      * The signed-in user's id when they are an agent (not an admin) who must only see their own
-     * customers: those they created or have an order with. Null means no restriction (admins, and
+     * customers: those they created or an admin assigned to them. Null means no restriction (admins, and
      * system work with nobody signed in).
      */
     private UUID agentScope() {
@@ -324,6 +326,16 @@ public class CustomerService {
         Page<Customer> customers = scope == null
                 ? customerRepository.findAll(pageable)
                 : customerRepository.findVisibleToAgent(scope, pageable);
+        return customers.map(this::toResponse);
+    }
+
+    /** Only the signed-in user's own customers, whatever other roles they hold. */
+    @Transactional(readOnly = true)
+    public Page<CustomerResponse> getMyCustomers(String search, Pageable pageable) {
+        UUID userId = securityService.getCurrentUserId();
+        Page<Customer> customers = search == null || search.isBlank()
+                ? customerRepository.findVisibleToAgent(userId, pageable)
+                : customerRepository.searchVisibleToAgent(search.trim(), userId, pageable);
         return customers.map(this::toResponse);
     }
 

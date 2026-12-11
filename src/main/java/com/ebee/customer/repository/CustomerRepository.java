@@ -75,10 +75,9 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
             + "WHERE (:dues = false OR c.outstandingBalance > 0) AND (:advance = false OR c.advanceBalance > 0)")
     List<Object[]> balanceTotals(@Param("dues") boolean dues, @Param("advance") boolean advance);
 
-    // ── what an agent may see: customers they created or have an order with ──
+    // ── what an agent may see: customers they created or were assigned ──
 
-    String VISIBLE_TO_AGENT = "(c.createdByUserId = :userId OR EXISTS "
-            + "(SELECT 1 FROM Order o WHERE o.customer = c AND o.agent.user.id = :userId))";
+    String VISIBLE_TO_AGENT = "(c.createdByUserId = :userId)";
     String MATCHES_SEARCH = "(LOWER(c.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.phoneNumber2) LIKE LOWER(CONCAT('%', :search, '%')) "
             + "OR LOWER(c.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(c.lastName) LIKE LOWER(CONCAT('%', :search, '%')) "
             + "OR LOWER(CONCAT(c.firstName, ' ', c.lastName)) LIKE LOWER(CONCAT('%', :search, '%')) "

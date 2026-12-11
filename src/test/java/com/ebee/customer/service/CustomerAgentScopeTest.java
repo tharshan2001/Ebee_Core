@@ -1,6 +1,7 @@
 package com.ebee.customer.service;
 
 import com.ebee.agent.entity.Agent;
+import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.customer.dto.CustomerRequest;
 import com.ebee.customer.entity.Customer;
 import com.ebee.support.RealDatabaseTest;
@@ -18,7 +19,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** An agent sees and edits only customers they created or have an order with; admins see all. */
+/** An agent sees and edits only customers they created or were assigned; admins see all. */
 @Transactional
 class CustomerAgentScopeTest extends RealDatabaseTest {
 
@@ -70,19 +71,47 @@ class CustomerAgentScopeTest extends RealDatabaseTest {
     }
 
     @Test
-    void agentSeesCustomerOnceTheyHaveAnOrderWithThem() {
+    void anOrderDoesNotMakeSomeoneElsesCustomerVisible() {
         Agent a = agent();
-        Agent b = agent();
         Customer customer = customer();
         order(a, customer, "1000.00");
 
         signInAs(a);
-        assertThat(customerService.getCustomerById(customer.getId()).isSuccess()).isTrue();
+        assertThat(customerService.getCustomerById(customer.getId()).isSuccess()).isFalse();
+    }
+
+    @Test
+    void agentCanOrderOnlyForTheirOwnCustomers() {
+        Agent a = agent();
+        Agent b = agent();
+        String phone = nextPhone();
+
+        signInAs(a);
+        var created = customerService.createCustomer(request(phone), false);
+        assertThat(customerService.findByPhone(phone).getId()).isEqualTo(created.getId());
 
         signInAs(b);
-        assertThat(customerService.getCustomerById(customer.getId()).isSuccess()).isFalse();
-        order(b, customer, "500.00");
-        assertThat(customerService.getCustomerById(customer.getId()).isSuccess()).isTrue();
+        assertThatThrownBy(() -> customerService.findByPhone(phone))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        signInAsAdmin();
+        assertThat(customerService.findByPhone(phone).getId()).isEqualTo(created.getId());
+    }
+
+    @Test
+    void myCustomersListsOnlyTheSignedInAgentsOwn() {
+        Agent a = agent();
+        Agent b = agent();
+        signInAs(a);
+        var mine = customerService.createCustomer(request(nextPhone()), false);
+        signInAs(b);
+        customerService.createCustomer(request(nextPhone()), false);
+
+        signInAs(a);
+        assertThat(customerService.getMyCustomers(null, PageRequest.of(0, 500)).getContent())
+                .extracting(r -> r.getId()).containsExactly(mine.getId());
+        assertThat(customerService.getMyCustomers("Test " + suffix, PageRequest.of(0, 10)).getContent())
+                .extracting(r -> r.getId()).containsExactly(mine.getId());
     }
 
     @Test
@@ -90,7 +119,6 @@ class CustomerAgentScopeTest extends RealDatabaseTest {
         Agent a = agent();
         Agent b = agent();
         Customer customer = customer();
-        order(a, customer, "1000.00");
 
         signInAs(b);
         assertThat(customerService.getCustomerById(customer.getId()).isSuccess()).isFalse();

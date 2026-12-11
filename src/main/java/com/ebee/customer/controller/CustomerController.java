@@ -53,6 +53,19 @@ public class CustomerController {
                 .body(ApiResponse.success("Customer created successfully", response));
     }
 
+    /** The signed-in agent's own customers: those they created or were assigned. */
+    @GetMapping("/mine")
+    @PreAuthorize("hasRole('AGENT')")
+    public ResponseEntity<ApiResponse<PageResponse<CustomerResponse>>> getMyCustomers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String search) {
+        Pageable pageable = PageRequest.of(PaginationUtils.safePage(page), PaginationUtils.safeSize(size),
+                SortUtils.parse("createdAt,desc", SortableFields.AllowedFor.CUSTOMER));
+        PageResponse<CustomerResponse> response = PageResponse.from(customerService.getMyCustomers(search, pageable));
+        return ResponseEntity.ok(ApiResponse.success("Customers retrieved successfully", response));
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
     public ResponseEntity<ApiResponse<CustomerResponse>> getCustomerById(@PathVariable UUID id) {

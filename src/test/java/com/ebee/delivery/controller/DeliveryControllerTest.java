@@ -95,14 +95,21 @@ class DeliveryControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void getDeliveries_returns200() throws Exception {
-        when(deliveryService.getDeliveriesPaginated(any(), any(), any(), any()))
+        when(deliveryService.getDeliveriesPaginated(any(), any(), any(), any(), any()))
                 .thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 1, true, true));
 
         mockMvc.perform(get("/api/deliveries")
                         .param("status", "PENDING"))
                 .andExpect(status().isOk());
 
-        verify(deliveryService).getDeliveriesPaginated(any(), any(), any(), any());
+        verify(deliveryService).getDeliveriesPaginated(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @WithMockUser(roles = "DRIVER")
+    void getDeliveries_asDriver_isForbidden() throws Exception {
+        mockMvc.perform(get("/api/deliveries"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

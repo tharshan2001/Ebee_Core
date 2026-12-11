@@ -287,6 +287,7 @@ class DeliveryServiceTest {
 
     @Test
     void getDeliveryDetail_success() {
+        when(securityService.isAdmin()).thenReturn(true);
         order.setDeliveryStatus(DeliveryStatus.ASSIGNED);
         when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.of(order));
 

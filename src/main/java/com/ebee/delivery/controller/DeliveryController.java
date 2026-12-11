@@ -38,19 +38,20 @@ public class DeliveryController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'DRIVER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<PageResponse<DeliveryResponse>>> getDeliveries(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt,desc") String sort,
             @RequestParam(required = false) DeliveryStatus status,
             @RequestParam(required = false) String district,
-            @RequestParam(required = false) UUID tripId) {
+            @RequestParam(required = false) UUID tripId,
+            @RequestParam(required = false) Integer closedWithinDays) {
         Pageable pageable = PageRequest.of(
                 PaginationUtils.safePage(page),
                 PaginationUtils.safeSize(size),
                 SortUtils.parse(sort, SortableFields.AllowedFor.ORDER));
-        PageResponse<DeliveryResponse> response = deliveryService.getDeliveriesPaginated(status, district, tripId, pageable);
+        PageResponse<DeliveryResponse> response = deliveryService.getDeliveriesPaginated(status, district, tripId, closedWithinDays, pageable);
         return ResponseEntity.ok(ApiResponse.success("Deliveries retrieved successfully", response));
     }
 

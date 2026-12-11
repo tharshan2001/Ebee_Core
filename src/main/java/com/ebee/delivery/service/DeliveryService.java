@@ -37,6 +37,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.web.util.HtmlUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -189,7 +190,8 @@ public class DeliveryService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<DeliveryResponse> getDeliveriesPaginated(DeliveryStatus status, String district, UUID tripId, Pageable pageable) {
+    public PageResponse<DeliveryResponse> getDeliveriesPaginated(DeliveryStatus status, String district, UUID tripId,
+                                                                Integer closedWithinDays, Pageable pageable) {
         District districtEnum = (district != null && !district.isBlank())
                 ? District.fromDisplayName(district)
                 : null;
@@ -207,6 +209,11 @@ public class DeliveryService {
             ordersPage = deliveryRepository.findByDeliveryStatusPaged(status, pageable);
         } else if (districtEnum != null) {
             ordersPage = deliveryRepository.findByDeliveryStatusNotNullAndDistrictPaged(districtEnum, pageable);
+        } else if (closedWithinDays != null) {
+            // Everything still open, plus what was delivered or closed lately, so a board doesn't grow for ever.
+            ordersPage = deliveryRepository.findOpenOrRecentlyClosed(
+                    List.of(DeliveryStatus.DELIVERED, DeliveryStatus.FAILED_PERMANENT),
+                    LocalDateTime.now().minusDays(Math.max(0, closedWithinDays)), pageable);
         } else {
             ordersPage = deliveryRepository.findByDeliveryStatusNotNullPaged(pageable);
         }
@@ -267,6 +274,12 @@ public class DeliveryService {
 
         if (order.getDeliveryStatus() == null) {
             return Result.<DeliveryResponse>notFound("Delivery", "orderId", orderId);
+        }
+
+        // A driver may only open their own deliveries: these carry the customer's address, phone and proof.
+        if (!securityService.isAdmin() && (order.getDeliveryAssignedTo() == null
+                || !order.getDeliveryAssignedTo().getId().equals(securityService.getCurrentUserId()))) {
+            throw new AccessDeniedException("You can only view deliveries assigned to you");
         }
 
         return Result.ok(toDeliveryResponse(order));
@@ -398,16 +411,17 @@ public class DeliveryService {
 
             if (statusLabel != null) {
                 String reason = order.getDeliveryFailureReason();
+                String reasonHtml = reason != null ? HtmlUtils.htmlEscape(reason) : null;
                 String messageHtml = switch (newStatus) {
                     case DELIVERED -> "<p>Your order <strong>"
                             + order.getOrderNumber() + "</strong> has been delivered successfully.</p>"
                             + "<p>Thank you for your purchase!</p>";
                     case FAILED -> "<p>Unfortunately, delivery of your order <strong>"
                             + order.getOrderNumber() + "</strong> has failed."
-                            + (reason != null ? "</p><p>Reason: " + reason : "") + "</p>";
+                            + (reason != null ? "</p><p>Reason: " + reasonHtml : "") + "</p>";
                     case FAILED_PERMANENT -> "<p>Delivery of your order <strong>"
                             + order.getOrderNumber() + "</strong> has been permanently failed."
-                            + (reason != null ? "</p><p>Reason: " + reason : "") + "</p>";
+                            + (reason != null ? "</p><p>Reason: " + reasonHtml : "") + "</p>";
                     default -> "";
                 };
                 String messageTxt = switch (newStatus) {

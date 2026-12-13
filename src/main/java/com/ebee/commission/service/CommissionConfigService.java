@@ -117,6 +117,9 @@ public class CommissionConfigService {
         } else {
             config = mapper.toConfigEntity(request);
             config.setType(CommissionType.DEFAULT);
+            // The settings page sends only the rate; on a new installation there is nothing to keep these from.
+            if (config.getName() == null || config.getName().isBlank()) config.setName("Default commission");
+            if (config.getAppliesTo() == null || config.getAppliesTo().isBlank()) config.setAppliesTo("ALL");
             if (config.getEffectiveFrom() == null) {
                 config.setEffectiveFrom(LocalDateTime.now());
             }

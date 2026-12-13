@@ -22,6 +22,12 @@ public interface OrderService {
 
     OrderResponse createOrder(OrderRequest request);
 
+    /**
+     * An order a customer places for themselves: no agent, so no commission, and no staff member
+     * behind it. Payment is on delivery. The caller has already proved who the customer is.
+     */
+    OrderResponse createOnlineOrder(OrderRequest request);
+
     /** Prices and stock for an order, worked out as {@link #createOrder} would, without saving anything. */
     OrderPreviewResponse previewOrder(OrderPreviewRequest request);
 

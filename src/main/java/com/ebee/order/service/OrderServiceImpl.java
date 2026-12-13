@@ -109,13 +109,24 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     @Override
     public OrderResponse createOrder(OrderRequest request) {
+        return place(request, resolveAgent(request.getAgentCode()), resolveCurrentUser());
+    }
+
+    @Retryable(retryFor = DuplicateOrderNumberException.class, maxAttempts = 5, backoff = @Backoff(delay = 50, multiplier = 2))
+    @Transactional
+    @Override
+    public OrderResponse createOnlineOrder(OrderRequest request) {
+        return place(request, null, null);
+    }
+
+    private OrderResponse place(OrderRequest request, Agent agent, User createdBy) {
         CreationContext ctx = new CreationContext();
         var taxSettings = taxService.getSettings();
         ctx.vatOn = taxSettings.isVatRegistered();
         ctx.pricesIncludeTax = taxSettings.isPricesIncludeTax();
 
-        ctx.agent = resolveAgent(request.getAgentCode());
-        ctx.currentUser = resolveCurrentUser();
+        ctx.agent = agent;
+        ctx.currentUser = createdBy;
         ctx.customer = customerService.findByPhone(request.getCustomerPhoneNumber());
         // Ship from: chosen location, else the agent's home location, else the default (L1).
         ctx.location = locationService.resolve(request.getLocationId(),
@@ -541,7 +552,7 @@ public class OrderServiceImpl implements OrderService {
         if (ctx.customer != null) {
             ledgerService.recordCustomerInvoice(
                     ctx.customer.getId(), savedOrder.getId(), savedOrder.getTotalAmount(),
-                    "Order " + savedOrder.getOrderNumber(), ctx.currentUser.getId());
+                    "Order " + savedOrder.getOrderNumber(), ctx.currentUser != null ? ctx.currentUser.getId() : null);
         }
 
         if (ctx.customer != null && savedOrder.getPaidAmount() != null

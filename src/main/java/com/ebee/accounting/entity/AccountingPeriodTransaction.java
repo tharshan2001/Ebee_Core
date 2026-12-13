@@ -57,7 +57,7 @@ public class AccountingPeriodTransaction {
     @Column
     private String description;
 
-    @Column(name = "recorded_by", nullable = false)
+    @Column(name = "recorded_by")
     private UUID recordedBy;
 
     @Column(name = "recorded_at", nullable = false)

@@ -264,6 +264,7 @@ public class AuthServiceImpl implements AuthService {
                 : null;
     }
 
+    @Transactional
     @Override
     public void logout(String email) {
         User user = userRepository.findByEmail(email)

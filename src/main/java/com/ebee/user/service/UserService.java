@@ -139,10 +139,13 @@ public class UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
         assertMayManage(user);
-        if (user.getRole() == RoleType.ADMIN) {
-            throw new AccessDeniedException("Cannot deactivate ADMIN users");
+        // Only the super admin gets this far for an ADMIN (assertMayManage)
+        if (user.getRole() == RoleType.SUPER_ADMIN) {
+            throw new AccessDeniedException("Cannot deactivate the SUPER_ADMIN");
         }
+        // Both, so that sign-in is refused and lists show the account as inactive
         user.setIsActive(false);
+        user.setStatus(UserStatus.INACTIVE);
         userRepository.save(user);
     }
 

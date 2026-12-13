@@ -5,8 +5,10 @@ import com.ebee.notification.NotificationPort;
 import com.ebee.user.dto.UserUpdateRequest;
 import com.ebee.user.entity.User;
 import com.ebee.user.enums.RoleType;
+import com.ebee.user.enums.UserStatus;
 import com.ebee.user.mapper.UserMapper;
 import com.ebee.user.repository.UserRepository;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -19,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -64,6 +67,28 @@ class UserServiceTest {
         userService.deleteUser(id);
 
         verify(userRepository).save(user);
+    }
+
+    @Test
+    void superAdmin_canDeactivateAnAdmin() {
+        User user = existing(RoleType.ADMIN);
+        when(securityService.isSuperAdmin()).thenReturn(true);
+
+        userService.deleteUser(id);
+
+        assertThat(user.getIsActive()).isFalse();
+        assertThat(user.getStatus()).isEqualTo(UserStatus.INACTIVE);
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void superAdmin_cannotBeDeactivated() {
+        User user = existing(RoleType.SUPER_ADMIN);
+        when(securityService.isSuperAdmin()).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.deleteUser(id)).isInstanceOf(AccessDeniedException.class);
+
+        verify(userRepository, never()).save(user);
     }
 
     @ParameterizedTest

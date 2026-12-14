@@ -31,4 +31,11 @@ class JwtAuthenticationFilterSkipTest {
         assertFalse(skips("GET", "/api/agent-applications/3f2a1c9e-0000-0000-0000-000000000000"));
         assertFalse(skips("DELETE", "/api/agent-applications/3f2a1c9e-0000-0000-0000-000000000000"));
     }
+
+    /** Combos are public too, but an admin's token has to be read or they would get the public view. */
+    @Test
+    void comboReadsParseTheToken() {
+        assertFalse(skips("GET", "/api/combos"));
+        assertFalse(skips("GET", "/api/combos/3f2a1c9e-0000-0000-0000-000000000000"));
+    }
 }

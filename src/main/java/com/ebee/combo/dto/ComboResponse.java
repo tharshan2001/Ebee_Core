@@ -1,5 +1,6 @@
 package com.ebee.combo.dto;
 
+import com.ebee.common.json.AdminOnly;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -17,7 +18,9 @@ public class ComboResponse {
     private String itemCode;
     /** The fixed price, or null when the price is the sum of the products' prices. */
     private BigDecimal sellingPrice;
+    @AdminOnly
     private BigDecimal profitPercent;
+    @AdminOnly
     private BigDecimal costTotal;
     /** How many of this combo current stock allows (default location), before any other orders. */
     private BigDecimal availableQuantity;

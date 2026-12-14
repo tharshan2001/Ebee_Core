@@ -1,5 +1,6 @@
 package com.ebee.order.dto;
 
+import com.ebee.common.json.AdminOnly;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -24,6 +25,7 @@ public class OrderItemResponse {
     private BigDecimal taxAmount;
     private String discountType;
     private BigDecimal discountValue;
+    @AdminOnly
     private BigDecimal costPrice;
     private UUID comboId;
     private String comboName;

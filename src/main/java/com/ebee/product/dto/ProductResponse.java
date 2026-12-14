@@ -1,5 +1,6 @@
 package com.ebee.product.dto;
 
+import com.ebee.common.json.AdminOnly;
 import com.ebee.inventory.dto.InventoryResponse;
 import lombok.Data;
 
@@ -17,6 +18,7 @@ public class ProductResponse {
     private String description;
     private String category;
     private BigDecimal price;
+    @AdminOnly
     private BigDecimal costPrice;
     private Boolean isActive;
     private String discountType;

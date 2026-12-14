@@ -19,5 +19,6 @@ public interface StockTransferRepository extends JpaRepository<StockTransfer, UU
 
     List<StockTransfer> findAllByOrderByCreatedAtDesc();
 
-    long countByTransferNumberStartingWith(String prefix);
+    @org.springframework.data.jpa.repository.Query(value = "SELECT nextval('stock_transfer_number_seq')", nativeQuery = true)
+    long nextTransferSequence();
 }

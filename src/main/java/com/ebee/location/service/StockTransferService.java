@@ -184,8 +184,9 @@ public class StockTransferService {
         return t.getItems().stream().map(i -> note).toList();
     }
 
-    private synchronized String nextNumber() {
-        String prefix = "ST-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + "-";
-        return String.format("%s%03d", prefix, transferRepository.countByTransferNumberStartingWith(prefix) + 1);
+    /** The sequence runs on across days, so two app instances can never pick the same number. */
+    private String nextNumber() {
+        String day = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        return String.format("ST-%s-%03d", day, transferRepository.nextTransferSequence());
     }
 }

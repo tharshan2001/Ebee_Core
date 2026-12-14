@@ -15,6 +15,11 @@ import java.util.UUID;
 @Repository
 public interface AgentRepository extends JpaRepository<Agent, UUID> {
 
+    /** For changes to the running totals, so two of them queue instead of overwriting each other. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Agent a WHERE a.id = :id")
+    Optional<Agent> findByIdForUpdate(@Param("id") UUID id);
+
     /** Locks the agents' rows (in id order, so two batches cannot deadlock) until the transaction ends. */
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("SELECT a FROM Agent a WHERE a.id IN :ids ORDER BY a.id")

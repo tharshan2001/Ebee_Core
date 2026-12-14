@@ -22,6 +22,10 @@ public interface CommissionRepository extends JpaRepository<Commission, UUID> {
     @Query("SELECT c FROM Commission c WHERE c.id = :id")
     Optional<Commission> findByIdForUpdate(@Param("id") UUID id);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Commission c WHERE c.order.id = :orderId")
+    Optional<Commission> findByOrderIdForUpdate(@Param("orderId") UUID orderId);
+
     List<Commission> findByAgentId(UUID agentId);
     List<Commission> findByStatus(CommissionStatus status);
     List<Commission> findByOrderId(UUID orderId);

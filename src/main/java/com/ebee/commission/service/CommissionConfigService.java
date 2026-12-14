@@ -10,6 +10,8 @@ import com.ebee.commission.enums.CommissionStatus;
 import com.ebee.commission.repository.CommissionConfigRepository;
 import com.ebee.commission.repository.CommissionRepository;
 import com.ebee.common.exception.ResourceNotFoundException;
+import com.ebee.accounting.service.LedgerService;
+import com.ebee.common.security.SecurityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +30,8 @@ public class CommissionConfigService {
     private final CommissionConfigRepository configRepository;
     private final CommissionRepository commissionRepository;
     private final CommissionMapper mapper;
+    private final LedgerService ledgerService;
+    private final SecurityService securityService;
 
     @Transactional
     public CommissionConfigResponse createConfig(CommissionConfigRequest request) {
@@ -144,15 +148,30 @@ public class CommissionConfigService {
                 config.getId(), List.of(CommissionStatus.CALCULATED, CommissionStatus.APPROVED));
 
         BigDecimal newRate = config.getCommissionRate();
-        for (Commission commission : commissions) {
+        for (Commission candidate : commissions) {
+            // Locked and checked again: it may have been paid or cancelled since the list was read.
+            Commission commission = commissionRepository.findByIdForUpdate(candidate.getId()).orElse(candidate);
+            if (commission.getStatus() != CommissionStatus.CALCULATED
+                    && commission.getStatus() != CommissionStatus.APPROVED) {
+                continue;
+            }
             BigDecimal amount = commission.getOrderAmount()
                     .multiply(newRate)
                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            // The agent ledger was credited with the old amount, so it takes the difference.
+            BigDecimal change = amount.subtract(commission.getCommissionAmount());
             commission.setCommissionRate(newRate);
             commission.setCommissionAmount(amount);
-        }
-        if (!commissions.isEmpty()) {
-            commissionRepository.saveAll(commissions);
+            commissionRepository.save(commission);
+            String label = "Commission rate changed to " + newRate.toPlainString() + "% for Order "
+                    + commission.getOrder().getOrderNumber();
+            if (change.signum() > 0) {
+                ledgerService.recordAgentCommission(commission.getAgent().getId(), commission.getId(), change,
+                        label, securityService.getCurrentUserId());
+            } else if (change.signum() < 0) {
+                ledgerService.recordAgentCommissionReversal(commission.getAgent().getId(), commission.getId(),
+                        change.negate(), label + " (reversal)", securityService.getCurrentUserId());
+            }
         }
     }
 

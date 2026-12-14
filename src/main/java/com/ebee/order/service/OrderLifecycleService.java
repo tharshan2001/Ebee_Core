@@ -89,7 +89,7 @@ public class OrderLifecycleService {
 
     @Transactional
     public OrderResponse updateOrderStatus(UUID id, OrderStatus status) {
-        Order order = orderRepository.findByIdWithDetails(id)
+        Order order = orderRepository.findByIdForUpdateWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
 
         if (order.getStatus() == OrderStatus.CANCELLED
@@ -158,7 +158,7 @@ public class OrderLifecycleService {
 
     @Transactional
     public OrderResponse cancelOrder(UUID id, OrderSettlementRequest request) {
-        Order order = orderRepository.findByIdWithDetails(id)
+        Order order = orderRepository.findByIdForUpdateWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
 
         if (order.getStatus() == OrderStatus.CANCELLED) {
@@ -225,7 +225,7 @@ public class OrderLifecycleService {
 
     @Transactional
     public OrderResponse returnOrder(UUID id, ReturnOrderItemRequest request) {
-        Order order = orderRepository.findByIdWithDetails(id)
+        Order order = orderRepository.findByIdForUpdateWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
 
         if (order.getStatus() == OrderStatus.RETURNED || order.getStatus() == OrderStatus.CANCELLED) {

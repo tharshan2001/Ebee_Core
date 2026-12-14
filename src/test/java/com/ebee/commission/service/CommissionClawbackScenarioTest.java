@@ -55,7 +55,7 @@ class CommissionClawbackScenarioTest {
 
         CommissionRepository commissionRepo = mock(CommissionRepository.class);
         when(commissionRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(commissionRepo.findCommissionByOrderId(any())).thenAnswer(inv ->
+        when(commissionRepo.findByOrderIdForUpdate(any())).thenAnswer(inv ->
                 commissions.stream().filter(c -> c.getOrder().getId().equals(inv.getArgument(0))).findFirst());
         when(commissionRepo.findByIdForUpdate(any())).thenAnswer(inv ->
                 commissions.stream().filter(c -> c.getId().equals(inv.getArgument(0))).findFirst());
@@ -71,7 +71,7 @@ class CommissionClawbackScenarioTest {
         when(agentRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         payments = new CommissionPaymentService(commissionRepo, mapper, notifications, audit, ledgerService, security,
-                payoutAccounts());
+                payoutAccounts(), agentRepo);
         lifecycle = new CommissionLifecycleService(commissionRepo, mapper, notifications, payments, audit,
                 ledgerService, security, agentRepo);
 

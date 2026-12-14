@@ -124,6 +124,7 @@ public class UserService {
             throw new IllegalArgumentException("Email already exists: " + request.getEmail());
         }
 
+        requireCurrentPasswordForOwnCredentials(user, request);
         user.setEmail(request.getEmail());
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
@@ -163,6 +164,25 @@ public class UserService {
         boolean adminAccount = user.getRole() == RoleType.ADMIN || user.getRole() == RoleType.SUPER_ADMIN;
         if (adminAccount && !securityService.isSuperAdmin()) {
             throw new AccessDeniedException("Only super admin can manage ADMIN and SUPER_ADMIN users");
+        }
+    }
+
+    /** An open session alone must not be enough to take an account over. */
+    private void requireCurrentPasswordForOwnCredentials(User user, UserUpdateRequest request) {
+        if (!user.getId().equals(securityService.getCurrentUserId())) {
+            return;
+        }
+        boolean newPassword = request.getPassword() != null && !request.getPassword().isEmpty();
+        if (!newPassword && user.getEmail().equals(request.getEmail())) {
+            return;
+        }
+        if (request.getCurrentPassword() == null
+                || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("Enter your current password to change your email or password");
+        }
+        if (newPassword) {
+            user.setPasswordChangedAt(java.time.LocalDateTime.now());
+            user.setRefreshTokenHash(null);
         }
     }
 

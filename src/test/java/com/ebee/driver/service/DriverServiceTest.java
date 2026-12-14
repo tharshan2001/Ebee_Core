@@ -57,7 +57,7 @@ class DriverServiceTest {
         when(driverRepository.save(any(Driver.class))).thenReturn(driver);
 
         AvailabilityRequest request = new AvailabilityRequest();
-        request.setAvailability(DriverAvailability.ON_TRIP);
+        request.setAvailability(DriverAvailability.OFFLINE);
 
         var response = driverService.updateAvailability(driverId, request);
 
@@ -81,7 +81,7 @@ class DriverServiceTest {
         when(driverRepository.save(any(Driver.class))).thenReturn(driver);
 
         AvailabilityRequest request = new AvailabilityRequest();
-        request.setAvailability(DriverAvailability.ON_TRIP);
+        request.setAvailability(DriverAvailability.OFFLINE);
 
         var response = driverService.updateAvailability(driverId, request);
 
@@ -165,7 +165,7 @@ class DriverServiceTest {
     }
 
     @Test
-    void updateAvailability_adminSetsOnTripWithFcmToken_doesNotSendPush() {
+    void updateAvailability_adminSetsOfflineWithFcmToken_doesNotSendPush() {
         UUID driverId = UUID.randomUUID();
         UUID driverUserId = UUID.randomUUID();
         User driverUser = User.builder().id(driverUserId).email("driver@ebee.com").build();
@@ -180,7 +180,7 @@ class DriverServiceTest {
         when(driverRepository.save(any(Driver.class))).thenReturn(driver);
 
         AvailabilityRequest request = new AvailabilityRequest();
-        request.setAvailability(DriverAvailability.ON_TRIP);
+        request.setAvailability(DriverAvailability.OFFLINE);
 
         driverService.updateAvailability(driverId, request);
 

@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.Collections;
 import java.util.UUID;
 
+import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
@@ -162,18 +163,15 @@ class DriverControllerTest {
 
     @Test
     @WithMockUser(roles = "DRIVER")
-    void updateAvailability_asDriver_returns200() throws Exception {
-        when(driverService.updateAvailability(any(UUID.class), any(AvailabilityRequest.class)))
-                .thenReturn(new DriverResponse());
-
+    void updateAvailability_asDriver_isForbidden() throws Exception {
         AvailabilityRequest request = new AvailabilityRequest();
         request.setAvailability(DriverAvailability.OFFLINE);
 
         mockMvc.perform(patch("/api/drivers/{id}/availability", driverId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
 
-        verify(driverService).updateAvailability(driverId, request);
+        verify(driverService, never()).updateAvailability(any(), any());
     }
 }

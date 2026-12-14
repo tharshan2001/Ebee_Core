@@ -113,8 +113,11 @@ public class JwtService {
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
         try {
-            final String email = extractEmail(token);
-            return (email.equals(userDetails.getUsername())) && !isTokenExpired(token);
+            Claims claims = extractAllClaims(token);
+            // A refresh token is signed with the same key; it may only be exchanged at /api/auth/refresh.
+            return "access".equals(claims.get("type", String.class))
+                    && claims.getSubject().equals(userDetails.getUsername())
+                    && !claims.getExpiration().before(new Date());
         } catch (Exception e) {
             return false;
         }

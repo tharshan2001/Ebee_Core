@@ -1,5 +1,6 @@
 package com.ebee.driver.config;
 
+import com.ebee.common.port.AccessTokenPort;
 import com.ebee.auth.service.JwtService;
 import com.ebee.driver.entity.Driver;
 import com.ebee.driver.repository.DriverRepository;
@@ -35,6 +36,7 @@ class WebSocketAuthInterceptorTest {
     @Mock private TopicAuthorizationRegistry authorizationRegistry;
     @Mock private UserRepository userRepository;
     @Mock private DriverRepository driverRepository;
+    @Mock private AccessTokenPort accessTokens;
 
     @InjectMocks private WebSocketAuthInterceptor interceptor;
 
@@ -132,6 +134,7 @@ class WebSocketAuthInterceptorTest {
         when(jwtService.extractEmail("token123")).thenReturn(email);
         when(jwtService.extractRole("token123"))
                 .thenReturn(com.ebee.user.enums.RoleType.DRIVER);
+        when(accessTokens.isUsable("token123")).thenReturn(true);
 
         Message<?> result = interceptor.preSend(connectMessage(" Bearer token123"), null);
 
@@ -146,11 +149,22 @@ class WebSocketAuthInterceptorTest {
         when(jwtService.extractEmail("token123")).thenReturn(email);
         when(jwtService.extractRole("token123"))
                 .thenReturn(com.ebee.user.enums.RoleType.DRIVER);
+        when(accessTokens.isUsable("token123")).thenReturn(true);
 
         Message<?> result = interceptor.preSend(connectMessage("Bearer token123"), null);
 
         assertThat(MessageHeaderAccessor.getAccessor(result, StompHeaderAccessor.class)
                 .getUser()).isNotNull();
+    }
+
+    @Test
+    void connectWithUnusableToken_rejected() {
+        when(jwtService.extractEmail("token123")).thenReturn(email);
+        when(jwtService.extractRole("token123")).thenReturn(com.ebee.user.enums.RoleType.DRIVER);
+        when(accessTokens.isUsable("token123")).thenReturn(false);
+
+        assertThatThrownBy(() -> interceptor.preSend(connectMessage("Bearer token123"), null))
+                .isInstanceOf(MessageDeliveryException.class);
     }
 
     @Test

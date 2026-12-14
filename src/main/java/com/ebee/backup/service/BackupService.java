@@ -196,6 +196,9 @@ public class BackupService {
         if (filename == null || filename.isBlank()) {
             filename = "uploaded_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".dump";
         }
+        if (filename.contains("/") || filename.contains("\\")) {
+            throw new IllegalArgumentException("The file name must not contain folders: " + filename);
+        }
         if (!filename.endsWith(".dump")) {
             filename = filename + ".dump";
         }
@@ -218,6 +221,10 @@ public class BackupService {
             result.put("verified", valid);
             auditRecorder.recordUpload(target.getFileName().toString(),
                     valid ? null : "Verification failed");
+            if (!valid) {
+                Files.delete(target);
+                throw new IllegalArgumentException("This file is not a valid database backup, so it was not kept");
+            }
             return result;
         } catch (IOException e) {
             throw new RuntimeException("Failed to upload backup: " + e.getMessage(), e);

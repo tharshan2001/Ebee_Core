@@ -210,6 +210,12 @@ public class AuthServiceImpl implements AuthService {
             throw new DisabledException("User account is not active");
         }
 
+        if (user.getRole() == RoleType.DRIVER && driverRepository.findByUserId(user.getId())
+                .map(d -> d.getAvailability() == DriverAvailability.SUSPENDED)
+                .orElse(false)) {
+            throw new AccessDeniedException("Your account is suspended");
+        }
+
         String refreshTokenHash = sha256Hex(refreshToken);
         if (!refreshTokenHash.equals(user.getRefreshTokenHash())) {
             throw new AccessDeniedException("Session expired. Log in again.");

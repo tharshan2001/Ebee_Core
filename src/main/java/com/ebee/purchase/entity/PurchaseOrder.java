@@ -135,6 +135,22 @@ public class PurchaseOrder {
     public void setPaymentStatus(PurchasePaymentStatus paymentStatus) { this.paymentStatus = paymentStatus; }
     public BigDecimal getPaidAmount() { return paidAmount; }
     public void setPaidAmount(BigDecimal paidAmount) { this.paidAmount = paidAmount; }
+    /**
+     * What is owed on this order today. A supplier is owed for goods that have arrived, so an order
+     * still being delivered owes less than its outstanding balance, which is measured against the total.
+     */
+    public BigDecimal amountOwedNow() {
+        if (status == PurchaseOrderStatus.ORDERED) {
+            return BigDecimal.ZERO;
+        }
+        if (status != PurchaseOrderStatus.PARTIALLY_RECEIVED) {
+            return outstandingBalance;
+        }
+        BigDecimal received = items.stream().map(PurchaseOrderItem::receivedValue).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal paid = paidAmount != null ? paidAmount : BigDecimal.ZERO;
+        return received.subtract(getReturnedAmount()).subtract(paid).max(BigDecimal.ZERO).min(outstandingBalance);
+    }
+
     public BigDecimal getReturnedAmount() { return returnedAmount == null ? BigDecimal.ZERO : returnedAmount; }
     public void setReturnedAmount(BigDecimal returnedAmount) { this.returnedAmount = returnedAmount; }
     public BigDecimal getOutstandingBalance() { return outstandingBalance; }

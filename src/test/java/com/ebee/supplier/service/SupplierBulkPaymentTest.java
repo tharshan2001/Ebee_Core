@@ -22,11 +22,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** A bulk supplier payment used to post ledger rows but leave the purchase orders unpaid, so they could be paid again. */
@@ -105,16 +107,17 @@ class SupplierBulkPaymentTest {
     }
 
     @Test
-    void orderSettledByConcurrentPayment_isSkippedAndNotPaidTwice() {
+    void orderSettledByConcurrentPayment_isRefusedAndNotPaidTwice() {
         PurchaseOrder a = unpaidPo("PO-A", "1000.00");
         listUnpaid(a);
         // The list was loaded while A was unpaid, but by the time we hold its lock it is already settled.
         a.setPaymentStatus(PurchasePaymentStatus.PAID);
         a.setOutstandingBalance(BigDecimal.ZERO);
 
-        service.recordSupplierPayment(supplier.getId(), new BigDecimal("1000.00"), PurchasePaymentMethod.CASH, null);
+        assertThatThrownBy(() -> service.recordSupplierPayment(supplier.getId(), new BigDecimal("1000.00"),
+                PurchasePaymentMethod.CASH, null)).isInstanceOf(IllegalArgumentException.class);
 
         verify(ledgerService, never()).recordSupplierPayment(any(), any(), any(), any(), any(), any(), any());
-        verify(moneyAccountService).recordMovement(any(), eq(BigDecimal.ZERO.setScale(2)), any(), any(), any(), any(), any(), any());
+        verifyNoInteractions(moneyAccountService);
     }
 }

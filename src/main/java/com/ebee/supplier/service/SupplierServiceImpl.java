@@ -151,8 +151,9 @@ public class SupplierServiceImpl implements SupplierService {
                         po.getReceivedAt(),
                         po.getTotalAmount(),
                         po.getPaidAmount(),
-                        po.getOutstandingBalance()
+                        po.amountOwedNow()
                 ))
+                .filter(o -> o.outstandingBalance().signum() > 0)
                 .toList();
 
         BigDecimal totalOutstanding = orderOutstandings.stream()
@@ -172,31 +173,13 @@ public class SupplierServiceImpl implements SupplierService {
         Supplier supplier = supplierRepository.findById(supplierId)
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier", "id", supplierId));
 
-        BigDecimal requested = amount;
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Payment amount must be positive");
+        }
         List<PurchaseOrder> unpaidOrders = purchaseOrderRepository.findBySupplierIdAndPaymentStatusInOrderByReceivedAtAsc(
                 supplierId, List.of(PurchasePaymentStatus.UNPAID, PurchasePaymentStatus.PARTIALLY_PAID)).stream()
                 .filter(po -> po.getStatus() != com.ebee.purchase.enums.PurchaseOrderStatus.CANCELLED)
                 .toList();
-
-        if (unpaidOrders.isEmpty()) {
-            BigDecimal outstanding = supplierLedgerRepository.calculateBalance(supplierId);
-            if (outstanding.compareTo(BigDecimal.ZERO) > 0) {
-                BigDecimal payment = amount.min(outstanding);
-                ledgerService.recordSupplierPayment(
-                        supplierId,
-                        null,
-                        payment,
-                        description != null ? description : "Payment for outstanding via " + paymentMethod,
-                        java.time.LocalDate.now(),
-                        "Supplier Payment",
-                        securityService.getCurrentUserId()
-                );
-                amount = amount.subtract(payment);
-            }
-            if (amount.compareTo(BigDecimal.ZERO) > 0) {
-                throw new IllegalArgumentException("No outstanding orders and no adjustment balance to pay");
-            }
-        }
 
         BigDecimal remaining = amount;
         int settledCount = 0;
@@ -216,17 +199,32 @@ public class SupplierServiceImpl implements SupplierService {
             settledCount++;
         }
 
+        // What is left over goes against amounts not tied to an order, such as ones added by hand.
+        if (remaining.signum() > 0) {
+            BigDecimal owed = ledgerService.getSupplierBalance(supplierId);
+            BigDecimal onAccount = remaining.min(owed);
+            if (onAccount.signum() > 0) {
+                ledgerService.recordSupplierPayment(supplierId, null, onAccount,
+                        description != null ? description : "Payment for outstanding via " + paymentMethod,
+                        java.time.LocalDate.now(), "Supplier Payment", securityService.getCurrentUserId());
+                remaining = remaining.subtract(onAccount);
+            }
+        }
+        if (remaining.signum() > 0) {
+            // Rolls the whole payment back: money beyond what is owed would otherwise go unrecorded.
+            throw new IllegalArgumentException("Payment is " + remaining + " more than what is owed to this supplier");
+        }
+
         syncSupplierOutstanding(supplier);
         supplier = supplierRepository.save(supplier);
-        // Only the part actually applied left the account.
-        moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.OUT, requested.subtract(remaining.max(BigDecimal.ZERO)),
+        moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.OUT, amount,
                 paymentMethod.name(), null, com.ebee.finance.entity.AccountTransaction.Type.SUPPLIER_PAYMENT, "SUPPLIER", supplierId,
                 "Supplier payment to " + supplier.getName());
 
         return new SupplierPaymentResponse(
                 supplierId,
                 supplier.getName(),
-                amount.subtract(remaining),
+                amount,
                 settledCount,
                 supplier.getOutstandingBalance()
         );
@@ -241,7 +239,7 @@ public class SupplierServiceImpl implements SupplierService {
             throw new IllegalArgumentException("Adjustment amount must be positive");
         }
 
-        ledgerService.recordSupplierAdjustment(
+        ledgerService.recordSupplierOutstandingIncrease(
                 supplierId,
                 request.amount(),
                 request.date(),

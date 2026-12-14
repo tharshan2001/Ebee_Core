@@ -31,6 +31,9 @@ public class CustomerSession {
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
+    @Column(name = "fcm_token")
+    private String fcmToken;
+
     protected CustomerSession() {
     }
 
@@ -40,6 +43,10 @@ public class CustomerSession {
         this.tokenHash = tokenHash;
         this.createdAt = LocalDateTime.now();
         this.expiresAt = expiresAt;
+    }
+
+    public void setFcmToken(String fcmToken) {
+        this.fcmToken = fcmToken;
     }
 
     public String getPhone() {

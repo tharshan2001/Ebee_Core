@@ -106,6 +106,10 @@ public class ArchitectureTest {
             com.ebee.driver.repository.DriverRepository.class
         )
         .ignoreDependency(
+            com.ebee.driver.config.WebSocketAuthInterceptor.class,
+            com.ebee.shop.service.ShopAuthService.class
+        )
+        .ignoreDependency(
             resideInAPackage("..report.."),
             resideInAPackage("..report.service..")
         )

@@ -80,6 +80,19 @@ public class ShopController {
         return ResponseEntity.ok(ApiResponse.success("Saved", shop.saveDetails(phone(token), body)));
     }
 
+    @PostMapping("/live-ticket")
+    public ResponseEntity<ApiResponse<String>> liveTicket(@CookieValue(name = COOKIE, required = false) String token) {
+        return ResponseEntity.ok(ApiResponse.success("Ticket", auth.liveTicket(token)));
+    }
+
+    @PostMapping("/me/device-token")
+    public ResponseEntity<ApiResponse<Void>> registerDeviceToken(
+            @CookieValue(name = COOKIE, required = false) String token,
+            @Valid @RequestBody ShopRequests.DeviceToken body) {
+        auth.registerPushToken(token, body.fcmToken());
+        return ResponseEntity.ok(ApiResponse.success("Notifications are on", null));
+    }
+
     @PostMapping("/orders")
     public ResponseEntity<ApiResponse<ShopResponses.ShopOrder>> placeOrder(
             @CookieValue(name = COOKIE, required = false) String token,

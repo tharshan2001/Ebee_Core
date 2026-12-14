@@ -120,11 +120,37 @@ public class ShopAuthService {
                 .orElseThrow(() -> new BadCredentialsException("Sign in to continue"));
     }
 
+    /** A phone belongs to whoever signed in on it last. */
+    @Transactional
+    public void registerPushToken(String sessionToken, String fcmToken) {
+        require(sessionToken);
+        sessions.clearPushToken(fcmToken);
+        sessions.findByTokenHash(sha256(sessionToken)).ifPresent(session -> session.setFcmToken(fcmToken));
+    }
+
     @Transactional
     public void signOut(String token) {
         if (token != null && !token.isBlank()) {
             sessions.deleteByTokenHash(sha256(token));
         }
+    }
+
+    /**
+     * A one-time pass for the live socket, which the session cookie does not reach. The page asks for one
+     * before each connection.
+     */
+    public String liveTicket(String sessionToken) {
+        String phone = require(sessionToken).getPhone();
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        redis.opsForValue().set("shop:live:" + sha256(ticket), phone, Duration.ofMinutes(1));
+        return ticket;
+    }
+
+    /** The phone behind a ticket, which is spent by asking; null if it is unknown or too old. */
+    public String redeemLiveTicket(String ticket) {
+        return redis.opsForValue().getAndDelete("shop:live:" + sha256(ticket));
     }
 
     private static String sha256(String value) {

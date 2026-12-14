@@ -1,5 +1,6 @@
 package com.ebee.combo.dto;
 
+import com.ebee.common.json.AdminOnly;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -14,6 +15,7 @@ public class ComboItemResponse {
     private String productItemCode;
     private BigDecimal productPrice;
     private BigDecimal quantity;
+    @AdminOnly
     private BigDecimal productCostPrice;
     /** Stock of this product at the default location. */
     private BigDecimal availableStock;

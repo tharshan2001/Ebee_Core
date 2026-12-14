@@ -41,8 +41,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || path.startsWith("/api/auth/forgot-password")
                 || path.startsWith("/api/auth/verify-otp")
                 || path.startsWith("/api/auth/reset-password")
-                // Product reads are public too, but still parse the token: what they show depends on who asks.
-                || ("GET".equals(request.getMethod()) && (path.startsWith("/api/categories") || path.startsWith("/api/combos")))
+                // Product and combo reads are public too, but still parse the token: what they show depends on who asks.
+                || ("GET".equals(request.getMethod()) && path.startsWith("/api/categories"))
                 // Only the public application form is skipped. Listing and deleting need the admin token parsed.
                 || ("POST".equals(request.getMethod()) && path.equals("/api/agent-applications"))
                 || path.startsWith("/api/whatsapp/webhook")
@@ -53,9 +53,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || path.startsWith("/swagger-ui");
     }
 
-    private boolean isProductRead(HttpServletRequest request) {
+    private boolean isCatalogueRead(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return "GET".equals(request.getMethod()) && path.startsWith("/api/products");
+        return "GET".equals(request.getMethod()) && (path.startsWith("/api/products") || path.startsWith("/api/combos"));
     }
 
     @Override
@@ -101,8 +101,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         // A signed-in client with a stale token must be told to refresh it, not quietly given the
-        // trimmed public view of a product (which would look like everything is out of stock).
-        if (SecurityContextHolder.getContext().getAuthentication() == null && isProductRead(request)) {
+        // trimmed public view (which would look like everything is out of stock, with no costs).
+        if (SecurityContextHolder.getContext().getAuthentication() == null && isCatalogueRead(request)) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.setCharacterEncoding("UTF-8");

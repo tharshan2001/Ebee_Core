@@ -1,5 +1,6 @@
 package com.ebee.inventory.dto;
 
+import com.ebee.common.json.AdminOnly;
 import lombok.Builder;
 import lombok.Data;
 
@@ -24,6 +25,7 @@ public class InventoryResponse {
     private BigDecimal reservedQuantity;
     private BigDecimal availableQuantity;
     private BigDecimal reorderLevel;
+    @AdminOnly
     private BigDecimal averageCost;
     private Boolean isLowStock;
     private LocalDateTime createdAt;

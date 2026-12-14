@@ -220,7 +220,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public Page<ProductResponse> getDealProducts(Pageable pageable) {
-        return toProductResponsePage(productRepository.findDealProductIds(pageable), pageable);
+        return toProductResponsePage(productRepository.findDealProductIds(java.time.LocalDateTime.now(), pageable), pageable);
     }
 
     @Override
@@ -290,9 +290,10 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public ProductSearchResponse getShopProducts(String search, String category, boolean offers, int page, int size) {
+    public ProductSearchResponse getShopProducts(com.ebee.product.dto.ShopSearch search, int page, int size) {
         return toSearchResponse(productRepository.findShopProductIds(
-                search == null ? "" : search.trim(), category == null ? "" : category.trim(), offers,
+                search.search(), search.category(), search.offers(), search.brand(), search.minPrice(),
+                search.maxPrice(), search.sort(), java.time.LocalDateTime.now(),
                 org.springframework.data.domain.PageRequest.of(
                         PaginationUtils.safePage(page), PaginationUtils.safeSize(size))));
     }
@@ -378,6 +379,17 @@ public class ProductServiceImpl implements ProductService {
         if (request.isDiscountFieldsSet()) {
             product.setDiscountType(request.getDiscountType() != null ? request.getDiscountType().name() : null);
             product.setDiscountValue(request.getDiscountValue());
+        }
+        if (request.isDiscountDatesSet()) {
+            product.setDiscountStartsAt(request.getDiscountStartsAt());
+            product.setDiscountEndsAt(request.getDiscountEndsAt());
+        }
+        if (product.getDiscountValue() == null) {
+            product.setDiscountStartsAt(null);
+            product.setDiscountEndsAt(null);
+        } else if (product.getDiscountStartsAt() != null && product.getDiscountEndsAt() != null
+                && !product.getDiscountEndsAt().isAfter(product.getDiscountStartsAt())) {
+            throw new IllegalArgumentException("The discount must end after it starts");
         }
         if (request.isMaxDiscountFieldsSet()) {
             product.setMaxDiscountType(request.getMaxDiscountType() != null ? request.getMaxDiscountType().name() : null);
@@ -600,6 +612,10 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private void validateDiscount(ProductRequest request) {
+        if (request.getDiscountStartsAt() != null && request.getDiscountEndsAt() != null
+                && !request.getDiscountEndsAt().isAfter(request.getDiscountStartsAt())) {
+            throw new IllegalArgumentException("The discount must end after it starts");
+        }
         if (request.getDiscountType() != null || request.getDiscountValue() != null) {
             if (request.getDiscountType() == null) {
                 throw new IllegalArgumentException("discountType is required when discountValue is set");

@@ -41,6 +41,14 @@ public class ProductRequest {
      * When null, per-order discounts are not allowed (product uses its own
      * discountType/discountValue only).
      */
+    /** When the catalog discount runs; null on either side means no limit on that side. */
+    private java.time.LocalDateTime discountStartsAt;
+
+    private java.time.LocalDateTime discountEndsAt;
+
+    /** As {@link #discountFieldsSet}, for the two dates. */
+    private boolean discountDatesSet;
+
     private DiscountType maxDiscountType;
 
     private BigDecimal maxDiscountValue;

@@ -204,4 +204,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     /** Rows: [customerId, sum of outstandingBalance]. Used by ledger reconciliation. */
     @Query("SELECT o.customer.id, COALESCE(SUM(o.outstandingBalance), 0) FROM Order o WHERE o.customer IS NOT NULL GROUP BY o.customer.id")
     List<Object[]> sumOutstandingByCustomer();
+
+    /** Whether the product ever reached this customer: it is what lets them rate it. */
+    @org.springframework.data.jpa.repository.Query("SELECT COUNT(i) > 0 FROM OrderItem i WHERE i.order.customer.id = :customerId "
+            + "AND i.product.id = :productId AND i.order.status = com.ebee.order.enums.OrderStatus.DELIVERED")
+    boolean customerReceived(@org.springframework.data.repository.query.Param("customerId") java.util.UUID customerId,
+                             @org.springframework.data.repository.query.Param("productId") java.util.UUID productId);
 }

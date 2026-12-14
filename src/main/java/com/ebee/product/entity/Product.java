@@ -69,6 +69,13 @@ public class Product {
     @Column(name = "discount_value", precision = 10, scale = 2)
     private BigDecimal discountValue;
 
+    /** Null on either side means no limit on that side. */
+    @Column(name = "discount_starts_at")
+    private java.time.LocalDateTime discountStartsAt;
+
+    @Column(name = "discount_ends_at")
+    private java.time.LocalDateTime discountEndsAt;
+
     @Column(name = "max_discount_type", length = 10)
     private String maxDiscountType;
 
@@ -177,6 +184,14 @@ public class Product {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    /** The catalog discount's type while it is running, else null. */
+    private String liveDiscountType() {
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        boolean running = (discountStartsAt == null || !now.isBefore(discountStartsAt))
+                && (discountEndsAt == null || now.isBefore(discountEndsAt));
+        return running ? discountType : null;
+    }
+
     public BigDecimal getEffectivePrice() {
         return getEffectivePrice(price, 1);
     }
@@ -187,7 +202,7 @@ public class Product {
      * scale with the pack size.
      */
     public BigDecimal getEffectivePrice(BigDecimal listPrice, int unitsPerSalesUnit) {
-        if (discountType == null || discountValue == null) {
+        if (discountValue == null || liveDiscountType() == null) {
             return listPrice;
         }
         return switch (discountType) {
@@ -250,7 +265,7 @@ public class Product {
         // the same type; mixing types is ambiguous (does the per-order apply to
         // the original price or the post-catalog price?) and the frontend's
         // "Type mismatch" warning has been showing without any backend guard.
-        if (discountType != null && !discountType.equals(customType)) {
+        if (liveDiscountType() != null && !discountType.equals(customType)) {
             throw new IllegalArgumentException(
                     "Per-order discount type '" + customType + "' does not match product's catalog discount type '"
                             + discountType + "' for product '" + (name != null ? name : itemCode) + "'");

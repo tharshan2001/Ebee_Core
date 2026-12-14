@@ -70,6 +70,19 @@ public class Order implements LiveFeed {
     @Builder.Default
     private BigDecimal totalAmount = BigDecimal.ZERO;
 
+    /** Charged on online orders; part of totalAmount. */
+    @Column(name = "delivery_fee", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal deliveryFee = BigDecimal.ZERO;
+
+    @Column(name = "voucher_code", length = 30)
+    private String voucherCode;
+
+    /** Already taken off the line prices; kept to show on the order. */
+    @Column(name = "voucher_discount", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal voucherDiscount = BigDecimal.ZERO;
+
     /** VAT contained in totalAmount (0 when VAT is off). Net sales = totalAmount − taxTotal. */
     @Column(name = "tax_total", nullable = false, precision = 12, scale = 2)
     private BigDecimal taxTotal;

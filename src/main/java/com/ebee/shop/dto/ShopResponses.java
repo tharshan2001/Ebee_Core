@@ -16,7 +16,8 @@ public final class ShopResponses {
     }
 
     public record ShopOrder(UUID id, String orderNumber, String status, String deliveryStatus,
-                            BigDecimal totalAmount, LocalDateTime createdAt, List<Item> items) {
+                            BigDecimal totalAmount, BigDecimal deliveryFee, BigDecimal voucherDiscount,
+                            LocalDateTime createdAt, List<Item> items) {
     }
 
     private ShopResponses() {

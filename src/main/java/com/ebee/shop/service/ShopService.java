@@ -7,6 +7,7 @@ import com.ebee.customer.entity.Customer;
 import com.ebee.customer.repository.CustomerRepository;
 import com.ebee.customer.service.CustomerService;
 import com.ebee.notification.NotificationPort;
+import com.ebee.order.dto.OnlineQuote;
 import com.ebee.order.dto.OrderItemRequest;
 import com.ebee.order.dto.OrderRequest;
 import com.ebee.order.dto.OrderResponse;
@@ -17,6 +18,7 @@ import com.ebee.order.repository.OrderRepository;
 import com.ebee.order.service.OrderService;
 import com.ebee.product.entity.Product;
 import com.ebee.product.repository.ProductRepository;
+import com.ebee.shop.dto.ShopExtras;
 import com.ebee.shop.dto.ShopRequests;
 import com.ebee.shop.dto.ShopResponses;
 import com.ebee.user.enums.RoleType;
@@ -89,14 +91,7 @@ public class ShopService {
             }
         });
 
-        var byCode = products.findByItemCodeIn(request.items().stream().map(ShopRequests.Line::itemCode).toList())
-                .stream().collect(Collectors.toMap(Product::getItemCode, Function.identity()));
-        for (ShopRequests.Line line : request.items()) {
-            Product product = byCode.get(line.itemCode());
-            if (product == null || Boolean.TRUE.equals(product.getNotForSelling())) {
-                throw new IllegalArgumentException("Something in your cart is no longer sold");
-            }
-        }
+        requireSellable(request.items());
 
         saveDetails(phone, request.details());
 
@@ -104,13 +99,8 @@ public class ShopService {
         order.setCustomerPhoneNumber(phone);
         order.setPaymentMethod(PaymentMethod.COD);
         order.setNotes("Online order: call " + phone + " to confirm");
-        order.setItems(request.items().stream().map(line -> {
-            OrderItemRequest item = new OrderItemRequest();
-            item.setProductItemCode(line.itemCode());
-            item.setQuantity(java.math.BigDecimal.valueOf(line.quantity()));
-            return item;
-        }).toList());
-        OrderResponse placed = orderService.createOnlineOrder(order);
+        order.setItems(request.items().stream().map(ShopService::toItem).toList());
+        OrderResponse placed = orderService.createOnlineOrder(order, request.voucherCode());
 
         String message = "Call " + phone + " to confirm before packing.";
         users.findByRoleIn(List.of(RoleType.ADMIN, RoleType.SUPER_ADMIN)).forEach(admin ->
@@ -118,6 +108,32 @@ public class ShopService {
                         AlertType.ORDER_CREATED, placed.getId(), "order"));
 
         return order(phone, placed.getId());
+    }
+
+    /** What the cart would cost delivered to a district, without ordering. */
+    @Transactional
+    public OnlineQuote quote(String phone, ShopExtras.Quote request) {
+        requireSellable(request.items());
+        return orderService.quoteOnlineOrder(request.items().stream().map(ShopService::toItem).toList(),
+                District.fromDisplayName(request.district()), request.voucherCode(), phone);
+    }
+
+    private void requireSellable(List<ShopRequests.Line> lines) {
+        var byCode = products.findByItemCodeIn(lines.stream().map(ShopRequests.Line::itemCode).toList())
+                .stream().collect(Collectors.toMap(Product::getItemCode, Function.identity()));
+        for (ShopRequests.Line line : lines) {
+            Product product = byCode.get(line.itemCode());
+            if (product == null || Boolean.TRUE.equals(product.getNotForSelling())) {
+                throw new IllegalArgumentException("Something in your cart is no longer sold");
+            }
+        }
+    }
+
+    private static OrderItemRequest toItem(ShopRequests.Line line) {
+        OrderItemRequest item = new OrderItemRequest();
+        item.setProductItemCode(line.itemCode());
+        item.setQuantity(java.math.BigDecimal.valueOf(line.quantity()));
+        return item;
     }
 
     @Transactional(readOnly = true)
@@ -144,7 +160,7 @@ public class ShopService {
     private static ShopResponses.ShopOrder toShopOrder(Order order) {
         return new ShopResponses.ShopOrder(order.getId(), order.getOrderNumber(), order.getStatus().name(),
                 order.getDeliveryStatus() != null ? order.getDeliveryStatus().name() : null,
-                order.getTotalAmount(), order.getCreatedAt(),
+                order.getTotalAmount(), order.getDeliveryFee(), order.getVoucherDiscount(), order.getCreatedAt(),
                 order.getItems().stream().map(item -> new ShopResponses.Item(
                         item.getProduct() != null ? item.getProduct().getId() : null,
                         item.getProduct() != null ? item.getProduct().getName() : "Item",

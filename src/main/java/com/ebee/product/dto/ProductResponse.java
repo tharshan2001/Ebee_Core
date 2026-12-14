@@ -44,6 +44,8 @@ public class ProductResponse {
     private Boolean featured;
     private java.math.BigDecimal totalSold;
     private BigDecimal effectivePrice;
+    private java.time.LocalDateTime discountStartsAt;
+    private java.time.LocalDateTime discountEndsAt;
     private List<String> imageUrls;
     private List<ProductImageResponse> images;
     private InventoryResponse inventory;

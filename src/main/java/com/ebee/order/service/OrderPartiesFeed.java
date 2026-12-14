@@ -1,7 +1,8 @@
-package com.ebee.order.event;
+package com.ebee.order.service;
 
 import com.ebee.delivery.event.DeliveryStatusChangedEvent;
 import com.ebee.order.entity.Order;
+import com.ebee.order.event.OrderStatusChangedEvent;
 import com.ebee.order.repository.OrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

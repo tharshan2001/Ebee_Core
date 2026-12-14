@@ -2,7 +2,7 @@ package com.ebee.driver.config;
 
 import com.ebee.auth.service.JwtService;
 import com.ebee.driver.repository.DriverRepository;
-import com.ebee.order.event.OrderPartiesFeed;
+import com.ebee.order.service.OrderPartiesFeed;
 import com.ebee.shop.service.ShopAuthService;
 import com.ebee.user.enums.RoleType;
 import com.ebee.user.repository.UserRepository;

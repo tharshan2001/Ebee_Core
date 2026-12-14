@@ -230,7 +230,7 @@ location /ws {
 The backend WebSocket endpoint uses `setAllowedOriginPatterns` from `APP_CORS_ALLOWED_ORIGINS`. Ensure the env var includes all frontend origins:
 
 ```
-APP_CORS_ALLOWED_ORIGINS=https://ebee.lk,https://www.ebee.lk,https://admin.ebee.lk,https://catalog.ebee.lk,https://buy.ebee.lk
+APP_CORS_ALLOWED_ORIGINS=https://ebee.lk,https://www.ebee.lk,https://admin.ebee.lk,https://buy.ebee.lk
 ```
 
 ## STOMP/WebSocket Endpoints

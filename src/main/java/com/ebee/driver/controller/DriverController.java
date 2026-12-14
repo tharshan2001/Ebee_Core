@@ -39,7 +39,7 @@ public class DriverController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'DRIVER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<PageResponse<DriverResponse>>> getDrivers(
             @RequestParam(required = false) DriverAvailability availability,
             @RequestParam(defaultValue = "0") int page,
@@ -51,7 +51,7 @@ public class DriverController {
     }
 
     @GetMapping("/available")
-    @PreAuthorize("hasAnyRole('ADMIN', 'DRIVER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Page<DriverResponse>>> getAvailableDrivers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
@@ -61,7 +61,7 @@ public class DriverController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'DRIVER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<DriverResponse>> getDriver(@PathVariable UUID id) {
         DriverResponse response = driverService.getDriver(id);
         return ResponseEntity.ok(ApiResponse.success("Driver retrieved successfully", response));

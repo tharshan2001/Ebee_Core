@@ -30,6 +30,11 @@ public class SuperAdminSeeder implements CommandLineRunner {
 
         User existing = userRepository.findByEmail(properties.getEmail()).orElse(null);
         if (existing != null) {
+            // Not repaired automatically: it may have been deactivated on purpose.
+            if (existing.getRole() != RoleType.SUPER_ADMIN || !Boolean.TRUE.equals(existing.getIsActive())) {
+                log.warn("The account for SUPER_ADMIN_EMAIL is not an active super admin (role {}, active {})",
+                        existing.getRole(), existing.getIsActive());
+            }
             boolean updated = false;
             if (properties.getPhoneNumber() != null && !properties.getPhoneNumber().equals(existing.getPhoneNumber())) {
                 existing.setPhoneNumber(properties.getPhoneNumber());

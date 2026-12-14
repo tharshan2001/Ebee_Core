@@ -174,4 +174,12 @@ class DriverControllerTest {
 
         verify(driverService, never()).updateAvailability(any(), any());
     }
+    @Test
+    @WithMockUser(roles = "DRIVER")
+    void drivers_cannotReadOtherDriversDetails() throws Exception {
+        mockMvc.perform(get("/api/drivers")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/drivers/available")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/drivers/{id}", driverId)).andExpect(status().isForbidden());
+    }
+
 }

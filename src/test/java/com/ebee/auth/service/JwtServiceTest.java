@@ -131,7 +131,7 @@ class JwtServiceTest {
 
     @Test
     void generateResetToken_createsValidToken() {
-        String token = jwtService.generateResetToken("user@ebee.com");
+        String token = jwtService.generateResetToken("user@ebee.com", "stored-hash");
 
         assertThat(token).isNotBlank();
         String email = jwtService.extractEmailFromResetToken(token);

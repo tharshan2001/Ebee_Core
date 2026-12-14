@@ -54,6 +54,7 @@ public class ProductServiceImpl implements ProductService {
     private final BrandService brandService;
     private final PrintTemplateService printTemplateService;
     private final com.ebee.tax.service.TaxService taxService;
+    private final com.ebee.common.security.SecurityService securityService;
 
     @Transactional
     @Override
@@ -136,6 +137,7 @@ public class ProductServiceImpl implements ProductService {
     public ProductResponse getProductById(UUID id) {
         Product product = productRepository.findByIdWithRelations(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "id", id));
+        requireVisible(product);
         return toResponseWithRelations(product);
     }
 
@@ -143,6 +145,7 @@ public class ProductServiceImpl implements ProductService {
     public ProductResponse getProductByItemCode(String itemCode) {
         Product product = productRepository.findByItemCodeWithRelations(itemCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "itemCode", itemCode));
+        requireVisible(product);
         return toResponseWithRelations(product);
     }
 
@@ -154,7 +157,10 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductResponse> getProductsByCategory(String category) {
-        List<Product> products = productRepository.findByCategoryIgnoreCase(category);
+        boolean admin = securityService.isAdmin();
+        List<Product> products = productRepository.findByCategoryIgnoreCase(category).stream()
+                .filter(p -> admin || Boolean.TRUE.equals(p.getIsActive()))
+                .toList();
         return buildResponsesWithBatchImages(products);
     }
 
@@ -168,6 +174,9 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public Page<ProductResponse> getAllProductsPaginated(Pageable pageable, String category, String stock) {
+        if (!securityService.isAdmin()) {
+            return getActiveProductsPaginated(pageable, category, stock);
+        }
         Page<UUID> idPage;
         if (category != null && !category.isBlank()) {
             idPage = productRepository.findProductIdsByCategory(category, pageable);
@@ -231,6 +240,13 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public Page<ProductResponse> getNewArrivals(Pageable pageable) {
         return toProductResponsePage(productRepository.findNewArrivalProductIds(pageable), pageable);
+    }
+
+    /** A product taken off sale does not exist for anyone but admins. */
+    private void requireVisible(Product product) {
+        if (!Boolean.TRUE.equals(product.getIsActive()) && !securityService.isAdmin()) {
+            throw new ResourceNotFoundException("Product", "id", product.getId());
+        }
     }
 
     private Page<ProductResponse> toProductResponsePage(Page<UUID> idPage, Pageable pageable) {
@@ -578,6 +594,7 @@ public class ProductServiceImpl implements ProductService {
     public byte[] generateProductLabelPdf(UUID id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "id", id));
+        requireVisible(product);
 
         var data = new LabelData(
                 product.getName(),

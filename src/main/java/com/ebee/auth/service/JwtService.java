@@ -128,13 +128,15 @@ public class JwtService {
         return (email.equals(userDetails.getUsername())) && !isTokenExpired(refreshToken);
     }
 
-    public String generateResetToken(String email) {
+    /** The token carries a fingerprint of the current password, so it stops working once that changes. */
+    public String generateResetToken(String email, String passwordHash) {
         return Jwts.builder()
                 .setSubject(email)
                 .setId(UUID.randomUUID().toString())
                 .setIssuedAt(new Date())
                 .setNotBefore(new Date(System.currentTimeMillis() - 30_000))
                 .setExpiration(new Date(System.currentTimeMillis() + 300_000))
+                .claim("pwd", fingerprint(passwordHash))
                 .signWith(getResetSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
@@ -144,6 +146,22 @@ public class JwtService {
             return extractClaim(token, getResetSigningKey(), Claims::getSubject);
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid or expired reset link");
+        }
+    }
+
+    /** Whether the password is still the one this reset token was issued against. */
+    public boolean resetTokenMatches(String token, String passwordHash) {
+        return fingerprint(passwordHash).equals(
+                extractClaim(token, getResetSigningKey(), claims -> claims.get("pwd", String.class)));
+    }
+
+    private static String fingerprint(String passwordHash) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(String.valueOf(passwordHash).getBytes(StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest, 0, 8);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
         }
     }
 

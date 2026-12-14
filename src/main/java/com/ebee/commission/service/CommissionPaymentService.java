@@ -2,6 +2,7 @@ package com.ebee.commission.service;
 
 import com.ebee.accounting.service.LedgerService;
 import com.ebee.agent.entity.Agent;
+import com.ebee.agent.repository.AgentRepository;
 import com.ebee.audit.enums.AuditAction;
 import com.ebee.audit.service.AuditLogService;
 import com.ebee.common.security.SecurityService;
@@ -37,6 +38,7 @@ public class CommissionPaymentService {
     private final LedgerService ledgerService;
     private final SecurityService securityService;
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
+    private final AgentRepository agentRepository;
 
     @Transactional
     public CommissionResponse markAsPaid(UUID commissionId) {
@@ -59,7 +61,7 @@ public class CommissionPaymentService {
                 "Commission LKR " + commission.getCommissionAmount() + " for order "
                 + commission.getOrder().getOrderNumber() + " paid");
 
-        Agent agent = commission.getAgent();
+        Agent agent = lockedAgent(commission);
         agent.setTotalCommission(agent.getTotalCommission().add(commission.getCommissionAmount()));
         agent.setTotalSales(agent.getTotalSales().add(commission.getOrderAmount()));
         settlePayout(commission, "Commission paid for Order " + commission.getOrder().getOrderNumber());
@@ -140,7 +142,7 @@ public class CommissionPaymentService {
             c.setStatus(CommissionStatus.PAID);
             c.setPaidAt(LocalDateTime.now());
 
-            Agent agent = c.getAgent();
+            Agent agent = lockedAgent(c);
             agent.setTotalCommission(agent.getTotalCommission() != null ? agent.getTotalCommission().add(c.getCommissionAmount()) : c.getCommissionAmount());
             agent.setTotalSales(agent.getTotalSales() != null ? agent.getTotalSales().add(c.getOrderAmount()) : c.getOrderAmount());
 
@@ -167,6 +169,10 @@ public class CommissionPaymentService {
                 .remainingAvailable(remaining)
                 .paidCommissions(paidList)
                 .build();
+    }
+
+    private Agent lockedAgent(Commission commission) {
+        return agentRepository.findByIdForUpdate(commission.getAgent().getId()).orElse(commission.getAgent());
     }
 
     private Commission getCommissionEntity(UUID id) {

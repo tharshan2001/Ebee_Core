@@ -157,7 +157,7 @@ class CommissionLifecycleServiceTest {
     @Test
     void cancelCommissionForOrder_whenAlreadyCancelled_doesNothing() {
         commission.setStatus(CommissionStatus.CANCELLED);
-        when(commissionRepository.findCommissionByOrderId(commission.getOrder().getId()))
+        when(commissionRepository.findByOrderIdForUpdate(commission.getOrder().getId()))
                 .thenReturn(Optional.of(commission));
 
         commissionLifecycleService.cancelCommissionForOrder(commission.getOrder().getId());
@@ -169,7 +169,7 @@ class CommissionLifecycleServiceTest {
     @Test
     void cancelCommissionForOrder_whenAlreadyRejected_doesNothing() {
         commission.setStatus(CommissionStatus.REJECTED);
-        when(commissionRepository.findCommissionByOrderId(commission.getOrder().getId()))
+        when(commissionRepository.findByOrderIdForUpdate(commission.getOrder().getId()))
                 .thenReturn(Optional.of(commission));
 
         commissionLifecycleService.cancelCommissionForOrder(commission.getOrder().getId());

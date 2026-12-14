@@ -121,7 +121,7 @@ public class CommissionLifecycleService {
 
     @Transactional
     public void cancelCommissionForOrder(UUID orderId) {
-        commissionRepository.findCommissionByOrderId(orderId).ifPresent(commission -> {
+        commissionRepository.findByOrderIdForUpdate(orderId).ifPresent(commission -> {
 
             if (commission.getStatus() == CommissionStatus.CANCELLED
                     || commission.getStatus() == CommissionStatus.REJECTED) {
@@ -132,7 +132,7 @@ public class CommissionLifecycleService {
 
             if (commission.getStatus() == CommissionStatus.PAID) {
                 // Already paid out: the agent owes back whatever they haven't already returned (D2).
-                Agent agent = commission.getAgent();
+                Agent agent = lockedAgent(commission);
                 agent.setTotalSales(agent.getTotalSales().subtract(commission.getOrderAmount()));
                 clawBack(commission, commission.getEarnedAmount(),
                         "order " + commission.getOrder().getOrderNumber() + " cancelled/returned");
@@ -160,7 +160,7 @@ public class CommissionLifecycleService {
 
     @Transactional
     public void approveCommissionForOrder(UUID orderId) {
-        commissionRepository.findCommissionByOrderId(orderId).ifPresent(commission -> {
+        commissionRepository.findByOrderIdForUpdate(orderId).ifPresent(commission -> {
             if (commission.getStatus() == CommissionStatus.CALCULATED) {
                 approveCommission(commission.getId());
             }
@@ -189,7 +189,7 @@ public class CommissionLifecycleService {
             cancelCommissionForOrder(order.getId());
             return;
         }
-        commissionRepository.findCommissionByOrderId(order.getId()).ifPresent(commission -> {
+        commissionRepository.findByOrderIdForUpdate(order.getId()).ifPresent(commission -> {
             if (commission.getStatus() == CommissionStatus.CANCELLED
                     || commission.getStatus() == CommissionStatus.REJECTED) {
                 return;
@@ -198,7 +198,9 @@ public class CommissionLifecycleService {
             BigDecimal newAmount = netSales
                     .multiply(commission.getCommissionRate())
                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-            Agent agent = commission.getAgent();
+            // Only a paid commission changes the agent's totals, so only that needs the agent row.
+            Agent agent = commission.getStatus() == CommissionStatus.PAID
+                    ? lockedAgent(commission) : commission.getAgent();
             BigDecimal salesDrop = commission.getOrderAmount().subtract(netSales);
             String label = "order " + order.getOrderNumber() + " partly returned";
 
@@ -236,7 +238,7 @@ public class CommissionLifecycleService {
         if (amount.signum() <= 0) {
             return;
         }
-        Agent agent = commission.getAgent();
+        Agent agent = lockedAgent(commission);
         commission.setClawbackAmount(commission.getClawbackAmount().add(amount));
         agent.setClawbackBalance(agent.getClawbackBalance().add(amount));
         agent.setTotalCommission(agent.getTotalCommission().subtract(amount));
@@ -256,6 +258,10 @@ public class CommissionLifecycleService {
         agent.setTotalCommission(totalPaid != null ? totalPaid : BigDecimal.ZERO);
         agent.setTotalSales(totalSales != null ? totalSales : BigDecimal.ZERO);
         agentRepository.save(agent);
+    }
+
+    private Agent lockedAgent(Commission commission) {
+        return agentRepository.findByIdForUpdate(commission.getAgent().getId()).orElse(commission.getAgent());
     }
 
     private Commission getCommissionEntity(UUID id) {

@@ -784,7 +784,7 @@ class OrderServiceTest {
     @Test
     void updateOrderStatus_validTransition_succeeds() {
         UUID orderId = order.getId();
-        when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
 
@@ -798,7 +798,7 @@ class OrderServiceTest {
 
     @Test
     void updateOrderStatus_canSkipForwardSteps() {
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
 
@@ -812,7 +812,7 @@ class OrderServiceTest {
     void updateOrderStatus_goingBackwards_isRejected() {
         order.setStatus(OrderStatus.SHIPPED);
         order.setDeliveryStatus(com.ebee.delivery.enums.DeliveryStatus.ASSIGNED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateOrderStatus(order.getId(), OrderStatus.PENDING))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -822,7 +822,7 @@ class OrderServiceTest {
 
     @Test
     void updateOrderStatus_statusesWithNoManualStep_areRejected() {
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateOrderStatus(order.getId(), OrderStatus.FAILED))
                 .hasMessageContaining("can't be set manually");
@@ -832,7 +832,7 @@ class OrderServiceTest {
     void updateOrderStatus_reshipWithClearedDelivery_isStillAllowed() {
         order.setStatus(OrderStatus.SHIPPED);
         order.setDeliveryStatus(null);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
 
@@ -844,7 +844,7 @@ class OrderServiceTest {
     @Test
     void returnOrder_notYetDelivered_isRejected_cancelInstead() {
         order.setStatus(OrderStatus.SHIPPED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.returnOrder(order.getId(),
                 new ReturnOrderItemRequest(null, RefundChoice.REFUND, null)))
@@ -856,7 +856,7 @@ class OrderServiceTest {
     @Test
     void updateOrderStatus_cancelledOrder_throws() {
         order.setStatus(OrderStatus.CANCELLED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateOrderStatus(order.getId(), OrderStatus.CONFIRMED))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -866,7 +866,7 @@ class OrderServiceTest {
     @Test
     void updateOrderStatus_deliveredOrder_throws() {
         order.setStatus(OrderStatus.DELIVERED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateOrderStatus(order.getId(), OrderStatus.CONFIRMED))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -876,7 +876,7 @@ class OrderServiceTest {
     @Test
     void updateOrderStatus_returnedOrder_throws() {
         order.setStatus(OrderStatus.RETURNED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateOrderStatus(order.getId(), OrderStatus.CONFIRMED))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -886,7 +886,7 @@ class OrderServiceTest {
     @Test
     void updateOrderStatus_terminalStatusViaUpdate_throws() {
         UUID orderId = order.getId();
-        when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(orderId)).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateOrderStatus(orderId, OrderStatus.DELIVERED))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -896,7 +896,7 @@ class OrderServiceTest {
     @Test
     void updateOrderStatus_shipped_setsDeliveryPending() {
         UUID orderId = order.getId();
-        when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
 
@@ -913,7 +913,7 @@ class OrderServiceTest {
         order.setStatus(OrderStatus.CANCELLED);
         order.setDeliveryStatus(DeliveryStatus.FAILED_PERMANENT);
 
-        when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(orderId)).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateOrderStatus(orderId, OrderStatus.SHIPPED))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -929,7 +929,7 @@ class OrderServiceTest {
         order.setTrip(trip);
         order.setDeliveryAssignedTo(adminUser);
 
-        when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
 
@@ -945,7 +945,7 @@ class OrderServiceTest {
     @Test
     void cancelOrder_success() {
         UUID orderId = order.getId();
-        when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
 
@@ -970,7 +970,7 @@ class OrderServiceTest {
     @Test
     void cancelOrder_alreadyCancelled_throws() {
         order.setStatus(OrderStatus.CANCELLED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.cancelOrder(order.getId(), any()))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -980,7 +980,7 @@ class OrderServiceTest {
     @Test
     void cancelOrder_shipped_throws() {
         order.setStatus(OrderStatus.SHIPPED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.cancelOrder(order.getId(), any()))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -990,7 +990,7 @@ class OrderServiceTest {
     @Test
     void cancelOrder_delivered_throws() {
         order.setStatus(OrderStatus.DELIVERED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.cancelOrder(order.getId(), any()))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -1003,7 +1003,7 @@ class OrderServiceTest {
         // status to CANCELLED. Calling cancelOrder again is a no-op (already cancelled).
         order.setStatus(OrderStatus.CANCELLED);
         order.setDeliveryStatus(DeliveryStatus.FAILED_PERMANENT);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.cancelOrder(order.getId(), any()))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -1018,7 +1018,7 @@ class OrderServiceTest {
         order.setPaymentStatus(PaymentStatus.PAID);
 
         UUID orderId = order.getId();
-        when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
 
@@ -1039,7 +1039,7 @@ class OrderServiceTest {
         order.setOutstandingBalance(new BigDecimal("6500.00"));
         order.setPaymentStatus(PaymentStatus.UNPAID);
 
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
 
@@ -1062,7 +1062,7 @@ class OrderServiceTest {
         order.setOutstandingBalance(new BigDecimal("4000.00"));
         order.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
 
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
 
@@ -1088,7 +1088,7 @@ class OrderServiceTest {
         order.setPaymentStatus(PaymentStatus.PAID);
 
         UUID orderId = order.getId();
-        when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
         when(securityService.getCurrentUserId()).thenReturn(UUID.randomUUID());
@@ -1124,7 +1124,7 @@ class OrderServiceTest {
         order.setOutstandingBalance(new BigDecimal("2000.00"));
         order.setPaymentStatus(PaymentStatus.UNPAID);
 
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
         when(securityService.getCurrentUserId()).thenReturn(UUID.randomUUID());
@@ -1151,7 +1151,7 @@ class OrderServiceTest {
                 .build();
         order.setItems(new java.util.ArrayList<>(List.of(comboLine)));
         order.setStatus(OrderStatus.DELIVERED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         ReturnOrderItemRequest request = new ReturnOrderItemRequest(
                 List.of(new ReturnItemRequest(comboLine.getId(), BigDecimal.ONE)), RefundChoice.REFUND, null);
@@ -1163,7 +1163,7 @@ class OrderServiceTest {
     @Test
     void returnOrder_cancelled_throws() {
         order.setStatus(OrderStatus.CANCELLED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         ReturnOrderItemRequest request = new ReturnOrderItemRequest(null, RefundChoice.REFUND, null);
         assertThatThrownBy(() -> orderService.returnOrder(order.getId(), request))
@@ -1174,7 +1174,7 @@ class OrderServiceTest {
     @Test
     void returnOrder_alreadyReturned_throws() {
         order.setStatus(OrderStatus.RETURNED);
-        when(orderRepository.findByIdWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
 
         ReturnOrderItemRequest request = new ReturnOrderItemRequest(null, RefundChoice.REFUND, null);
         assertThatThrownBy(() -> orderService.returnOrder(order.getId(), request))
@@ -1540,7 +1540,7 @@ class OrderServiceTest {
         order.setPaymentStatus(PaymentStatus.PAID);
 
         UUID orderId = order.getId();
-        when(orderRepository.findByIdWithDetails(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdateWithDetails(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
         when(securityService.getCurrentUserId()).thenReturn(UUID.randomUUID());

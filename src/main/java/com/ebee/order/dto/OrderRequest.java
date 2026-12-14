@@ -31,6 +31,9 @@ public class OrderRequest {
 
     private BigDecimal paidAmount;
 
+    /** On a CREDIT order, how paidAmount was actually paid, so that it reaches a cash or bank account. */
+    private PaymentMethod paidMethod;
+
     private String chequeNumber;
 
     /** Account an upfront payment went into; null = default for the payment method. */

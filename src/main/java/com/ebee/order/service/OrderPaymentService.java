@@ -1,5 +1,7 @@
 package com.ebee.order.service;
 
+import com.ebee.order.enums.OrderStatus;
+import com.ebee.order.dto.OrderRequest;
 import com.ebee.accounting.service.LedgerService;
 import com.ebee.audit.enums.AuditAction;
 import com.ebee.audit.service.AuditLogService;
@@ -121,6 +123,29 @@ public class OrderPaymentService {
         }
     }
 
+    /**
+     * How money taken with a new order was paid. A credit order names it separately; without it
+     * nothing can be put into a cash or bank account.
+     */
+    public PaymentMethod upfrontMethod(OrderRequest request) {
+        PaymentMethod paidMethod = request.getPaidMethod();
+        if (request.getPaymentMethod() != PaymentMethod.CREDIT || paidMethod == null) {
+            return request.getPaymentMethod();
+        }
+        if (paidMethod == PaymentMethod.CREDIT || paidMethod == PaymentMethod.COD) {
+            throw new IllegalArgumentException("Say how the money was paid: cash, bank transfer, card or cheque");
+        }
+        if (paidMethod == PaymentMethod.CHEQUE
+                && (request.getChequeNumber() == null || request.getChequeNumber().isBlank())) {
+            throw new IllegalArgumentException("Cheque number is required when paying by cheque");
+        }
+        if ((paidMethod == PaymentMethod.BANK_TRANSFER || paidMethod == PaymentMethod.CARD_PAYMENT)
+                && (request.getProofFileUrl() == null || request.getProofFileUrl().isBlank())) {
+            throw new IllegalArgumentException("Payment proof (slip/receipt) is required for " + paidMethod);
+        }
+        return paidMethod;
+    }
+
     @Transactional
     public OrderResponse recordPayment(UUID id, RecordPaymentRequest request) {
         return recordPayment(id, request, true);
@@ -132,6 +157,15 @@ public class OrderPaymentService {
         Order order = orderRepository.findByIdForUpdateWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
         OrderAccess.require(order, securityService);
+
+        if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.RETURNED) {
+            throw new IllegalArgumentException(
+                    "Cannot take a payment on a " + order.getStatus().name().toLowerCase() + " order");
+        }
+        if (request.paymentMethod() == PaymentMethod.CREDIT) {
+            throw new IllegalArgumentException(
+                    "Credit is not a way of paying. Choose how the money was paid, or use the customer's advance.");
+        }
 
         if (order.getPaymentStatus() == PaymentStatus.PAID) {
             throw new IllegalArgumentException("Order is already fully paid");

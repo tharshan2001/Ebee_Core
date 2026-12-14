@@ -23,10 +23,18 @@ public record PurchaseOrderRequest(
         BigDecimal paidAmount,
 
         /** Location to receive into; null = default location. */
-        UUID locationId
+        UUID locationId,
+
+        /** On a CREDIT order, how paidAmount was actually paid, so that it leaves a cash or bank account. */
+        PurchasePaymentMethod paidMethod
 ) {
     public PurchaseOrderRequest(UUID supplierId, String notes, List<PurchaseOrderItemRequest> items,
                                 PurchasePaymentMethod paymentMethod, BigDecimal paidAmount) {
-        this(supplierId, notes, items, paymentMethod, paidAmount, null);
+        this(supplierId, notes, items, paymentMethod, paidAmount, null, null);
+    }
+
+    public PurchaseOrderRequest(UUID supplierId, String notes, List<PurchaseOrderItemRequest> items,
+                                PurchasePaymentMethod paymentMethod, BigDecimal paidAmount, UUID locationId) {
+        this(supplierId, notes, items, paymentMethod, paidAmount, locationId, null);
     }
 }

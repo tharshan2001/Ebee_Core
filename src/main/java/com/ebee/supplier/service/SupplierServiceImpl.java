@@ -169,6 +169,9 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public SupplierPaymentResponse recordSupplierPayment(UUID supplierId, BigDecimal amount, PurchasePaymentMethod paymentMethod, String description) {
+        if (paymentMethod == PurchasePaymentMethod.CREDIT) {
+            throw new IllegalArgumentException("Credit is not a way of paying. Choose how the money was paid.");
+        }
         Supplier supplier = supplierRepository.findById(supplierId)
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier", "id", supplierId));
 

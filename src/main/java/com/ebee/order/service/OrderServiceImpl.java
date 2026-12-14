@@ -560,7 +560,8 @@ public class OrderServiceImpl implements OrderService {
             Payment initialPayment = new Payment();
             initialPayment.setOrderId(savedOrder.getId());
             initialPayment.setAmount(savedOrder.getPaidAmount());
-            initialPayment.setPaymentMethod(savedOrder.getPaymentMethod());
+            PaymentMethod paidBy = orderPaymentService.upfrontMethod(request);
+            initialPayment.setPaymentMethod(paidBy);
             initialPayment.setChequeNumber(request.getChequeNumber());
             initialPayment.setProofFileUrl(request.getProofFileUrl());
             initialPayment.setRecordedBy(securityService.getCurrentUserId());
@@ -571,10 +572,10 @@ public class OrderServiceImpl implements OrderService {
             // still shows as owed once outstanding is re-synced from the ledger.
             ledgerService.recordCustomerPayment(
                     ctx.customer.getId(), initialPayment.getId(), savedOrder.getPaidAmount(),
-                    "Upfront payment for Order " + savedOrder.getOrderNumber() + " via " + savedOrder.getPaymentMethod(),
+                    "Upfront payment for Order " + savedOrder.getOrderNumber() + " via " + paidBy,
                     ctx.currentUser.getId());
             moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.IN, savedOrder.getPaidAmount(),
-                    savedOrder.getPaymentMethod() != null ? savedOrder.getPaymentMethod().name() : null,
+                    paidBy != null ? paidBy.name() : null,
                     request.getAccountId(), com.ebee.finance.entity.AccountTransaction.Type.CUSTOMER_RECEIPT,
                     "PAYMENT", initialPayment.getId(), "Upfront payment for Order " + savedOrder.getOrderNumber());
         }

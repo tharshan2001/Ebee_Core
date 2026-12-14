@@ -190,7 +190,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
         // After saving, so the upfront payment's ledger entry and money movement carry the PO id.
         if (request.paymentMethod() != null) {
-            purchaseOrderPaymentService.initPayment(saved, request.paymentMethod(), request.paidAmount());
+            purchaseOrderPaymentService.initPayment(saved, request.paymentMethod(), request.paidAmount(), request.paidMethod());
         }
 
         // Anything that has already arrived is received now, through the same path as a later receipt.

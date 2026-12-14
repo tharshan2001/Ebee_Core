@@ -283,6 +283,11 @@ public class CustomerAccountService {
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
 
+        if (request.paymentMethod() == com.ebee.order.enums.PaymentMethod.CREDIT) {
+            throw new IllegalArgumentException(
+                    "Credit is not a way of paying. Choose how the money was paid, or use the customer's advance.");
+        }
+
         List<Order> unpaidOrders = orderRepository.findByCustomerIdAndPaymentStatusInWithDetails(
                 customerId, List.of(PaymentStatus.UNPAID, PaymentStatus.PARTIALLY_PAID));
 
@@ -317,6 +322,11 @@ public class CustomerAccountService {
                         request.accountId(), com.ebee.finance.entity.AccountTransaction.Type.CUSTOMER_RECEIPT, "CUSTOMER", customerId,
                         "Account payment via " + request.paymentMethod());
             }
+        }
+
+        if (remaining.signum() > 0) {
+            // Rolls the whole payment back: money beyond what is owed would otherwise go unrecorded.
+            throw new IllegalArgumentException("Payment is " + remaining + " more than what this customer owes");
         }
 
         customer = customerRepository.findById(customerId)

@@ -42,7 +42,18 @@ public class PurchaseOrderPaymentService {
     }
 
     public void initPayment(PurchaseOrder order, PurchasePaymentMethod paymentMethod, BigDecimal paidAmount) {
+        initPayment(order, paymentMethod, paidAmount, null);
+    }
+
+    public void initPayment(PurchaseOrder order, PurchasePaymentMethod paymentMethod, BigDecimal paidAmount,
+                            PurchasePaymentMethod paidMethod) {
         BigDecimal totalAmount = order.getTotalAmount();
+        if (paidMethod == PurchasePaymentMethod.CREDIT) {
+            requireRealMethod(paidMethod);
+        }
+        // A credit order names how its upfront money was paid; without it no account can be charged.
+        PurchasePaymentMethod paidBy = paymentMethod == PurchasePaymentMethod.CREDIT && paidMethod != null
+                ? paidMethod : paymentMethod;
 
         if (paymentMethod == PurchasePaymentMethod.CREDIT) {
             if (paidAmount != null && paidAmount.compareTo(BigDecimal.ZERO) > 0) {
@@ -72,10 +83,10 @@ public class PurchaseOrderPaymentService {
         // now (the ledger goes negative = prepaid) and netted when the stock is invoiced on receipt.
         if (order.getPaidAmount() != null && order.getPaidAmount().signum() > 0) {
             subtractSupplierOutstandingWithLedger(order.getSupplier(), order.getPaidAmount(), order.getId(),
-                    "Paid at order: PO " + order.getPoNumber() + " via " + paymentMethod,
+                    "Paid at order: PO " + order.getPoNumber() + " via " + paidBy,
                     "PO Payment: " + order.getPoNumber());
         }
-        moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.OUT, order.getPaidAmount(), paymentMethod.name(), null,
+        moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.OUT, order.getPaidAmount(), paidBy.name(), null,
                 com.ebee.finance.entity.AccountTransaction.Type.SUPPLIER_PAYMENT, "PURCHASE_ORDER", order.getId(), "Paid at order: PO " + order.getPoNumber());
     }
 
@@ -92,7 +103,14 @@ public class PurchaseOrderPaymentService {
                 : paid.signum() > 0 ? PurchasePaymentStatus.PARTIALLY_PAID : PurchasePaymentStatus.UNPAID);
     }
 
+    private static void requireRealMethod(PurchasePaymentMethod method) {
+        if (method == PurchasePaymentMethod.CREDIT) {
+            throw new IllegalArgumentException("Credit is not a way of paying. Choose how the money was paid.");
+        }
+    }
+
     public PurchaseOrder recordPayment(UUID orderId, RecordPaymentRequest request) {
+        requireRealMethod(request.paymentMethod());
         PurchaseOrder order = purchaseOrderRepository.findByIdWithItemsLocked(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Purchase order not found: " + orderId));
 

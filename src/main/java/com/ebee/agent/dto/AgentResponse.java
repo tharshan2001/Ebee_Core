@@ -1,5 +1,6 @@
 package com.ebee.agent.dto;
 
+import com.ebee.common.json.PrivateFile;
 import com.ebee.agent.enums.AgentCommissionType;
 import com.ebee.user.enums.UserStatus;
 import lombok.Data;
@@ -36,9 +37,11 @@ public class AgentResponse {
     private UserStatus userStatus;
 
     private String nicNumber;
+    @PrivateFile("agents/")
     private String nicDocumentUrl;
     private String nicDocumentName;
     private String nicDocumentType;
+    @PrivateFile("agents/")
     private String bankPassbookDocumentUrl;
     private String bankPassbookDocumentName;
     private String bankPassbookDocumentType;

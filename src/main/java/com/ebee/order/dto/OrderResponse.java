@@ -1,5 +1,6 @@
 package com.ebee.order.dto;
 
+import com.ebee.common.json.PrivateFile;
 import com.ebee.delivery.enums.DeliveryStatus;
 import com.ebee.order.enums.OrderSource;
 import com.ebee.order.enums.OrderStatus;
@@ -50,7 +51,9 @@ public class OrderResponse {
     private LocalDate deliveryScheduledDate;
     private String deliveryNotes;
     private String deliveryFailureReason;
+    @PrivateFile("deliveries/")
     private String deliveryPhotoUrl;
+    @PrivateFile("deliveries/")
     private String deliverySignatureUrl;
     private String driverNotes;
     private LocalDateTime deliveredAt;

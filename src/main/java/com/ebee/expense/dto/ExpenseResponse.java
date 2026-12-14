@@ -1,5 +1,6 @@
 package com.ebee.expense.dto;
 
+import com.ebee.common.json.PrivateFile;
 import com.ebee.expense.enums.ExpenseCategory;
 import com.ebee.expense.enums.ExpenseStatus;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -17,6 +18,7 @@ public class ExpenseResponse {
     private ExpenseCategory category;
     private BigDecimal amount;
     private String description;
+    @PrivateFile("expenses/")
     private String receiptUrl;
     private LocalDate dateIncurred;
     private ExpenseStatus status;

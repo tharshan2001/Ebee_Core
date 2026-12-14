@@ -163,6 +163,19 @@ class ShopFlowTest extends RealDatabaseTest {
     }
 
     @Test
+    void ordersGoToTheAddressOnRecord() throws Exception {
+        Cookie session = signIn(mobile());
+        assertThat(statusOf(send("/api/shop/orders", order(1), session))).isEqualTo(201);
+
+        String elsewhere = order(1).replace("Mannar", "Jaffna").replace("14 Temple Road", "2 Hospital Road");
+        assertThat(statusOf(send("/api/shop/orders", elsewhere, session))).isEqualTo(201);
+
+        JsonNode me = data(mockMvc.perform(get("/api/shop/me").cookie(session)));
+        assertThat(me.get("district").asText()).isEqualTo("Mannar");
+        assertThat(me.get("address").asText()).isEqualTo("14 Temple Road");
+    }
+
+    @Test
     void anAgentsCustomerSeesThatOrderAndNothingPrivate() throws Exception {
         Agent agent = agent();
         Customer known = customer();

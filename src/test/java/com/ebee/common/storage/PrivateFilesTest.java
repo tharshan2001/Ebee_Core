@@ -47,7 +47,8 @@ class PrivateFilesTest extends RealDatabaseTest {
 
         assertThat(resources).extracting(JsonNode::asText).containsExactlyInAnyOrder(
                 "arn:aws:s3:::" + minio.getBucketName() + "/products/*",
-                "arn:aws:s3:::" + minio.getBucketName() + "/profiles/*");
+                "arn:aws:s3:::" + minio.getBucketName() + "/profiles/*",
+                "arn:aws:s3:::" + minio.getBucketName() + "/banners/*");
     }
 
     @ParameterizedTest

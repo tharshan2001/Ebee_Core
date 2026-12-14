@@ -84,8 +84,9 @@ public class InventoryController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<InventoryResponse>> reserveStock(
             @RequestParam UUID productId,
-            @RequestParam BigDecimal quantity) {
-        InventoryResponse response = inventoryService.reserveStock(productId, quantity);
+            @RequestParam BigDecimal quantity,
+            @RequestParam(required = false) UUID locationId) {
+        InventoryResponse response = inventoryService.reserveStock(productId, quantity, locationId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Stock reserved successfully", response));
     }
@@ -94,8 +95,9 @@ public class InventoryController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<InventoryResponse>> releaseReservedStock(
             @RequestParam UUID productId,
-            @RequestParam BigDecimal quantity) {
-        InventoryResponse response = inventoryService.releaseReservedStock(productId, quantity);
+            @RequestParam BigDecimal quantity,
+            @RequestParam(required = false) UUID locationId) {
+        InventoryResponse response = inventoryService.releaseReservedStock(productId, quantity, locationId);
         return ResponseEntity.ok(ApiResponse.success("Reserved stock released successfully", response));
     }
 
@@ -103,11 +105,12 @@ public class InventoryController {
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
     public ResponseEntity<ApiResponse<PageResponse<StockResponse>>> getStockHistoryByProductId(
             @PathVariable UUID productId,
+            @RequestParam(required = false) UUID locationId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(PaginationUtils.safePage(page), PaginationUtils.safeSize(size),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<StockResponse> response = inventoryService.getStockHistoryByProductId(productId, pageable);
+        Page<StockResponse> response = inventoryService.getStockHistoryByProductId(productId, locationId, pageable);
         return ResponseEntity.ok(ApiResponse.success("Stock history retrieved successfully", PageResponse.from(response)));
     }
 
@@ -115,11 +118,12 @@ public class InventoryController {
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
     public ResponseEntity<ApiResponse<PageResponse<InventoryLayerResponse>>> getLayersByProductId(
             @PathVariable UUID productId,
+            @RequestParam(required = false) UUID locationId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(PaginationUtils.safePage(page), PaginationUtils.safeSize(size),
                 Sort.by(Sort.Direction.ASC, "receivedAt"));
-        Page<InventoryLayerResponse> response = inventoryService.getLayersByProductId(productId, pageable);
+        Page<InventoryLayerResponse> response = inventoryService.getLayersByProductId(productId, locationId, pageable);
         return ResponseEntity.ok(ApiResponse.success("Inventory layers retrieved successfully", PageResponse.from(response)));
     }
 
@@ -139,8 +143,9 @@ public class InventoryController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<InventoryResponse>> confirmOrderStock(
             @RequestParam UUID productId,
-            @RequestParam BigDecimal quantity) {
-        InventoryResponse response = inventoryService.confirmOrderStock(productId, quantity);
+            @RequestParam BigDecimal quantity,
+            @RequestParam(required = false) UUID locationId) {
+        InventoryResponse response = inventoryService.confirmOrderStock(productId, quantity, locationId);
         return ResponseEntity.ok(ApiResponse.success("Order stock confirmed successfully", response));
     }
 

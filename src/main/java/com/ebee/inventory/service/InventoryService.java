@@ -70,6 +70,12 @@ public class InventoryService {
                 .orElseThrow(() -> new ResourceNotFoundException("Inventory", "productId", productId));
     }
 
+    private static void requirePositive(BigDecimal quantity) {
+        if (quantity == null || quantity.signum() <= 0) {
+            throw new IllegalArgumentException("Quantity must be more than zero");
+        }
+    }
+
     /** Stock row for a product at a location, created empty if the product has never been there. */
     private Inventory ensureInventory(Product product, com.ebee.location.entity.Location location) {
         return inventoryRepository.findByProductIdAndLocationId(product.getId(), location.getId())
@@ -231,6 +237,11 @@ public class InventoryService {
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional
     public StockResponse recordOrderStock(UUID productId, BigDecimal quantity, StockMovementType movementType, String notes) {
+        // Any other type would change the quantity without touching the cost layers.
+        if (movementType != StockMovementType.OUT && movementType != StockMovementType.RETURN) {
+            throw new IllegalArgumentException("Only OUT and RETURN can be recorded here");
+        }
+        requirePositive(quantity);
         Inventory inventory = lockedInventoryAt(productId, null);
 
         BigDecimal quantityBefore = inventory.getQuantity();
@@ -569,7 +580,14 @@ public class InventoryService {
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional
     public InventoryResponse reserveStock(UUID productId, BigDecimal quantity) {
-        Inventory inventory = lockedInventoryAt(productId, null);
+        return reserveStock(productId, quantity, null);
+    }
+
+    @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
+    @Transactional
+    public InventoryResponse reserveStock(UUID productId, BigDecimal quantity, UUID locationId) {
+        requirePositive(quantity);
+        Inventory inventory = lockedInventoryAt(productId, locationId);
 
         BigDecimal available = inventory.getQuantity().subtract(inventory.getReservedQuantity());
         if (available.compareTo(quantity) < 0) {
@@ -593,7 +611,14 @@ public class InventoryService {
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional
     public InventoryResponse releaseReservedStock(UUID productId, BigDecimal quantity) {
-        Inventory inventory = lockedInventoryAt(productId, null);
+        return releaseReservedStock(productId, quantity, null);
+    }
+
+    @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
+    @Transactional
+    public InventoryResponse releaseReservedStock(UUID productId, BigDecimal quantity, UUID locationId) {
+        requirePositive(quantity);
+        Inventory inventory = lockedInventoryAt(productId, locationId);
 
         if (inventory.getReservedQuantity().compareTo(quantity) < 0) {
             throw new IllegalArgumentException("Cannot release more than reserved quantity");
@@ -613,7 +638,14 @@ public class InventoryService {
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional
     public InventoryResponse confirmOrderStock(UUID productId, BigDecimal quantity) {
-        Inventory inventory = lockedInventoryAt(productId, null);
+        return confirmOrderStock(productId, quantity, null);
+    }
+
+    @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
+    @Transactional
+    public InventoryResponse confirmOrderStock(UUID productId, BigDecimal quantity, UUID locationId) {
+        requirePositive(quantity);
+        Inventory inventory = lockedInventoryAt(productId, locationId);
 
         if (inventory.getReservedQuantity().compareTo(quantity) < 0) {
             throw new IllegalArgumentException("Insufficient reserved stock");
@@ -763,16 +795,16 @@ public class InventoryService {
     }
 
     @Transactional(readOnly = true)
-    public Page<StockResponse> getStockHistoryByProductId(UUID productId, Pageable pageable) {
-        Inventory inventory = inventoryAt(productId, null);
+    public Page<StockResponse> getStockHistoryByProductId(UUID productId, UUID locationId, Pageable pageable) {
+        Inventory inventory = inventoryAt(productId, locationId);
 
         return stockRepository.findByInventoryIdOrderByCreatedAtDesc(inventory.getId(), pageable)
                 .map(stockMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
-    public Page<InventoryLayerResponse> getLayersByProductId(UUID productId, Pageable pageable) {
-        Inventory inventory = inventoryAt(productId, null);
+    public Page<InventoryLayerResponse> getLayersByProductId(UUID productId, UUID locationId, Pageable pageable) {
+        Inventory inventory = inventoryAt(productId, locationId);
 
         return inventoryLayerRepository
                 .findByInventoryIdOrderByReceivedAtAsc(inventory.getId(), pageable)

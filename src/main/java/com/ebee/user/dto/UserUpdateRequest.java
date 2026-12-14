@@ -14,6 +14,9 @@ public class UserUpdateRequest {
 
     private String password;
 
+    /** Required when you change your own email or password. */
+    private String currentPassword;
+
     @NotBlank(message = "First name is required")
     private String firstName;
 

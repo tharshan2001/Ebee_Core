@@ -257,25 +257,37 @@ public class LedgerService {
         return saved;
     }
 
+    /** A manual correction that lowers what we owe (a debit), e.g. an imported prepaid opening balance. */
     @Transactional
     public SupplierLedger recordSupplierAdjustment(UUID supplierId, BigDecimal debit, LocalDate effectiveDate, String description, String reference, UUID recordedBy) {
+        return postSupplierAdjustment(supplierId, debit, BigDecimal.ZERO, effectiveDate, description, reference, recordedBy);
+    }
+
+    /** A manual correction that raises what we owe (a credit). */
+    @Transactional
+    public SupplierLedger recordSupplierOutstandingIncrease(UUID supplierId, BigDecimal amount, LocalDate effectiveDate, String description, String reference, UUID recordedBy) {
+        return postSupplierAdjustment(supplierId, BigDecimal.ZERO, amount, effectiveDate, description, reference, recordedBy);
+    }
+
+    private SupplierLedger postSupplierAdjustment(UUID supplierId, BigDecimal debit, BigDecimal credit, LocalDate effectiveDate,
+                                                  String description, String reference, UUID recordedBy) {
         SupplierLedger entry = SupplierLedger.builder()
                 .supplierId(supplierId)
                 .transactionType(LedgerTransactionType.ADJUSTMENT.name())
                 .debit(debit)
-                .credit(BigDecimal.ZERO)
+                .credit(credit)
                 .effectiveDate(effectiveDate)
                 .description(description)
                 .reference(reference)
                 .build();
-        log.info("Recording supplier adjustment: supplier={}, debit={}, effectiveDate={}, description={}", supplierId, debit, effectiveDate, description);
+        log.info("Recording supplier adjustment: supplier={}, debit={}, credit={}, effectiveDate={}, description={}", supplierId, debit, credit, effectiveDate, description);
         accountingPeriodService.requireOpenCurrentPeriod("SupplierLedger");
         SupplierLedger saved = supplierLedgerRepository.save(entry);
 
         accountingPeriodService.recordPeriodTransaction(
                 LedgerTransactionType.ADJUSTMENT.name(),
                 debit,
-                BigDecimal.ZERO,
+                credit,
                 null,
                 "SUPPLIER_ADJUSTMENT",
                 description,

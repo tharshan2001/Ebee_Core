@@ -59,6 +59,14 @@ public class PurchaseOrderItem {
     @Column(name = "unit_tax", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitTax = BigDecimal.ZERO;
 
+    /** Net cost plus input VAT of the quantity that has arrived, rounded as it was when invoiced. */
+    public BigDecimal receivedValue() {
+        BigDecimal received = receivedQuantity != null ? receivedQuantity : BigDecimal.ZERO;
+        BigDecimal price = unitPrice != null ? unitPrice : BigDecimal.ZERO;
+        return price.multiply(received).setScale(2, java.math.RoundingMode.HALF_UP)
+                .add(getUnitTax().multiply(received).setScale(2, java.math.RoundingMode.HALF_UP));
+    }
+
     public BigDecimal getTaxRate() { return taxRate; }
     public void setTaxRate(BigDecimal taxRate) { this.taxRate = taxRate; }
     public BigDecimal getUnitTax() { return unitTax == null ? BigDecimal.ZERO : unitTax; }

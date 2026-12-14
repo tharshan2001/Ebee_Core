@@ -59,6 +59,7 @@ class ShopFlowTest extends RealDatabaseTest {
     @Autowired private InventoryService inventory;
     @Autowired private CommissionRepository commissions;
     @Autowired private JwtService jwtService;
+    @Autowired private com.ebee.shop.repository.CustomerSessionRepository customerSessions;
     @MockBean private SmsSender sms;
 
     private final Map<String, String> redis = new HashMap<>();
@@ -255,5 +256,30 @@ class ShopFlowTest extends RealDatabaseTest {
         Cookie session = signIn(mobile());
 
         assertThat(statusOf(send("/api/shop/orders", order(1).replace("Mannar", "Colombo"), session))).isEqualTo(400);
+    }
+
+    @Test
+    void theLastSignInOnAPhoneGetsItsMessagesUntilItSignsOut() throws Exception {
+        String first = mobile();
+        String second = mobile();
+        Cookie one = signIn(first);
+        Cookie two = signIn(second);
+        String body = "{\"fcmToken\":\"phone-token\"}";
+
+        assertThat(statusOf(send("/api/shop/me/device-token", body))).isEqualTo(401);
+        assertThat(statusOf(send("/api/shop/me/device-token", body, one))).isEqualTo(200);
+        assertThat(statusOf(send("/api/shop/me/device-token", body, one))).isEqualTo(200);
+        assertThat(tokensFor(first)).containsExactly("phone-token");
+
+        assertThat(statusOf(send("/api/shop/me/device-token", body, two))).isEqualTo(200);
+        assertThat(tokensFor(first)).isEmpty();
+        assertThat(tokensFor(second)).containsExactly("phone-token");
+
+        assertThat(statusOf(send("/api/shop/auth/sign-out", "{}", two))).isEqualTo(200);
+        assertThat(tokensFor(second)).isEmpty();
+    }
+
+    private List<String> tokensFor(String phone) {
+        return customerSessions.findPushTokens(phone, java.time.LocalDateTime.now());
     }
 }

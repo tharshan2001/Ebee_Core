@@ -2,6 +2,8 @@ package com.ebee.driver.config;
 
 import com.ebee.auth.service.JwtService;
 import com.ebee.driver.repository.DriverRepository;
+import com.ebee.order.event.OrderPartiesFeed;
+import com.ebee.shop.service.ShopAuthService;
 import com.ebee.user.enums.RoleType;
 import com.ebee.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +49,10 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private final TopicAuthorizationRegistry authorizationRegistry;
     private final UserRepository userRepository;
     private final DriverRepository driverRepository;
+    private final ShopAuthService shopAuth;
+
+    private static final String CUSTOMER_AUTHORITY = "ROLE_SHOP_CUSTOMER";
+    private static final String CUSTOMER_QUEUE = "/user" + OrderPartiesFeed.DESTINATION;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -81,6 +87,17 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
      *         invalid/expired, or the JWT carries no role claim
      */
     private void authenticate(StompHeaderAccessor accessor) {
+        String ticket = accessor.getFirstNativeHeader("Shop-Ticket");
+        if (ticket != null) {
+            String phone = shopAuth.redeemLiveTicket(ticket);
+            if (phone == null) {
+                throw new MessageDeliveryException((Message<?>) null, "Sign in to continue");
+            }
+            accessor.setUser(new UsernamePasswordAuthenticationToken(
+                    OrderPartiesFeed.CUSTOMER_PREFIX + phone, null,
+                    List.of(new SimpleGrantedAuthority(CUSTOMER_AUTHORITY))));
+            return;
+        }
         String authHeader = accessor.getFirstNativeHeader("Authorization");
         if (authHeader == null || !authHeader.trim().startsWith("Bearer ")) {
             log.warn("WebSocket CONNECT rejected: missing or invalid Authorization header");
@@ -121,6 +138,11 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
         String destination = accessor.getDestination();
         if (destination == null) return;
 
+        // A customer of the shop may listen to their own orders and nothing else.
+        if (isCustomer(accessor) && !destination.equals(CUSTOMER_QUEUE)) {
+            throw new MessageDeliveryException((Message<?>) null, "Insufficient privileges to subscribe to " + destination);
+        }
+
         // The broker matches patterns, so "/topic/**" would hand over every feed. Personal queues are
         // only reachable through "/user/queue/...", which resolves to the subscriber's own.
         if (destination.contains("*") || destination.contains("?") || destination.contains("{")
@@ -145,6 +167,11 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             }
             log.info("WebSocket SUBSCRIBE OK: destination={} role={}", destination, role);
         });
+    }
+
+    private static boolean isCustomer(StompHeaderAccessor accessor) {
+        return accessor.getUser() instanceof UsernamePasswordAuthenticationToken auth
+                && auth.getAuthorities().stream().anyMatch(a -> CUSTOMER_AUTHORITY.equals(a.getAuthority()));
     }
 
     private static final String TRIP_ORDERS_PREFIX = "/topic/trip-orders/";
@@ -186,6 +213,10 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private void authorizeSend(StompHeaderAccessor accessor) {
         String destination = accessor.getDestination();
         if (destination == null) return;
+
+        if (isCustomer(accessor)) {
+            throw new MessageDeliveryException((Message<?>) null, "Customers only listen");
+        }
 
         // The broker would pass anything sent straight to /topic or /queue on to its subscribers.
         if (!destination.startsWith("/app/")) {

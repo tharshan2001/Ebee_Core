@@ -36,4 +36,7 @@ public final class ShopRequests {
 
     private ShopRequests() {
     }
+
+    public record DeviceToken(@NotBlank @Size(max = 512) String fcmToken) {
+    }
 }

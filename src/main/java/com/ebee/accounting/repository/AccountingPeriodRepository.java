@@ -30,6 +30,9 @@ public interface AccountingPeriodRepository extends JpaRepository<AccountingPeri
 
     Optional<AccountingPeriod> findByMonthAndYear(Integer month, Integer year);
 
+    /** With OPEN: the latest month that has been closed or archived. */
+    Optional<AccountingPeriod> findFirstByStatusNotOrderByEndDateDesc(PeriodStatus status);
+
     List<AccountingPeriod> findByYear(Integer year);
 
     List<AccountingPeriod> findByStatus(PeriodStatus status);

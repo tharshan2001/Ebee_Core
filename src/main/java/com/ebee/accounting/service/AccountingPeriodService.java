@@ -254,6 +254,20 @@ public class AccountingPeriodService {
         return period;
     }
 
+    /**
+     * For entries dated by hand. Refuses a date in or before a closed month, since anything dated
+     * there would change that month's closing balances.
+     */
+    @Transactional(readOnly = true)
+    public void requireDateAfterClosedPeriods(LocalDate date, String transactionType) {
+        accountingPeriodRepository.findFirstByStatusNotOrderByEndDateDesc(PeriodStatus.OPEN)
+                .filter(closed -> !date.isAfter(closed.getEndDate()))
+                .ifPresent(closed -> {
+                    throw new PeriodClosedException("The books are closed up to " + closed.getEndDate() + ", so "
+                            + transactionType + " cannot be dated " + date + "; use a later date or reopen the period");
+                });
+    }
+
     @Transactional
     public AccountingPeriodTransaction recordPeriodTransaction(
             String transactionType,

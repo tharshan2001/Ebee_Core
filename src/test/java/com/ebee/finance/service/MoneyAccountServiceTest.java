@@ -61,7 +61,8 @@ class MoneyAccountServiceTest {
         when(defaultRepo.findById(any())).thenAnswer(i -> Optional.ofNullable(defaults.get((String) i.getArgument(0))));
         SecurityService security = mock(SecurityService.class);
 
-        service = new MoneyAccountService(accountRepo, txnRepo, defaultRepo, security);
+        service = new MoneyAccountService(accountRepo, txnRepo, defaultRepo, security,
+                mock(com.ebee.accounting.service.AccountingPeriodService.class));
 
         cash = account("Cash in hand", PaymentAccount.Type.CASH);
         bank = account("Main bank", PaymentAccount.Type.BANK);

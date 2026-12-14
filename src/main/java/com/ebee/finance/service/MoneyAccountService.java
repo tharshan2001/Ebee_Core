@@ -1,5 +1,6 @@
 package com.ebee.finance.service;
 
+import com.ebee.accounting.service.AccountingPeriodService;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.security.SecurityService;
 import com.ebee.finance.dto.AccountStatement;
@@ -38,15 +39,18 @@ public class MoneyAccountService {
     private final AccountTransactionRepository transactionRepository;
     private final PaymentAccountDefaultRepository defaultRepository;
     private final SecurityService securityService;
+    private final AccountingPeriodService accountingPeriodService;
 
     public MoneyAccountService(PaymentAccountRepository accountRepository,
                                AccountTransactionRepository transactionRepository,
                                PaymentAccountDefaultRepository defaultRepository,
-                               SecurityService securityService) {
+                               SecurityService securityService,
+                               AccountingPeriodService accountingPeriodService) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.defaultRepository = defaultRepository;
         this.securityService = securityService;
+        this.accountingPeriodService = accountingPeriodService;
     }
 
     // ── recording business money movements ─────────────────────────────
@@ -171,7 +175,7 @@ public class MoneyAccountService {
         if (request.openingBalance() != null && request.openingBalance().signum() != 0) {
             Direction dir = request.openingBalance().signum() > 0 ? Direction.IN : Direction.OUT;
             transactionRepository.save(new AccountTransaction(account,
-                    request.openingDate() != null ? request.openingDate() : LocalDate.now(), dir,
+                    openDate(request.openingDate(), "an opening balance"), dir,
                     request.openingBalance().abs(), Type.OPENING, null, null, null, "Opening balance",
                     securityService.getCurrentUserId()));
         }
@@ -186,9 +190,12 @@ public class MoneyAccountService {
     @Transactional
     public PaymentAccountResponse setOpeningBalance(UUID id, BigDecimal amount, LocalDate date) {
         PaymentAccount account = requireAccount(id);
-        transactionRepository.deleteAll(transactionRepository.findByAccount_IdAndType(id, Type.OPENING));
+        List<AccountTransaction> previous = transactionRepository.findByAccount_IdAndType(id, Type.OPENING);
+        // Removing a balance rewrites its month just as much as adding one does.
+        previous.forEach(t -> openDate(t.getTxnDate(), "an opening balance"));
+        transactionRepository.deleteAll(previous);
         if (amount.signum() != 0) {
-            transactionRepository.save(new AccountTransaction(account, date != null ? date : LocalDate.now(),
+            transactionRepository.save(new AccountTransaction(account, openDate(date, "an opening balance"),
                     amount.signum() > 0 ? Direction.IN : Direction.OUT, amount.abs(), Type.OPENING,
                     null, null, null, "Opening balance", securityService.getCurrentUserId()));
         }
@@ -272,7 +279,8 @@ public class MoneyAccountService {
         requirePositive(amount);
         PaymentAccount account = requireActive(accountId);
         Type type = direction == Direction.IN ? Type.OWNER_DEPOSIT : Type.OWNER_WITHDRAWAL;
-        return transactionRepository.save(new AccountTransaction(account, date != null ? date : LocalDate.now(),
+        return transactionRepository.save(new AccountTransaction(account,
+                openDate(date, direction == Direction.IN ? "an owner deposit" : "an owner withdrawal"),
                 direction, amount, type, null, null, null, note, securityService.getCurrentUserId()));
     }
 
@@ -283,7 +291,7 @@ public class MoneyAccountService {
         }
         PaymentAccount from = requireActive(fromId);
         PaymentAccount to = requireActive(toId);
-        LocalDate d = date != null ? date : LocalDate.now();
+        LocalDate d = openDate(date, type == Type.CHEQUE_DEPOSIT ? "a cheque deposit" : "a transfer");
         UUID group = UUID.randomUUID();
         UUID actor = securityService.getCurrentUserId();
         transactionRepository.save(new AccountTransaction(from, d, Direction.OUT, amount, type, null, null, group,
@@ -324,6 +332,13 @@ public class MoneyAccountService {
             throw new IllegalArgumentException("Account '" + a.getName() + "' is inactive");
         }
         return a;
+    }
+
+    /** The date to book a hand-entered movement on (today if none), refused when the books are closed for it. */
+    private LocalDate openDate(LocalDate date, String what) {
+        LocalDate day = date != null ? date : LocalDate.now();
+        accountingPeriodService.requireDateAfterClosedPeriods(day, what);
+        return day;
     }
 
     private static void requirePositive(BigDecimal amount) {

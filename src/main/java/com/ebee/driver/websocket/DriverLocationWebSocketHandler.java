@@ -31,6 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
 
     private final JwtService jwtService;
+    private final com.ebee.common.port.AccessTokenPort accessTokens;
     private final UserLookupService userLookupService;
     private final DriverRepository driverRepository;
     private final DriverLocationService driverLocationService;
@@ -93,6 +94,12 @@ public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
             if (driverOpt.isEmpty()) {
                 log.warn("Raw WS auth rejected: no driver record for {}", email);
                 send(session, "ERROR:No driver record");
+                session.close(CloseStatus.POLICY_VIOLATION);
+                return false;
+            }
+
+            if (!accessTokens.isUsable(token)) {
+                send(session, "ERROR:Forbidden");
                 session.close(CloseStatus.POLICY_VIOLATION);
                 return false;
             }

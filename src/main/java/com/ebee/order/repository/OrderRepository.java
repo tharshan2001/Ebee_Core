@@ -60,6 +60,9 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.product WHERE o.customer.id = :customerId")
     Page<Order> findByCustomerIdWithDetailsFull(@Param("customerId") UUID customerId, Pageable pageable);
 
+    @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user u LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.product WHERE o.customer.id = :customerId AND u.id = :agentUserId")
+    Page<Order> findByCustomerIdAndAgentUserId(@Param("customerId") UUID customerId, @Param("agentUserId") UUID agentUserId, Pageable pageable);
+
     /**
      * Orders a customer-level payment can be applied to, oldest first. LEFT JOIN on product so
      * combo-only orders are included (combo lines have no product); cancelled/returned orders and

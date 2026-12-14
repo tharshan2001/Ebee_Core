@@ -37,6 +37,7 @@ public class ComboServiceImpl implements ComboService {
     private final OrderItemRepository orderItemRepository;
     private final com.ebee.inventory.service.InventoryService inventoryService;
     private final ComboMapper comboMapper;
+    private final com.ebee.common.security.SecurityService securityService;
 
     @Transactional
     @Override
@@ -210,6 +211,7 @@ public class ComboServiceImpl implements ComboService {
     @Override
     public Result<ComboResponse> getComboById(UUID id) {
         return comboRepository.findByIdWithDetails(id)
+                .filter(combo -> Boolean.TRUE.equals(combo.getIsActive()) || securityService.isAdmin())
                 .map(combo -> Result.<ComboResponse>ok(toResponse(combo)))
                 .orElseGet(() -> Result.<ComboResponse>notFound("Combo", "id", id));
     }

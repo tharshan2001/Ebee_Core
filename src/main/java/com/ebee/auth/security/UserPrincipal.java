@@ -15,8 +15,16 @@ public class UserPrincipal implements UserDetails {
 
     private final User user;
 
+    /** A suspended driver keeps the account but may not use a token already issued. */
+    private final boolean suspendedDriver;
+
     public UserPrincipal(User user) {
+        this(user, false);
+    }
+
+    public UserPrincipal(User user, boolean suspendedDriver) {
         this.user = user;
+        this.suspendedDriver = suspendedDriver;
     }
 
     @Override

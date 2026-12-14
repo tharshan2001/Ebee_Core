@@ -302,6 +302,22 @@ class AuthServiceTest {
     }
 
     @Test
+    void refreshToken_forASuspendedDriver_isRefused() {
+        String email = "driver@ebee.com";
+        String refreshToken = "valid-refresh-token";
+        User user = createUser(email, RoleType.DRIVER, false);
+        user.setRefreshTokenHash(sha256Hex(refreshToken));
+        when(jwtService.extractEmailFromToken(refreshToken)).thenReturn(email);
+        when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+        when(driverRepository.findByUserId(user.getId())).thenReturn(Optional.of(
+                com.ebee.driver.entity.Driver.builder()
+                        .availability(com.ebee.driver.enums.DriverAvailability.SUSPENDED).build()));
+
+        assertThatThrownBy(() -> authService.refreshToken(refreshToken))
+                .hasMessageContaining("suspended");
+    }
+
+    @Test
     void refreshToken_withInactiveUser_throwsDisabledException() {
         String email = "admin@ebee.com";
         String refreshToken = "valid-refresh-token";

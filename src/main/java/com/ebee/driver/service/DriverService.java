@@ -172,6 +172,16 @@ public class DriverService {
         }
 
         DriverAvailability previousAvailability = driver.getAvailability();
+        if (!securityService.isAdmin() && previousAvailability == DriverAvailability.SUSPENDED) {
+            throw new AccessDeniedException("Your account is suspended");
+        }
+        if (request.getAvailability() == DriverAvailability.ON_TRIP) {
+            throw new IllegalArgumentException("On trip is set automatically when a delivery is assigned");
+        }
+        if (request.getAvailability() == DriverAvailability.SUSPENDED) {
+            driver.getUser().setRefreshTokenHash(null);
+            userRepository.save(driver.getUser());
+        }
         driver.setAvailability(request.getAvailability());
         Driver savedDriver = driverRepository.save(driver);
         auditLogService.record(AuditAction.DRIVER_AVAILABILITY_CHANGE, "Driver", id,

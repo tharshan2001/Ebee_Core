@@ -76,8 +76,9 @@ public class DriverController {
         return ResponseEntity.ok(ApiResponse.success("Driver updated successfully", response));
     }
 
+    /** For the office. Drivers change their own through /api/driver/availability. */
     @PatchMapping("/{id}/availability")
-    @PreAuthorize("hasAnyRole('ADMIN', 'DRIVER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<DriverResponse>> updateAvailability(
             @PathVariable UUID id,
             @Valid @RequestBody AvailabilityRequest request) {

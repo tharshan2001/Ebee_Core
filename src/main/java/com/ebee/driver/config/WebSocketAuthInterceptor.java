@@ -1,6 +1,7 @@
 package com.ebee.driver.config;
 
 import com.ebee.auth.service.JwtService;
+import com.ebee.common.port.AccessTokenPort;
 import com.ebee.driver.repository.DriverRepository;
 import com.ebee.order.service.OrderPartiesFeed;
 import com.ebee.shop.service.ShopAuthService;
@@ -50,6 +51,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private final UserRepository userRepository;
     private final DriverRepository driverRepository;
     private final ShopAuthService shopAuth;
+    private final AccessTokenPort accessTokens;
 
     private static final String CUSTOMER_AUTHORITY = "ROLE_SHOP_CUSTOMER";
     private static final String CUSTOMER_QUEUE = "/user" + OrderPartiesFeed.DESTINATION;
@@ -109,6 +111,9 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             RoleType role = jwtService.extractRole(token);
             if (role == null) {
                 throw new MessageDeliveryException((Message<?>) null, "JWT has no role claim");
+            }
+            if (!accessTokens.isUsable(token)) {
+                throw new MessageDeliveryException((Message<?>) null, "Session expired. Log in again.");
             }
             var authentication = new UsernamePasswordAuthenticationToken(
                     email, null,

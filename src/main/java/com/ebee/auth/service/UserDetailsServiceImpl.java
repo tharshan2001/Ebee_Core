@@ -1,6 +1,9 @@
 package com.ebee.auth.service;
 
 import com.ebee.auth.security.UserPrincipal;
+import com.ebee.driver.enums.DriverAvailability;
+import com.ebee.driver.repository.DriverRepository;
+import com.ebee.user.enums.RoleType;
 import com.ebee.user.entity.User;
 import com.ebee.user.enums.UserStatus;
 import com.ebee.user.repository.UserRepository;
@@ -16,6 +19,7 @@ import org.springframework.stereotype.Service;
 public class UserDetailsServiceImpl implements UserDetailsService {
 
     private final UserRepository userRepository;
+    private final DriverRepository driverRepository;
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
@@ -26,6 +30,12 @@ public class UserDetailsServiceImpl implements UserDetailsService {
             throw new DisabledException("User account is inactive or locked");
         }
 
-        return new UserPrincipal(user);
+        // Sign-in reports the suspension itself (AuthServiceImpl), so this is a flag and not an exception.
+        boolean suspendedDriver = user.getRole() == RoleType.DRIVER
+                && driverRepository.findByUserId(user.getId())
+                        .map(d -> d.getAvailability() == DriverAvailability.SUSPENDED)
+                        .orElse(false);
+
+        return new UserPrincipal(user, suspendedDriver);
     }
 }

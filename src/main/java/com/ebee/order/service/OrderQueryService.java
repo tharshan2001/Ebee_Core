@@ -189,7 +189,10 @@ public class OrderQueryService {
     @Transactional(readOnly = true)
     public Page<OrderResponse> getCustomerOrdersPaginated(UUID customerId, Pageable pageable) {
         customerService.getCustomerById(customerId);
-        Page<Order> orders = orderRepository.findByCustomerIdWithDetailsFull(customerId, pageable);
+        // Filtered in the query, so the page counts do not include other agents' sales.
+        Page<Order> orders = securityService.isAdmin()
+                ? orderRepository.findByCustomerIdWithDetailsFull(customerId, pageable)
+                : orderRepository.findByCustomerIdAndAgentUserId(customerId, securityService.getCurrentUserId(), pageable);
         return orders.map(orderMapper::toResponse);
     }
 }

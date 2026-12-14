@@ -55,7 +55,7 @@ public interface ProductService {
     Page<ProductResponse> getDealProducts(Pageable pageable);
 
     /** One page of the catalogue for taking orders: sold-out products come last. */
-    ProductSearchResponse getShopProducts(String search, String category, boolean offers, int page, int size);
+    ProductSearchResponse getShopProducts(com.ebee.product.dto.ShopSearch search, int page, int size);
 
     Page<ProductResponse> getBestSellerProducts(Pageable pageable);
 

@@ -31,7 +31,8 @@ public final class ShopRequests {
     }
 
     public record PlaceOrder(@Valid @jakarta.validation.constraints.NotNull Details details,
-                             @NotEmpty(message = "Your cart is empty") @Size(max = 20) List<@Valid Line> items) {
+                             @NotEmpty(message = "Your cart is empty") @Size(max = 20) List<@Valid Line> items,
+                             @Size(max = 30) String voucherCode) {
     }
 
     private ShopRequests() {

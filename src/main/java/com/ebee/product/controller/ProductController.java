@@ -59,6 +59,8 @@ public class ProductController {
             @RequestParam(value = "images", required = false) MultipartFile[] images,
             @RequestParam(value = "discountType", required = false) String discountType,
             @RequestParam(value = "discountValue", required = false) BigDecimal discountValue,
+            @RequestParam(value = "discountStartsAt", required = false) String discountStartsAt,
+            @RequestParam(value = "discountEndsAt", required = false) String discountEndsAt,
             @RequestParam(value = "maxDiscountType", required = false) String maxDiscountType,
             @RequestParam(value = "maxDiscountValue", required = false) BigDecimal maxDiscountValue,
             @RequestParam(value = "brand", required = false) String brand,
@@ -83,6 +85,9 @@ public class ProductController {
         request.setCostPrice(costPrice != null ? costPrice : BigDecimal.ZERO);
         request.setDiscountType(DiscountType.fromString(discountType));
         request.setDiscountValue(discountValue);
+        request.setDiscountStartsAt(dateTime(discountStartsAt));
+        request.setDiscountEndsAt(dateTime(discountEndsAt));
+        request.setDiscountDatesSet(discountStartsAt != null || discountEndsAt != null);
         request.setMaxDiscountType(DiscountType.fromString(maxDiscountType));
         request.setMaxDiscountValue(maxDiscountValue);
         request.setBrand(brand);
@@ -212,9 +217,14 @@ public class ProductController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "false") boolean offers,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "24") int size) {
-        ProductSearchResponse response = productService.getShopProducts(search, category, offers, page, size);
+        ProductSearchResponse response = productService.getShopProducts(
+                new com.ebee.product.dto.ShopSearch(search, category, offers, brand, minPrice, maxPrice, sort), page, size);
         return ResponseEntity.ok(ApiResponse.success("Products retrieved successfully", response));
     }
 
@@ -263,6 +273,8 @@ public class ProductController {
             @RequestParam(value = "images", required = false) MultipartFile[] images,
             @RequestParam(value = "discountType", required = false) String discountType,
             @RequestParam(value = "discountValue", required = false) BigDecimal discountValue,
+            @RequestParam(value = "discountStartsAt", required = false) String discountStartsAt,
+            @RequestParam(value = "discountEndsAt", required = false) String discountEndsAt,
             @RequestParam(value = "maxDiscountType", required = false) String maxDiscountType,
             @RequestParam(value = "maxDiscountValue", required = false) BigDecimal maxDiscountValue,
             @RequestParam(value = "brand", required = false) String brand,
@@ -286,6 +298,9 @@ public class ProductController {
         request.setCostPrice(costPrice);
         request.setDiscountType(DiscountType.fromString(discountType));
         request.setDiscountValue(discountValue);
+        request.setDiscountStartsAt(dateTime(discountStartsAt));
+        request.setDiscountEndsAt(dateTime(discountEndsAt));
+        request.setDiscountDatesSet(discountStartsAt != null || discountEndsAt != null);
         request.setDiscountFieldsSet(discountType != null || discountValue != null);
         request.setMaxDiscountType(DiscountType.fromString(maxDiscountType));
         request.setMaxDiscountValue(maxDiscountValue);
@@ -381,6 +396,17 @@ public class ProductController {
                     .map(v -> v.getPropertyPath() + ": " + v.getMessage())
                     .collect(Collectors.joining("; "));
             throw new IllegalArgumentException(message);
+        }
+    }
+    /** Blank means "no date". */
+    private static java.time.LocalDateTime dateTime(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return java.time.LocalDateTime.parse(value.trim());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException("Dates look like 2026-04-14T09:00");
         }
     }
 }

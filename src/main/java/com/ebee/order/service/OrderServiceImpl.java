@@ -28,6 +28,7 @@ import com.ebee.user.entity.User;
 import com.ebee.user.repository.UserRepository;
 import com.ebee.order.dto.OrderItemRequest;
 import com.ebee.order.dto.OrderPreviewRequest;
+import com.ebee.order.dto.OnlineQuote;
 import com.ebee.order.dto.OrderPreviewResponse;
 import com.ebee.order.dto.OrderRequest;
 import com.ebee.order.dto.OrderResponse;
@@ -104,22 +105,48 @@ public class OrderServiceImpl implements OrderService {
     private final ApplicationEventPublisher eventPublisher;
     private final OrderQueryService orderQueryService;
     private final OrderLifecycleService orderLifecycleService;
+    private final OnlineCharges onlineCharges;
 
     @Retryable(retryFor = DuplicateOrderNumberException.class, maxAttempts = 5, backoff = @Backoff(delay = 50, multiplier = 2))
     @Transactional
     @Override
     public OrderResponse createOrder(OrderRequest request) {
-        return place(request, resolveAgent(request.getAgentCode()), resolveCurrentUser());
+        return place(request, resolveAgent(request.getAgentCode()), resolveCurrentUser(), null);
     }
 
     @Retryable(retryFor = DuplicateOrderNumberException.class, maxAttempts = 5, backoff = @Backoff(delay = 50, multiplier = 2))
     @Transactional
     @Override
-    public OrderResponse createOnlineOrder(OrderRequest request) {
-        return place(request, null, null);
+    public OrderResponse createOnlineOrder(OrderRequest request, String voucherCode) {
+        return place(request, null, null, new Online(voucherCode));
     }
 
-    private OrderResponse place(OrderRequest request, Agent agent, User createdBy) {
+    /** Present only for orders the customer placed themselves. */
+    private record Online(String voucherCode) {}
+
+    @Transactional
+    @Override
+    public OnlineQuote quoteOnlineOrder(List<OrderItemRequest> items, District district, String voucherCode, String phone) {
+        CreationContext ctx = new CreationContext();
+        ctx.preview = true;
+        var taxSettings = taxService.getSettings();
+        ctx.vatOn = taxSettings.isVatRegistered();
+        ctx.pricesIncludeTax = taxSettings.isPricesIncludeTax();
+        ctx.location = locationService.resolve(null, null);
+        ctx.order = Order.builder().items(new ArrayList<>()).build();
+        processRegularItems(items, ctx);
+        onlineCharges.apply(ctx.order, district, voucherCode, phone, false);
+
+        List<OnlineQuote.Line> lines = ctx.order.getItems().stream()
+                .map(item -> new OnlineQuote.Line(item.getProduct().getItemCode(), item.getUnitPrice(), item.getSubtotal()))
+                .toList();
+        BigDecimal itemsTotal = ctx.order.getTotalAmount().subtract(ctx.order.getDeliveryFee())
+                .add(ctx.order.getVoucherDiscount());
+        return new OnlineQuote(lines, itemsTotal, ctx.order.getVoucherDiscount(), ctx.order.getDeliveryFee(),
+                ctx.order.getTotalAmount());
+    }
+
+    private OrderResponse place(OrderRequest request, Agent agent, User createdBy, Online online) {
         CreationContext ctx = new CreationContext();
         var taxSettings = taxService.getSettings();
         ctx.vatOn = taxSettings.isVatRegistered();
@@ -160,6 +187,9 @@ public class OrderServiceImpl implements OrderService {
 
         ctx.order.setTotalAmount(ctx.totalAmount);
         ctx.order.setTaxTotal(ctx.taxTotal);
+        if (online != null) {
+            onlineCharges.apply(ctx.order, district, online.voucherCode(), request.getCustomerPhoneNumber(), true);
+        }
         orderPaymentService.initPayment(ctx.order, request.getPaymentMethod(),
                 request.getPaidAmount(), request.getChequeNumber(), request.getProofFileUrl());
 

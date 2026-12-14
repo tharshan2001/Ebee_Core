@@ -26,7 +26,11 @@ public interface OrderService {
      * An order a customer places for themselves: no agent, so no commission, and no staff member
      * behind it. Payment is on delivery. The caller has already proved who the customer is.
      */
-    OrderResponse createOnlineOrder(OrderRequest request);
+    OrderResponse createOnlineOrder(OrderRequest request, String voucherCode);
+
+    /** Prices an online cart without saving anything. {@code phone} is null for a visitor. */
+    com.ebee.order.dto.OnlineQuote quoteOnlineOrder(java.util.List<com.ebee.order.dto.OrderItemRequest> items,
+            com.ebee.common.enums.District district, String voucherCode, String phone);
 
     /** Prices and stock for an order, worked out as {@link #createOrder} would, without saving anything. */
     OrderPreviewResponse previewOrder(OrderPreviewRequest request);

@@ -25,6 +25,9 @@ public class OrderResponse {
     private String customerName;
     private String customerPhone;
     private BigDecimal totalAmount;
+    private BigDecimal deliveryFee;
+    private String voucherCode;
+    private BigDecimal voucherDiscount;
     /** VAT included in totalAmount. */
     private BigDecimal taxTotal;
     private java.util.UUID locationId;

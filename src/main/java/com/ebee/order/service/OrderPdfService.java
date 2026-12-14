@@ -59,6 +59,12 @@ public class OrderPdfService {
             ));
         }
 
+        if (order.getDeliveryFee() != null && order.getDeliveryFee().signum() > 0) {
+            subtotal = subtotal.add(order.getDeliveryFee());
+            lineItems.add(new InvoiceData.LineItem(
+                    "Delivery", "", BigDecimal.ONE, order.getDeliveryFee(), order.getDeliveryFee(), null));
+        }
+
         var data = new InvoiceData(
                 "INVOICE",
                 order.getOrderNumber(),
@@ -120,6 +126,12 @@ public class OrderPdfService {
                     itemSubtotal,
                     discount.compareTo(BigDecimal.ZERO) > 0 ? discount.toString() : null
             ));
+        }
+
+        if (order.getDeliveryFee() != null && order.getDeliveryFee().signum() > 0) {
+            subtotal = subtotal.add(order.getDeliveryFee());
+            lineItems.add(new InvoiceData.LineItem(
+                    "Delivery", "", BigDecimal.ONE, order.getDeliveryFee(), order.getDeliveryFee(), null));
         }
 
         var data = new ReceiptData(

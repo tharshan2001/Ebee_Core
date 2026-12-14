@@ -91,25 +91,43 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.featured = true ORDER BY p.createdAt DESC")
     Page<UUID> findFeaturedProductIds(Pageable pageable);
 
-    @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.discountType IS NOT NULL AND p.discountValue > 0 ORDER BY p.createdAt DESC")
-    Page<UUID> findDealProductIds(Pageable pageable);
+    /** A catalog discount that is running at :now. */
+    String ON_OFFER = "(p.discountType IS NOT NULL AND p.discountValue > 0 "
+            + "AND (p.discountStartsAt IS NULL OR p.discountStartsAt <= :now) "
+            + "AND (p.discountEndsAt IS NULL OR p.discountEndsAt > :now))";
+
+    /** What the customer pays: the list price, less a running discount. */
+    String SELLING_PRICE = "(CASE WHEN " + ON_OFFER + " AND p.discountType = 'PERCENTAGE' "
+            + "THEN p.price * (100 - p.discountValue) / 100 "
+            + "WHEN " + ON_OFFER + " AND p.discountType = 'FIXED' THEN p.price - p.discountValue ELSE p.price END)";
+
+    String SHOP_FILTER = "FROM Product p WHERE p.isActive = true "
+            + "AND (:search = '' OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%'))) "
+            + "AND (:category = '' OR p.category = :category) "
+            + "AND (:brand = '' OR p.brand = :brand) "
+            + "AND " + SELLING_PRICE + " BETWEEN :minPrice AND :maxPrice "
+            + "AND (:offers = false OR " + ON_OFFER + ")";
+
+    @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND " + ON_OFFER + " ORDER BY p.createdAt DESC")
+    Page<UUID> findDealProductIds(@Param("now") java.time.LocalDateTime now, Pageable pageable);
 
     /**
-     * The order-taking catalogue: what can be sold first, then sold out, newest first within each.
-     * An empty search or category means any; a null one would leave Postgres unable to type it.
+     * The order-taking catalogue: what can be sold first, then sold out; within each by price when
+     * asked ("price_asc" or "price_desc"), else newest first.
+     * An empty search, category or brand means any; a null one would leave Postgres unable to type it.
      */
-    @Query(value = "SELECT p.id FROM Product p WHERE p.isActive = true "
-            + "AND (:search = '' OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%'))) "
-            + "AND (:category = '' OR p.category = :category) "
-            + "AND (:offers = false OR (p.discountType IS NOT NULL AND p.discountValue > 0)) "
-            + "ORDER BY CASE WHEN EXISTS (SELECT 1 FROM Inventory i WHERE i.product = p AND i.quantity - i.reservedQuantity > 0) THEN 0 ELSE 1 END, "
+    @Query(value = "SELECT p.id " + SHOP_FILTER
+            + " ORDER BY CASE WHEN EXISTS (SELECT 1 FROM Inventory i WHERE i.product = p AND i.quantity - i.reservedQuantity > 0) THEN 0 ELSE 1 END, "
+            + "CASE WHEN :sort = 'price_asc' THEN " + SELLING_PRICE + " ELSE 0 END ASC, "
+            + "CASE WHEN :sort = 'price_desc' THEN " + SELLING_PRICE + " ELSE 0 END DESC, "
             + "p.createdAt DESC, p.id",
-           countQuery = "SELECT COUNT(p) FROM Product p WHERE p.isActive = true "
-            + "AND (:search = '' OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%'))) "
-            + "AND (:category = '' OR p.category = :category) "
-            + "AND (:offers = false OR (p.discountType IS NOT NULL AND p.discountValue > 0))")
+           countQuery = "SELECT COUNT(p) " + SHOP_FILTER)
     Page<UUID> findShopProductIds(@Param("search") String search, @Param("category") String category,
-                                  @Param("offers") boolean offers, Pageable pageable);
+                                  @Param("offers") boolean offers, @Param("brand") String brand,
+                                  @Param("minPrice") java.math.BigDecimal minPrice,
+                                  @Param("maxPrice") java.math.BigDecimal maxPrice,
+                                  @Param("sort") String sort, @Param("now") java.time.LocalDateTime now,
+                                  Pageable pageable);
 
     @Query("SELECT oi.product.id FROM OrderItem oi WHERE oi.order.status NOT IN ('CANCELLED', 'RETURNED') AND oi.product.isActive = true GROUP BY oi.product.id ORDER BY SUM(oi.quantity * oi.unitsPerSalesUnit) DESC")
     Page<UUID> findBestSellerProductIds(Pageable pageable);

@@ -57,6 +57,19 @@ class ExportWriterTest {
     }
 
     @Test
+    void csv_textThatASpreadsheetWouldRunIsQuoted() throws Exception {
+        TableFile typed = new TableFile("demo", List.of("A", "B", "C", "D", "E"),
+                List.of(Arrays.asList("=HYPERLINK(\"x\")", "@SUM(A1)", "+94771234567", "-2+3", new BigDecimal("-5"))));
+        byte[] bytes = writer.write(typed, Format.CSV);
+
+        try (CSVParser p = CSVParser.parse(new InputStreamReader(new ByteArrayInputStream(bytes, 3, bytes.length - 3), StandardCharsets.UTF_8),
+                CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).build())) {
+            assertThat(p.getRecords().get(0).toList())
+                    .containsExactly("'=HYPERLINK(\"x\")", "'@SUM(A1)", "+94771234567", "'-2+3", "-5");
+        }
+    }
+
+    @Test
     void formatNames() {
         assertThat(Format.parse(null)).isEqualTo(Format.CSV);
         assertThat(Format.parse("XLSX")).isEqualTo(Format.XLSX);

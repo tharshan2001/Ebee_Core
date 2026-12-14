@@ -138,17 +138,17 @@ public class SalesService {
 
     public List<SalesTrendResponse> getDailyTrend(LocalDate startDate, LocalDate endDate) {
         return mapTrendResults(
-                orderRepository.findDailyTrend(DateUtils.toStartDateTime(startDate), DateUtils.toEndDateTime(endDate)));
+                orderRepository.findTrend("day", DateUtils.toStartDateTime(startDate), DateUtils.toEndDateTime(endDate)));
     }
 
     public List<SalesTrendResponse> getMonthlyTrend(LocalDate startDate, LocalDate endDate) {
         return mapTrendResults(
-                orderRepository.findMonthlyTrend(DateUtils.toStartDateTime(startDate), DateUtils.toEndDateTime(endDate)));
+                orderRepository.findTrend("month", DateUtils.toStartDateTime(startDate), DateUtils.toEndDateTime(endDate)));
     }
 
     public List<SalesTrendResponse> getYearlyTrend(LocalDate startDate, LocalDate endDate) {
         return mapTrendResults(
-                orderRepository.findYearlyTrend(DateUtils.toStartDateTime(startDate), DateUtils.toEndDateTime(endDate)));
+                orderRepository.findTrend("year", DateUtils.toStartDateTime(startDate), DateUtils.toEndDateTime(endDate)));
     }
 
     private List<SalesTrendResponse> mapTrendResults(List<Object[]> results) {

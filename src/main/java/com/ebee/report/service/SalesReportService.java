@@ -71,10 +71,10 @@ public class SalesReportService {
         LocalDateTime end = DateUtils.toEndDateTime(range.endDate());
 
         List<Object[]> results = switch (granularity != null ? granularity : "monthly") {
-            case "daily" -> orderRepository.findDailyTrend(start, end);
-            case "weekly" -> orderRepository.findDailyTrend(start, end);
-            case "yearly" -> orderRepository.findYearlyTrend(start, end);
-            default -> orderRepository.findMonthlyTrend(start, end);
+            case "daily" -> orderRepository.findTrend("day", start, end);
+            case "weekly" -> orderRepository.findTrend("week", start, end);
+            case "yearly" -> orderRepository.findTrend("year", start, end);
+            default -> orderRepository.findTrend("month", start, end);
         };
 
         List<SalesTrendReport> list = new ArrayList<>();

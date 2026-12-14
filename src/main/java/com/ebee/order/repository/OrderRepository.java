@@ -26,6 +26,27 @@ import java.util.UUID;
 @Repository
 public interface OrderRepository extends JpaRepository<Order, UUID> {
 
+    /*
+     * Which orders count as sales. One returned item by item stays in: its total is already net of the
+     * returns, which the queries add back to the month of sale and take off the month they happened.
+     */
+    String O_SOLD = "o.status NOT IN ('CANCELLED', 'RETURN_EXCHANGE') "
+            + "AND (o.status <> 'RETURNED' OR o.id IN (SELECT x.orderId FROM OrderReturn x))";
+    String O2_SOLD = "o2.status NOT IN ('CANCELLED', 'RETURN_EXCHANGE') "
+            + "AND (o2.status <> 'RETURNED' OR o2.id IN (SELECT x.orderId FROM OrderReturn x))";
+    String O3_SOLD = "o3.status NOT IN ('CANCELLED', 'RETURN_EXCHANGE') "
+            + "AND (o3.status <> 'RETURNED' OR o3.id IN (SELECT x.orderId FROM OrderReturn x))";
+
+    /** Native rows of (booked_at, order_source, customer_id, amount, orders): each sale, then each return. */
+    String SALE_ENTRIES = "(SELECT o.created_at AS booked_at, o.order_source, o.customer_id, o.total_amount - o.tax_total "
+            + "+ COALESCE((SELECT SUM(a.net_amount) FROM order_returns a WHERE a.order_id = o.id), 0) AS amount, 1 AS orders "
+            + "FROM orders o WHERE o.status NOT IN ('CANCELLED', 'RETURN_EXCHANGE') "
+            + "AND (o.status <> 'RETURNED' OR EXISTS (SELECT 1 FROM order_returns x WHERE x.order_id = o.id)) "
+            + "AND o.created_at >= :start AND o.created_at < :end "
+            + "UNION ALL SELECT r.created_at, o.order_source, o.customer_id, -r.net_amount, 0 "
+            + "FROM order_returns r JOIN orders o ON o.id = r.order_id "
+            + "WHERE o.status NOT IN ('CANCELLED', 'RETURN_EXCHANGE') AND r.created_at >= :start AND r.created_at < :end) e";
+
     @Query("SELECT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy LEFT JOIN FETCH o.trip LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.product WHERE o.id = :id")
     Optional<Order> findByIdWithDetails(@Param("id") UUID id);
 
@@ -88,16 +109,15 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT MAX(o.orderNumber) FROM Order o WHERE o.orderNumber LIKE :pattern")
     String findMaxOrderNumberByPattern(@Param("pattern") String pattern);
 
-    /** Net revenue (VAT excluded — VAT collected is owed to the government, not income). */
     /**
-     * Item returns are taken off in the month they happen: an order's total is already net of its returns,
+     * Net revenue (VAT excluded — VAT collected is owed to the government, not income). Item returns are taken off in the month they happen: an order's total is already net of its returns,
      * so the returns of orders sold in the period are added back and the returns made in the period are
      * subtracted. A closed month does not change when a later return arrives.
      */
     @Query("SELECT COALESCE(SUM(o.totalAmount - o.taxTotal), 0)"
-            + " + COALESCE((SELECT SUM(r.netAmount) FROM OrderReturn r WHERE r.orderId IN (SELECT o2.id FROM Order o2 WHERE o2.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o2.createdAt >= :start AND o2.createdAt < :end)), 0)"
-            + " - COALESCE((SELECT SUM(r2.netAmount) FROM OrderReturn r2 WHERE r2.createdAt >= :start AND r2.createdAt < :end AND r2.orderId IN (SELECT o3.id FROM Order o3 WHERE o3.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE'))), 0)"
-            + " FROM Order o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.createdAt >= :start AND o.createdAt < :end")
+            + " + COALESCE((SELECT SUM(r.netAmount) FROM OrderReturn r WHERE r.orderId IN (SELECT o2.id FROM Order o2 WHERE " + O2_SOLD + " AND o2.createdAt >= :start AND o2.createdAt < :end)), 0)"
+            + " - COALESCE((SELECT SUM(r2.netAmount) FROM OrderReturn r2 WHERE r2.createdAt >= :start AND r2.createdAt < :end AND r2.orderId IN (SELECT o3.id FROM Order o3 WHERE " + O3_SOLD + ")), 0)"
+            + " FROM Order o WHERE " + O_SOLD + " AND o.createdAt >= :start AND o.createdAt < :end")
     BigDecimal sumRevenueByDateRange(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     /**
@@ -119,7 +139,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT COALESCE(SUM(o.outstandingBalance), 0) FROM Order o WHERE o.customer.id = :customerId AND o.paymentStatus IN ('UNPAID', 'PARTIALLY_PAID')")
     BigDecimal sumOutstandingByCustomerId(@Param("customerId") UUID customerId);
 
-    @Query("SELECT COUNT(o) FROM Order o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.createdAt >= :start AND o.createdAt < :end")
+    @Query("SELECT COUNT(o) FROM Order o WHERE " + O_SOLD + " AND o.createdAt >= :start AND o.createdAt < :end")
     Long countOrdersByDateRange(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Query("SELECT a.id AS agentId, a.agentCode AS agentCode, a.user.firstName AS firstName, a.user.lastName AS lastName, COUNT(o) AS totalOrders, COALESCE(SUM(o.totalAmount), 0) AS totalRevenue FROM Order o LEFT JOIN o.agent a LEFT JOIN a.user WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.createdAt >= :start AND o.createdAt < :end GROUP BY a.id, a.agentCode, a.user.firstName, a.user.lastName")
@@ -128,14 +148,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT COALESCE(SUM(o.totalAmount), 0) AS totalRevenue, COUNT(o) AS totalOrders FROM Order o WHERE o.agent.id = :agentId AND o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.createdAt >= :start AND o.createdAt < :end")
     List<SalesSummaryProjection> findSalesSummaryByAgent(@Param("agentId") UUID agentId, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
-    @Query(value = "SELECT DATE_TRUNC('day', o.created_at) AS period, COUNT(*) AS orderCount, COALESCE(SUM(o.total_amount), 0) AS revenue FROM orders o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.created_at >= :start AND o.created_at < :end GROUP BY DATE_TRUNC('day', o.created_at) ORDER BY period", nativeQuery = true)
-    List<Object[]> findDailyTrend(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
-
-    @Query(value = "SELECT DATE_TRUNC('month', o.created_at) AS period, COUNT(*) AS orderCount, COALESCE(SUM(o.total_amount), 0) AS revenue FROM orders o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.created_at >= :start AND o.created_at < :end GROUP BY DATE_TRUNC('month', o.created_at) ORDER BY period", nativeQuery = true)
-    List<Object[]> findMonthlyTrend(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
-
-    @Query(value = "SELECT DATE_TRUNC('year', o.created_at) AS period, COUNT(*) AS orderCount, COALESCE(SUM(o.total_amount), 0) AS revenue FROM orders o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.created_at >= :start AND o.created_at < :end GROUP BY DATE_TRUNC('year', o.created_at) ORDER BY period", nativeQuery = true)
-    List<Object[]> findYearlyTrend(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+    /** Count and net value (VAT excluded, returns in their own month) per day, week, month or year. */
+    @Query(value = "SELECT DATE_TRUNC(CAST(:unit AS text), e.booked_at) AS period, SUM(e.orders), SUM(e.amount) FROM "
+            + SALE_ENTRIES + " GROUP BY 1 ORDER BY 1", nativeQuery = true)
+    List<Object[]> findTrend(@Param("unit") String unit, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Query("SELECT COUNT(o) FROM Order o WHERE o.createdAt >= :start AND o.createdAt < :end")
     Long countOrdersByDateRangeAllStatuses(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
@@ -146,10 +162,14 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT o.status, COUNT(o), COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.createdAt >= :start AND o.createdAt < :end GROUP BY o.status")
     List<Object[]> findOrderStatusDistribution(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
-    @Query("SELECT o.orderSource, COUNT(o), COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.createdAt >= :start AND o.createdAt < :end GROUP BY o.orderSource")
+    @Query(value = "SELECT e.order_source, SUM(e.orders), SUM(e.amount) FROM " + SALE_ENTRIES
+            + " GROUP BY e.order_source", nativeQuery = true)
     List<Object[]> findSalesBySource(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
-    @Query("SELECT c.id, CONCAT(c.firstName, ' ', c.lastName), c.phoneNumber, COUNT(o), COALESCE(SUM(o.totalAmount), 0) FROM Order o JOIN o.customer c WHERE o.status NOT IN ('CANCELLED', 'RETURNED', 'RETURN_EXCHANGE') AND o.createdAt >= :start AND o.createdAt < :end GROUP BY c.id, c.firstName, c.lastName, c.phoneNumber ORDER BY COALESCE(SUM(o.totalAmount), 0) DESC")
+    @Query(value = "SELECT c.id, CONCAT(c.first_name, ' ', c.last_name), c.phone_number, SUM(e.orders), SUM(e.amount) FROM "
+            + SALE_ENTRIES + " JOIN customers c ON c.id = e.customer_id "
+            + "GROUP BY c.id, c.first_name, c.last_name, c.phone_number HAVING SUM(e.orders) > 0 ORDER BY SUM(e.amount) DESC",
+            nativeQuery = true)
     List<Object[]> findTopCustomersByRevenue(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Query(value = "SELECT AVG(EXTRACT(EPOCH FROM (o.delivered_at - o.created_at)) / 3600), MIN(EXTRACT(EPOCH FROM (o.delivered_at - o.created_at)) / 3600), MAX(EXTRACT(EPOCH FROM (o.delivered_at - o.created_at)) / 3600), COUNT(o) FROM orders o WHERE o.status = 'DELIVERED' AND o.delivered_at >= :start AND o.delivered_at < :end", nativeQuery = true)

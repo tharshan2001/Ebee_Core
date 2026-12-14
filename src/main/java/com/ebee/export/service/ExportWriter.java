@@ -59,7 +59,7 @@ public class ExportWriter {
         try (CSVPrinter printer = new CSVPrinter(new OutputStreamWriter(out, StandardCharsets.UTF_8), CSVFormat.DEFAULT)) {
             printer.printRecord(t.headers());
             for (List<Object> row : t.rows()) {
-                printer.printRecord(row.stream().map(ExportWriter::text).toList());
+                printer.printRecord(row.stream().map(ExportWriter::csvText).toList());
             }
         }
         return out.toByteArray();
@@ -103,7 +103,18 @@ public class ExportWriter {
         }
     }
 
-    /** Cell text for CSV: numbers without trailing zeros, booleans as Yes/No, empty for null. */
+    /**
+     * A spreadsheet runs CSV text starting like this as a formula, so it gets a leading apostrophe.
+     * Plain signed numbers such as +94771234567 are left alone. Excel cells are typed, so need nothing.
+     */
+    private static String csvText(Object v) {
+        String text = text(v);
+        boolean formula = !(v instanceof Number) && !text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0
+                && !text.matches("[+-]?\\d+(\\.\\d+)?");
+        return formula ? "'" + text : text;
+    }
+
+    /** Cell text: numbers without trailing zeros, booleans as Yes/No, empty for null. */
     static String text(Object v) {
         if (v == null) {
             return "";

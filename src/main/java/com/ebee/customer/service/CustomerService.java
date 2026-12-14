@@ -407,6 +407,36 @@ public class CustomerService {
         address.setCountry(request.getCountry() != null ? request.getCountry() : "Sri Lanka");
     }
 
+    /**
+     * The record behind an online order, for a phone already proved by code. A new number gets a
+     * record; a known one keeps its name and takes the delivery district and street given now.
+     */
+    @Transactional
+    public Customer saveOnlineDetails(String phone, String name, District district, String street) {
+        Customer customer = customerRepository.findByPhoneNumber(phone).orElse(null);
+        AddressRequest address = new AddressRequest();
+        address.setDistrict(district.getDisplayName());
+        address.setStreet(street);
+        if (customer == null) {
+            String[] parts = name.trim().split("\\s+", 2);
+            CustomerRequest request = new CustomerRequest();
+            request.setAddress(address);
+            customer = Customer.builder()
+                    .firstName(parts[0])
+                    .lastName(parts.length > 1 ? parts[1] : "")
+                    .phoneNumber(phone)
+                    .customerCode(generateCustomerCode(request))
+                    .build();
+            customer.setAddress(buildAddress(address, customer));
+        } else if (customer.getAddress() == null) {
+            customer.setAddress(buildAddress(address, customer));
+        } else {
+            customer.getAddress().setDistrict(district);
+            customer.getAddress().setStreet(street);
+        }
+        return customerRepository.save(customer);
+    }
+
     private void sendWelcomeNotification(Customer customer) {
         try {
             String subject = "Welcome to Ebee!";

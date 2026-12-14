@@ -1,0 +1,153 @@
+package com.ebee.shop.service;
+
+import com.ebee.alert.enums.AlertType;
+import com.ebee.common.enums.District;
+import com.ebee.customer.entity.Address;
+import com.ebee.customer.entity.Customer;
+import com.ebee.customer.repository.CustomerRepository;
+import com.ebee.customer.service.CustomerService;
+import com.ebee.notification.NotificationPort;
+import com.ebee.order.dto.OrderItemRequest;
+import com.ebee.order.dto.OrderRequest;
+import com.ebee.order.dto.OrderResponse;
+import com.ebee.order.entity.Order;
+import com.ebee.order.enums.OrderStatus;
+import com.ebee.order.enums.PaymentMethod;
+import com.ebee.order.repository.OrderRepository;
+import com.ebee.order.service.OrderService;
+import com.ebee.product.entity.Product;
+import com.ebee.product.repository.ProductRepository;
+import com.ebee.shop.dto.ShopRequests;
+import com.ebee.shop.dto.ShopResponses;
+import com.ebee.user.enums.RoleType;
+import com.ebee.user.repository.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** What a signed-in customer can do. Everything is scoped by the phone their session proved. */
+@Service
+public class ShopService {
+
+    /** Orders not yet confirmed by the office: more than this and the phone has to talk to us. */
+    static final int UNCONFIRMED_LIMIT = 3;
+
+    private final CustomerRepository customers;
+    private final CustomerService customerService;
+    private final OrderRepository orders;
+    private final OrderService orderService;
+    private final ProductRepository products;
+    private final UserRepository users;
+    private final NotificationPort notifications;
+
+    public ShopService(CustomerRepository customers, CustomerService customerService, OrderRepository orders,
+                       OrderService orderService, ProductRepository products, UserRepository users,
+                       NotificationPort notifications) {
+        this.customers = customers;
+        this.customerService = customerService;
+        this.orders = orders;
+        this.orderService = orderService;
+        this.products = products;
+        this.users = users;
+        this.notifications = notifications;
+    }
+
+    @Transactional(readOnly = true)
+    public ShopResponses.Me me(String phone) {
+        Customer customer = customers.findByPhoneNumber(phone).orElse(null);
+        if (customer == null) {
+            return new ShopResponses.Me(phone, null, null, null);
+        }
+        Address address = customer.getAddress();
+        return new ShopResponses.Me(phone,
+                (customer.getFirstName() + " " + customer.getLastName()).trim(),
+                address != null && address.getDistrict() != null ? address.getDistrict().getDisplayName() : null,
+                address != null ? address.getStreet() : null);
+    }
+
+    @Transactional
+    public ShopResponses.Me saveDetails(String phone, ShopRequests.Details details) {
+        District district = District.fromDisplayName(details.district());
+        customerService.saveOnlineDetails(phone, details.name(), district, details.address().trim());
+        return me(phone);
+    }
+
+    @Transactional
+    public ShopResponses.ShopOrder placeOrder(String phone, ShopRequests.PlaceOrder request) {
+        customers.findByPhoneNumber(phone).ifPresent(customer -> {
+            long waiting = orders.findByCustomerIdWithDetails(customer.getId()).stream()
+                    .filter(order -> order.getCreatedBy() == null && order.getStatus() == OrderStatus.PENDING)
+                    .map(Order::getId).distinct().count();
+            if (waiting >= UNCONFIRMED_LIMIT) {
+                throw new IllegalStateException(
+                        "You have " + waiting + " orders waiting for our call. We will ring you before you add more.");
+            }
+        });
+
+        var byCode = products.findByItemCodeIn(request.items().stream().map(ShopRequests.Line::itemCode).toList())
+                .stream().collect(Collectors.toMap(Product::getItemCode, Function.identity()));
+        for (ShopRequests.Line line : request.items()) {
+            Product product = byCode.get(line.itemCode());
+            if (product == null || Boolean.TRUE.equals(product.getNotForSelling())) {
+                throw new IllegalArgumentException("Something in your cart is no longer sold");
+            }
+        }
+
+        saveDetails(phone, request.details());
+
+        OrderRequest order = new OrderRequest();
+        order.setCustomerPhoneNumber(phone);
+        order.setPaymentMethod(PaymentMethod.COD);
+        order.setNotes("Online order: call " + phone + " to confirm");
+        order.setItems(request.items().stream().map(line -> {
+            OrderItemRequest item = new OrderItemRequest();
+            item.setProductItemCode(line.itemCode());
+            item.setQuantity(java.math.BigDecimal.valueOf(line.quantity()));
+            return item;
+        }).toList());
+        OrderResponse placed = orderService.createOnlineOrder(order);
+
+        String message = "Call " + phone + " to confirm before packing.";
+        users.findByRoleIn(List.of(RoleType.ADMIN, RoleType.SUPER_ADMIN)).forEach(admin ->
+                notifications.createInternalAlert(admin, "Online order: " + placed.getOrderNumber(), message,
+                        AlertType.ORDER_CREATED, placed.getId(), "order"));
+
+        return order(phone, placed.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShopResponses.ShopOrder> orders(String phone) {
+        return customers.findByPhoneNumber(phone)
+                .map(customer -> orders.findByCustomerIdWithDetails(customer.getId()).stream()
+                        .distinct()
+                        .sorted(Comparator.comparing(Order::getCreatedAt).reversed())
+                        .map(ShopService::toShopOrder)
+                        .toList())
+                .orElseGet(List::of);
+    }
+
+    /** Someone else's order is "not found", the same as one that does not exist. */
+    @Transactional(readOnly = true)
+    public ShopResponses.ShopOrder order(String phone, UUID id) {
+        UUID customerId = customers.findByPhoneNumber(phone).map(Customer::getId).orElse(null);
+        return orders.findById(id)
+                .filter(order -> order.getCustomer() != null && order.getCustomer().getId().equals(customerId))
+                .map(ShopService::toShopOrder)
+                .orElseThrow(() -> new com.ebee.common.exception.ResourceNotFoundException("Order", "id", id));
+    }
+
+    private static ShopResponses.ShopOrder toShopOrder(Order order) {
+        return new ShopResponses.ShopOrder(order.getId(), order.getOrderNumber(), order.getStatus().name(),
+                order.getDeliveryStatus() != null ? order.getDeliveryStatus().name() : null,
+                order.getTotalAmount(), order.getCreatedAt(),
+                order.getItems().stream().map(item -> new ShopResponses.Item(
+                        item.getProduct() != null ? item.getProduct().getId() : null,
+                        item.getProduct() != null ? item.getProduct().getName() : "Item",
+                        item.getQuantity(), item.getUnitPrice(), item.getSubtotal())).toList());
+    }
+}

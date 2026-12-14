@@ -488,13 +488,13 @@ public class DeliveryService {
                     .formatted(order.getOrderNumber(),
                             newStatus == DeliveryStatus.FAILED_PERMANENT ? "permanently " : "");
             // The agent who placed it is told below, on their phone too.
-            if (!isAgentsOwnOrder(order)) {
+            if (order.getCreatedBy() != null && !isAgentsOwnOrder(order)) {
                 notificationPort.createInternalAlert(order.getCreatedBy(), subject, msg,
                         AlertType.DELIVERY_FAILED, order.getId(), "order");
             }
 
             userRepository.findByRoleIn(List.of(RoleType.ADMIN, RoleType.SUPER_ADMIN)).stream()
-                    .filter(admin -> !admin.getId().equals(order.getCreatedBy().getId()))
+                    .filter(admin -> order.getCreatedBy() == null || !admin.getId().equals(order.getCreatedBy().getId()))
                     .forEach(admin -> notificationPort.createInternalAlert(admin, subject, msg,
                             AlertType.DELIVERY_FAILED, order.getId(), "order"));
 

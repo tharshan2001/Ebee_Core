@@ -1,5 +1,6 @@
 package com.ebee.order.dto;
 
+import com.ebee.common.json.PrivateFile;
 import com.ebee.order.enums.PaymentMethod;
 
 import java.math.BigDecimal;
@@ -11,7 +12,7 @@ public record PaymentResponse(
         BigDecimal amount,
         PaymentMethod paymentMethod,
         String chequeNumber,
-        String proofFileUrl,
+        @PrivateFile("payment-proofs/") String proofFileUrl,
         String recordedByName,
         LocalDateTime createdAt
 ) {}

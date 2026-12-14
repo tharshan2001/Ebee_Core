@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
@@ -41,6 +42,28 @@ public class MinioConfig {
                     .serviceConfiguration(S3Configuration.builder()
                             .pathStyleAccessEnabled(true)
                             .build());
+        }
+
+        return builder.build();
+    }
+
+    /** Signs links for the address clients use, which is not always the one this server uploads to. */
+    @Bean
+    public S3Presigner s3Presigner() {
+        var builder = S3Presigner.builder()
+                .region(Region.of(minioProperties.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(
+                        AwsBasicCredentials.create(minioProperties.getAccessKey(), minioProperties.getSecretKey())
+                ))
+                .serviceConfiguration(S3Configuration.builder()
+                        .pathStyleAccessEnabled(true)
+                        .build());
+
+        String address = minioProperties.getPublicUrl() != null && !minioProperties.getPublicUrl().isBlank()
+                ? minioProperties.getPublicUrl()
+                : minioProperties.getEndpoint();
+        if (address != null && !address.isBlank()) {
+            builder = builder.endpointOverride(URI.create(address));
         }
 
         return builder.build();
@@ -82,7 +105,7 @@ public class MinioConfig {
                           "Effect": "Allow",
                           "Principal": "*",
                           "Action": ["s3:GetObject"],
-                          "Resource": ["arn:aws:s3:::%s/*"]
+                          "Resource": ["arn:aws:s3:::%1$s/products/*", "arn:aws:s3:::%1$s/profiles/*"]
                         }
                       ]
                     }
@@ -92,9 +115,9 @@ public class MinioConfig {
                     .bucket(minioProperties.getBucketName())
                     .policy(policy)
                     .build());
-            log.info("Bucket '{}' is now publicly readable", minioProperties.getBucketName());
+            log.info("Bucket '{}': only products and profiles are publicly readable", minioProperties.getBucketName());
         } catch (RuntimeException e) {
-            log.warn("Could not set public-read policy on bucket '{}': {}", minioProperties.getBucketName(), e.getMessage());
+            log.warn("Could not set the read policy on bucket '{}': {}", minioProperties.getBucketName(), e.getMessage());
         }
     }
 }

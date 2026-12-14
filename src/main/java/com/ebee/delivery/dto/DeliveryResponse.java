@@ -1,5 +1,6 @@
 package com.ebee.delivery.dto;
 
+import com.ebee.common.json.PrivateFile;
 import com.ebee.delivery.enums.DeliveryStatus;
 import com.ebee.order.enums.OrderStatus;
 import com.ebee.order.enums.PaymentStatus;
@@ -35,7 +36,9 @@ public class DeliveryResponse {
     private String driverNotes;
     private LocalDateTime deliveredAt;
     private String deliveryFailureReason;
+    @PrivateFile("deliveries/")
     private String deliveryPhotoUrl;
+    @PrivateFile("deliveries/")
     private String deliverySignatureUrl;
     private BigDecimal totalAmount;
     private BigDecimal paidAmount;

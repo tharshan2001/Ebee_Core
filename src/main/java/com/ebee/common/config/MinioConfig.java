@@ -105,7 +105,7 @@ public class MinioConfig {
                           "Effect": "Allow",
                           "Principal": "*",
                           "Action": ["s3:GetObject"],
-                          "Resource": ["arn:aws:s3:::%1$s/products/*", "arn:aws:s3:::%1$s/profiles/*"]
+                          "Resource": ["arn:aws:s3:::%1$s/products/*", "arn:aws:s3:::%1$s/profiles/*", "arn:aws:s3:::%1$s/banners/*"]
                         }
                       ]
                     }
@@ -115,7 +115,7 @@ public class MinioConfig {
                     .bucket(minioProperties.getBucketName())
                     .policy(policy)
                     .build());
-            log.info("Bucket '{}': only products and profiles are publicly readable", minioProperties.getBucketName());
+            log.info("Bucket '{}': only products, profiles and banners are publicly readable", minioProperties.getBucketName());
         } catch (RuntimeException e) {
             log.warn("Could not set the read policy on bucket '{}': {}", minioProperties.getBucketName(), e.getMessage());
         }

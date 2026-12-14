@@ -79,6 +79,12 @@ public class ShopService {
         return me(phone);
     }
 
+    private boolean hasAddress(String phone) {
+        Address address = customers.findByPhoneNumber(phone).map(Customer::getAddress).orElse(null);
+        return address != null && address.getDistrict() != null
+                && address.getStreet() != null && !address.getStreet().isBlank();
+    }
+
     @Transactional
     public ShopResponses.ShopOrder placeOrder(String phone, ShopRequests.PlaceOrder request) {
         customers.findByPhoneNumber(phone).ifPresent(customer -> {
@@ -93,7 +99,10 @@ public class ShopService {
 
         requireSellable(request.items());
 
-        saveDetails(phone, request.details());
+        // An address already on record is where it goes. Only the customer's account pages change it.
+        if (!hasAddress(phone)) {
+            saveDetails(phone, request.details());
+        }
 
         OrderRequest order = new OrderRequest();
         order.setCustomerPhoneNumber(phone);

@@ -10,6 +10,7 @@ Ebee Core runs on a VPS at `129.121.117.178` using Docker Compose at `/opt/ebee-
 nginx (443 → reverse proxy + static files)
   ├── ebee.lk          → public landing page (/usr/share/nginx/site)
   ├── admin.ebee.lk    → admin app (/usr/share/nginx/html)
+  ├── buy.ebee.lk      → shop container (port 3000), /api → app
   ├── app (Spring Boot, port 8085) — /api, /ws on both hosts
   ├── db (PostgreSQL 16 + pgvector)
   ├── redis (7)
@@ -25,6 +26,7 @@ nginx (443 → reverse proxy + static files)
 | bee-driver | https://github.com/tharshan2001/bee-driver | Driver mobile app (React Native/Expo) |
 | Ebee_Admin | https://github.com/tharshan2001/Ebee_Admin | Admin web frontend |
 | ebee-landing | https://github.com/tharshan2001/ebee-landing | Public landing page (Next.js static export) |
+| bee-agent | https://github.com/tharshan2001/bee-agent | Shop for customers and agents (Next.js server, installable) |
 
 ## Environment Variables
 
@@ -119,7 +121,50 @@ The admin app must be opened at `https://admin.ebee.lk`.
 `ebee-landing` CI builds the static `out/` directory and uploads it to `/opt/ebee-core/site/dist`. nginx serves
 that folder at `https://ebee.lk`. No nginx restart is needed for a normal content deploy.
 
-### 4. Driver App
+### 4. Shop (buy.ebee.lk)
+
+`bee-agent` CI checks the app, publishes `ghcr.io/tharshan2001/bee-agent` and, when the repository variable
+`DEPLOY_ENABLED` is `true`, copies `deploy/docker-compose.yml` to `/opt/ebee-shop` and starts the `shop` container.
+The container joins the `ebee-core_default` network: nginx reaches it as `shop:3000`, and it reaches the API as
+`app:8085`. nginx starts and the other sites stay up while it is not running.
+
+One-time setup:
+
+1. DNS: `buy.ebee.lk` points at `129.121.117.178` (done).
+2. In `/opt/ebee-core/.env`, add `https://buy.ebee.lk` to `APP_CORS_ALLOWED_ORIGINS`, then recreate the app:
+
+   ```bash
+   cd /opt/ebee-core
+   docker compose up -d --force-recreate --no-deps app
+   ```
+
+3. Issue the certificate:
+
+   ```bash
+   docker compose --profile tools run --rm certbot certonly --webroot -w /var/www/certbot -d buy.ebee.lk
+   ```
+
+4. In the `bee-agent` repository settings, under Actions, add the secrets `SSH_HOST`, `SSH_USER` and `SSH_KEY`,
+   the variables `NEXT_PUBLIC_FIREBASE_*` (named in its `.env.example`) and `DEPLOY_ENABLED=true`.
+5. Merge to `main` in `bee-agent` and wait for the deploy.
+6. Bring in the nginx files and rebuild nginx:
+
+   ```bash
+   cd /opt/ebee-core
+   git pull origin main
+   docker compose up -d --build --force-recreate --no-deps nginx
+   ```
+
+7. Check `https://buy.ebee.lk`, sign in by SMS code, and open a product link.
+
+Customer sign-in sends an SMS, so the server needs its `DIALOG_SMS_*` settings. Agent push needs
+`NOTIFICATION_PUSH_ENABLED=true` and `FIREBASE_CONFIG_PATH` for the Firebase project the shop is built with.
+
+Logs: `cd /opt/ebee-shop && docker compose logs -f shop`. To go back to an earlier version, set the image tag in
+`/opt/ebee-shop/docker-compose.yml` to that commit's SHA and run `docker compose up -d` (the next deploy returns
+to `latest`).
+
+### 5. Driver App
 
 ```bash
 # On local machine
@@ -131,7 +176,7 @@ cd android && ./gradlew assembleDebug
 # Install on device: adb install android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### 5. Server-side full sync
+### 6. Server-side full sync
 
 ```bash
 # On VPS
@@ -185,7 +230,7 @@ location /ws {
 The backend WebSocket endpoint uses `setAllowedOriginPatterns` from `APP_CORS_ALLOWED_ORIGINS`. Ensure the env var includes all frontend origins:
 
 ```
-APP_CORS_ALLOWED_ORIGINS=https://ebee.lk,https://www.ebee.lk,https://admin.ebee.lk,https://catalog.ebee.lk
+APP_CORS_ALLOWED_ORIGINS=https://ebee.lk,https://www.ebee.lk,https://admin.ebee.lk,https://catalog.ebee.lk,https://buy.ebee.lk
 ```
 
 ## STOMP/WebSocket Endpoints
@@ -268,6 +313,7 @@ docker compose down && docker compose up -d
 |---------|--------|----------------------|
 | ebee.lk | Public site ([ebee-landing](https://github.com/tharshan2001/ebee-landing)) | `/opt/ebee-core/site/dist` |
 | admin.ebee.lk | Admin app | `/opt/ebee-core/frontend/dist` |
+| buy.ebee.lk | Shop ([bee-agent](https://github.com/tharshan2001/bee-agent)) | `shop` container |
 
 `/api` and `/ws` work on both addresses, so the phone apps keep using `ebee.lk`. `/llm` is also exposed on
 `ebee.lk` through the nginx → `myllm-api` proxy.

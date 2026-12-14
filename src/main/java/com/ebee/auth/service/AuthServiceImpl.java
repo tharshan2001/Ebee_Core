@@ -338,6 +338,10 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
+        if (!jwtService.resetTokenMatches(resetToken, user.getPassword())) {
+            throw new IllegalArgumentException("Invalid or expired reset link");
+        }
+
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
         user.setPasswordChangedAt(LocalDateTime.now());
@@ -350,7 +354,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private String generateResetToken(User user) {
-        return jwtService.generateResetToken(user.getEmail());
+        return jwtService.generateResetToken(user.getEmail(), user.getPassword());
     }
 
     private String extractEmailFromResetToken(String token) {

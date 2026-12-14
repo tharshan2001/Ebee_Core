@@ -30,6 +30,8 @@ import java.util.Map;
 @PreAuthorize("hasRole('ADMIN')")
 public class BackupController {
 
+    private static final String OTP_PURPOSE = "backup operation";
+
     private final BackupService backupService;
     private final BackupAuditLogService auditLogService;
     private final OtpService otpService;
@@ -42,7 +44,7 @@ public class BackupController {
 
     @PostMapping("/send-otp")
     public ResponseEntity<ApiResponse<Void>> sendOtp(Authentication authentication) {
-        otpService.generateAndSendOtp(authentication.getName(), "backup operation");
+        otpService.generateAndSendOtp(authentication.getName(), OTP_PURPOSE);
         return ResponseEntity.ok(ApiResponse.success("OTP sent to your email", null));
     }
 
@@ -106,7 +108,7 @@ public class BackupController {
     }
 
     private void verifyOtp(Authentication authentication, String otp) {
-        if (!otpService.verifyOtp(authentication.getName(), otp)) {
+        if (!otpService.verifyOtp(authentication.getName(), otp, OTP_PURPOSE)) {
             throw new IllegalArgumentException("Invalid or expired OTP");
         }
     }

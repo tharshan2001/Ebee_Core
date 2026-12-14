@@ -25,7 +25,8 @@ class VariationServiceTest {
 
     private final ProductRepository products = mock(ProductRepository.class);
     private final InventoryService inventory = mock(InventoryService.class);
-    private final VariationService service = new VariationService(products, inventory);
+    private final VariationService service = new VariationService(products, inventory,
+            org.mockito.Mockito.mock(com.ebee.common.security.SecurityService.class));
     private Product header;
 
     @BeforeEach

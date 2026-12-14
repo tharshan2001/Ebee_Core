@@ -1,5 +1,6 @@
 package com.ebee.product.service;
 
+import com.ebee.common.security.SecurityService;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.inventory.service.InventoryService;
 import com.ebee.product.entity.Product;
@@ -27,7 +28,11 @@ public class VariationService {
     private final ProductRepository productRepository;
     private final InventoryService inventoryService;
 
-    public VariationService(ProductRepository productRepository, InventoryService inventoryService) {
+    private final SecurityService securityService;
+
+    public VariationService(ProductRepository productRepository, InventoryService inventoryService,
+                            SecurityService securityService) {
+        this.securityService = securityService;
         this.productRepository = productRepository;
         this.inventoryService = inventoryService;
     }
@@ -35,7 +40,10 @@ public class VariationService {
     @Transactional(readOnly = true)
     public List<Product> variationsOf(UUID headerId) {
         requireHeader(headerId);
-        return productRepository.findByParentProductIdOrderByCreatedAtAscVariationNameAsc(headerId);
+        boolean admin = securityService.isAdmin();
+        return productRepository.findByParentProductIdOrderByCreatedAtAscVariationNameAsc(headerId).stream()
+                .filter(v -> admin || Boolean.TRUE.equals(v.getIsActive()))
+                .toList();
     }
 
     @Transactional

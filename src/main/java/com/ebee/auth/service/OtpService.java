@@ -31,13 +31,15 @@ public class OtpService {
     private final NotificationPort notificationPort;
     private final UserRepository userRepository;
 
+    private static final String PASSWORD_RESET = "password reset";
+
     public void generateAndSendOtp(String email) {
-        generateAndSendOtp(email, "password reset");
+        generateAndSendOtp(email, PASSWORD_RESET);
     }
 
     public void generateAndSendOtp(String email, String purpose) {
         String otp = generateOtp();
-        redisTemplate.opsForValue().set(OTP_KEY_PREFIX + email, sha256Hex(otp), OTP_TTL_SECONDS, TimeUnit.SECONDS);
+        redisTemplate.opsForValue().set(OTP_KEY_PREFIX + owner(email, purpose), sha256Hex(otp), OTP_TTL_SECONDS, TimeUnit.SECONDS);
 
         User user = userRepository.findByEmail(email).orElse(null);
         String subject = "Ebee code for " + purpose;
@@ -58,9 +60,15 @@ public class OtpService {
         log.info("OTP sent to {} for '{}' via email{}", email, purpose, user != null && user.getPhoneNumber() != null ? " and SMS" : "");
     }
 
+    /** Checks a password reset code. */
     public boolean verifyOtp(String email, String otp) {
-        String key = OTP_KEY_PREFIX + email;
-        String attemptsKey = OTP_ATTEMPTS_KEY_PREFIX + email;
+        return verifyOtp(email, otp, PASSWORD_RESET);
+    }
+
+    /** A code only passes for the purpose it was sent for. */
+    public boolean verifyOtp(String email, String otp, String purpose) {
+        String key = OTP_KEY_PREFIX + owner(email, purpose);
+        String attemptsKey = OTP_ATTEMPTS_KEY_PREFIX + owner(email, purpose);
 
         if (Boolean.TRUE.equals(redisTemplate.hasKey(attemptsKey))) {
             String attemptsStr = redisTemplate.opsForValue().get(attemptsKey);
@@ -94,6 +102,11 @@ public class OtpService {
         redisTemplate.delete(key);
         redisTemplate.delete(attemptsKey);
         return true;
+    }
+
+    /** Password reset codes keep the plain name; every other purpose has its own. */
+    private static String owner(String email, String purpose) {
+        return PASSWORD_RESET.equals(purpose) ? email : purpose + ":" + email;
     }
 
     private static String sha256Hex(String value) {

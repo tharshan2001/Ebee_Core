@@ -80,16 +80,11 @@ public class BackupService {
                 "-f", filePath.toString()
         );
 
-        ProcessBuilder pb = new ProcessBuilder(cmd);
-        pb.environment().put("PGPASSWORD", db.get("password"));
-
         try {
-            Process process = pb.start();
-            String output = readOutput(process);
-            int exitCode = process.waitFor();
-            if (exitCode != 0) {
+            ProcessResult dump = exec(cmd, Map.of("PGPASSWORD", db.get("password")));
+            if (dump.exitCode() != 0) {
                 Files.deleteIfExists(filePath);
-                throw new RuntimeException("pg_dump failed (exit " + exitCode + "):\n" + output);
+                throw new RuntimeException("pg_dump failed (exit " + dump.exitCode() + "):\n" + dump.output());
             }
 
             if (!verifyDump(filePath.toString())) {
@@ -111,14 +106,11 @@ public class BackupService {
 
     public boolean verifyDump(String filePath) {
         try {
-            List<String> cmd = List.of("pg_restore", "-l", filePath);
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            Process process = pb.start();
-            boolean ok = process.waitFor() == 0;
-            if (!ok) {
-                log.error("pg_restore -l failed for {}:\n{}", filePath, readOutput(process));
+            ProcessResult listing = exec(List.of("pg_restore", "-l", filePath), Map.of());
+            if (listing.exitCode() != 0) {
+                log.error("pg_restore -l failed for {}:\n{}", filePath, listing.output());
             }
-            return ok;
+            return listing.exitCode() == 0;
         } catch (IOException | InterruptedException e) {
             log.error("Failed to verify dump: {}", e.getMessage());
             return false;
@@ -141,48 +133,66 @@ public class BackupService {
 
         Map<String, String> db = parseDbUrl();
         Map<String, String> env = Map.of("PGPASSWORD", db.get("password"));
-
-        List<String> dropCmd = List.of(
-                "psql",
-                "-h", db.get("host"),
-                "-p", db.get("port"),
-                "-U", db.get("user"),
-                "-d", "postgres",
-                "-c", "DROP DATABASE IF EXISTS " + db.get("name") + " WITH (FORCE);"
-        );
-
-        List<String> createCmd = List.of(
-                "createdb",
-                "-h", db.get("host"),
-                "-p", db.get("port"),
-                "-U", db.get("user"),
-                db.get("name")
-        );
-
-        List<String> restoreCmd = List.of(
-                "pg_restore",
-                "-h", db.get("host"),
-                "-p", db.get("port"),
-                "-U", db.get("user"),
-                "-d", db.get("name"),
-                "--exit-on-error", "--no-owner",
-                dumpPath.toString()
-        );
+        String live = db.get("name");
+        long stamp = System.currentTimeMillis();
+        String staging = live + "_restore_" + stamp;
+        String previous = live + "_previous_" + stamp;
 
         try {
-            runProcess("dropdb", dropCmd, env);
-            runProcess("createdb", createCmd, env);
-            runProcess("restore", restoreCmd, env);
+            loadIntoNewDatabase(db, env, dumpPath, staging);
+            swapIn(db, env, live, staging, previous);
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            log.error("Restore of {} failed: {}", filename, e.getMessage(), e);
+            dropQuietly(db, env, staging);
+            throw new IllegalStateException("The restore failed and the database was not changed. "
+                    + "The server log has the details.", e);
+        }
+        dropQuietly(db, env, previous);
 
-            Map<String, Object> result = new LinkedHashMap<>();
-            result.put("restoredFrom", filename);
-            result.put("preRestoreBackup", preBackup.get("name"));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("restoredFrom", filename);
+        result.put("preRestoreBackup", preBackup.get("name"));
 
-            auditRecorder.recordRestore(filename, (String) preBackup.get("name"));
+        auditRecorder.recordRestore(filename, (String) preBackup.get("name"));
 
-            return result;
-        } catch (Exception e) {
-            throw new RuntimeException("Restore failed: " + e.getMessage(), e);
+        return result;
+    }
+
+    private void loadIntoNewDatabase(Map<String, String> db, Map<String, String> env, Path dumpPath, String staging)
+            throws IOException, InterruptedException {
+        runProcess("createdb", List.of("createdb",
+                "-h", db.get("host"), "-p", db.get("port"), "-U", db.get("user"), staging), env);
+        runProcess("restore", List.of("pg_restore",
+                "-h", db.get("host"), "-p", db.get("port"), "-U", db.get("user"), "-d", staging,
+                "--exit-on-error", "--no-owner", dumpPath.toString()), env);
+    }
+
+    /** Renames the loaded database into place. Both renames are one transaction, so there is always a live one. */
+    private void swapIn(Map<String, String> db, Map<String, String> env, String live, String staging,
+                        String previous) throws IOException, InterruptedException {
+        try {
+            runSql(db, env, "ALTER DATABASE \"" + live + "\" WITH ALLOW_CONNECTIONS false");
+            runSql(db, env, "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '" + live + "'");
+            runSql(db, env, "ALTER DATABASE \"" + live + "\" RENAME TO \"" + previous + "\"; "
+                    + "ALTER DATABASE \"" + staging + "\" RENAME TO \"" + live + "\"");
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            runSql(db, env, "ALTER DATABASE \"" + live + "\" WITH ALLOW_CONNECTIONS true");
+            throw e;
+        }
+    }
+
+    private void runSql(Map<String, String> db, Map<String, String> env, String sql)
+            throws IOException, InterruptedException {
+        runProcess("psql", List.of("psql",
+                "-h", db.get("host"), "-p", db.get("port"), "-U", db.get("user"), "-d", "postgres",
+                "-v", "ON_ERROR_STOP=1", "-c", sql), env);
+    }
+
+    private void dropQuietly(Map<String, String> db, Map<String, String> env, String name) {
+        try {
+            runSql(db, env, "DROP DATABASE IF EXISTS \"" + name + "\" WITH (FORCE)");
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            log.warn("Could not drop the database {}; remove it by hand: {}", name, e.getMessage());
         }
     }
 
@@ -274,20 +284,27 @@ public class BackupService {
 
     private void runProcess(String label, List<String> command, Map<String, String> env)
             throws IOException, InterruptedException {
+        log.debug("Running {}: {}", label, String.join(" ", command));
+        ProcessResult result = exec(command, env);
+
+        if (result.exitCode() != 0) {
+            log.error("{} failed (exit {}):\n{}", label, result.exitCode(), result.output());
+            throw new RuntimeException(label + " failed with exit code " + result.exitCode());
+        }
+        log.debug("{} completed successfully", label);
+    }
+
+    record ProcessResult(int exitCode, String output) {
+    }
+
+    /** Output is read before waiting: a tool blocks for ever once an unread pipe fills. */
+    ProcessResult exec(List<String> command, Map<String, String> env) throws IOException, InterruptedException {
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.environment().putAll(env);
         pb.redirectErrorStream(true);
-
-        log.debug("Running {}: {}", label, String.join(" ", command));
         Process process = pb.start();
         String output = readOutput(process);
-        int exitCode = process.waitFor();
-
-        if (exitCode != 0) {
-            log.error("{} failed (exit {}):\n{}", label, exitCode, output);
-            throw new RuntimeException(label + " failed with exit code " + exitCode);
-        }
-        log.debug("{} completed successfully", label);
+        return new ProcessResult(process.waitFor(), output);
     }
 
     private String readOutput(Process process) throws IOException {

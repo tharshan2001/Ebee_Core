@@ -15,6 +15,8 @@ import java.util.UUID;
 @Repository
 public interface ReminderRepository extends JpaRepository<Reminder, UUID> {
 
+    // The two alert queries include reminders with email and SMS off: they still raise the in-app alert.
+
     @Query("SELECT r FROM Reminder r LEFT JOIN FETCH r.user WHERE r.user.id = :userId AND r.reminderDate BETWEEN :start AND :end ORDER BY r.reminderTime ASC")
     List<Reminder> findByUserIdAndReminderDateBetweenOrderByReminderTimeAsc(
             @Param("userId") UUID userId, @Param("start") LocalDate start, @Param("end") LocalDate end);
@@ -24,14 +26,14 @@ public interface ReminderRepository extends JpaRepository<Reminder, UUID> {
 
     @Query("SELECT r FROM Reminder r LEFT JOIN FETCH r.user WHERE r.status = 'PENDING' AND r.reminderDate = :date "
             + "AND (r.reminderTime IS NULL OR r.reminderTime <= :now) "
-            + "AND r.alertSent = false AND (r.sendEmail = true OR r.sendSms = true)")
+            + "AND r.alertSent = false")
     List<Reminder> findPendingRemindersForAlert(
             @Param("date") LocalDate date, @Param("now") LocalTime now);
 
     @Query("SELECT r FROM Reminder r LEFT JOIN FETCH r.user WHERE r.status = 'PENDING' AND r.reminderDate = :date "
             + "AND r.reminderTime IS NOT NULL "
             + "AND r.reminderTime > :earlyBound AND r.reminderTime <= :lateBound "
-            + "AND r.earlyAlertSent = false AND (r.sendEmail = true OR r.sendSms = true)")
+            + "AND r.earlyAlertSent = false")
     List<Reminder> findPendingRemindersForEarlyAlert(
             @Param("date") LocalDate date,
             @Param("earlyBound") LocalTime earlyBound,

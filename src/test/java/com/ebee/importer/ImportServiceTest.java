@@ -144,4 +144,15 @@ class ImportServiceTest {
         assertThat(r.status()).isEqualTo(ImportJob.Status.INVALID);
         verify(applier, never()).apply(any(), anyList());
     }
+
+    @Test
+    void aCheckThatBreaksDown_isReportedAsFailed_notThrown() throws Exception {
+        when(importer.validate(anyList(), anyList(), anyList())).thenThrow(new NullPointerException("boom"));
+
+        var r = service.run(ImportType.SUPPLIERS, file(GOOD), false);
+
+        assertThat(r.status()).isEqualTo(ImportJob.Status.FAILED);
+        assertThat(r.errors().get(0).message()).contains("Nothing was imported").doesNotContain("boom");
+        verify(applier, never()).apply(any(), anyList(), any());
+    }
 }

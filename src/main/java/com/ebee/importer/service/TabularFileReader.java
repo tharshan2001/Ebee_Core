@@ -3,6 +3,7 @@ package com.ebee.importer.service;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
+import org.apache.poi.UnsupportedFileFormatException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DateUtil;
@@ -35,13 +36,26 @@ public final class TabularFileReader {
 
     public static Parsed read(String fileName, InputStream in) throws IOException {
         String name = fileName == null ? "" : fileName.toLowerCase(Locale.ROOT);
-        if (name.endsWith(".xlsx")) {
-            return readXlsx(in);
+        boolean xlsx = name.endsWith(".xlsx");
+        if (!xlsx && !name.endsWith(".csv") && !name.endsWith(".txt") && !name.isEmpty()) {
+            throw new IllegalArgumentException("Upload a .csv or .xlsx file (old .xls files aren't supported)");
         }
-        if (name.endsWith(".csv") || name.endsWith(".txt") || name.isEmpty()) {
-            return readCsv(in);
+        try {
+            return xlsx ? readXlsx(in) : readCsv(in);
+        } catch (UnsupportedFileFormatException e) {
+            // POI's "not an Excel file" is itself an IllegalArgumentException, with a message for developers.
+            throw unreadable(e);
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (IOException | RuntimeException e) {
+            // Damaged files surface as whatever the parsing library happens to throw.
+            throw unreadable(e);
         }
-        throw new IllegalArgumentException("Upload a .csv or .xlsx file (old .xls files aren't supported)");
+    }
+
+    private static IllegalArgumentException unreadable(Exception cause) {
+        return new IllegalArgumentException(
+                "The file could not be read. Save it again as .csv or .xlsx and upload that.", cause);
     }
 
     static String normalizeHeader(String h) {

@@ -148,7 +148,7 @@ public class CustomerImporter implements RowImporter {
                 if (!normalized.matches("^0\\d{9}$")) {
                     errors.add(new RowError(n, "phone_2", "'" + second + "' isn't a 10-digit Sri Lankan number"));
                 } else if (phone != null && normalized.equals(PhoneUtils.normalize(phone))) {
-                    errors.add(new RowError(n, "phone_2", "must be different from phone"));
+                    notices.add(new RowError(n, "phone_2", "is the same as phone, so it is left out"));
                 }
             }
 
@@ -201,7 +201,12 @@ public class CustomerImporter implements RowImporter {
         for (ImportRow row : rows) {
             CustomerRequest r = new CustomerRequest();
             r.setPhoneNumber(row.text("phone"));
-            r.setPhoneNumber2(row.text("phone_2"));
+            String second = row.text("phone_2");
+            if (second != null && row.text("phone") != null
+                    && PhoneUtils.normalize(second).equals(PhoneUtils.normalize(row.text("phone")))) {
+                second = null; // same as the main number: leave it out rather than fail the file
+            }
+            r.setPhoneNumber2(second);
             r.setFirstName(row.text("first_name"));
             r.setLastName(row.text("last_name"));
             r.setEmail(row.text("email"));

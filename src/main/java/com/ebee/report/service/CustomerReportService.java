@@ -30,19 +30,18 @@ public class CustomerReportService {
 
         long totalCustomers = customerRepository.count();
         long newCustomers = customerRepository.countNewCustomersSince(start, end);
-        long totalOrderCustomers = orderRepository.countOrdersByDateRange(start, end);
+        // Everything below is about the chosen period and counts only orders that were really sold.
+        long orderingCustomers = orderRepository.countOrderingCustomers(start, end);
+        long repeatCustomers = orderRepository.findRepeatCustomerIds(start, end).size();
 
-        long repeatCustomers = customerRepository.findAll().stream()
-                .filter(c -> orderRepository.findByCustomerIdWithDetails(c.getId()).size() > 1)
-                .count();
-
-        double repeatRate = totalCustomers > 0
-                ? (double) repeatCustomers / totalCustomers * 100
+        double repeatRate = orderingCustomers > 0
+                ? (double) repeatCustomers / orderingCustomers * 100
                 : 0.0;
 
         return CustomerSummaryReport.builder()
                 .totalCustomers(totalCustomers)
                 .newCustomersThisPeriod(newCustomers)
+                .activeCustomers(orderingCustomers)
                 .repeatOrderCount(repeatCustomers)
                 .repeatRate(Math.round(repeatRate * 100.0) / 100.0)
                 .period(range)

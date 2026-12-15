@@ -139,6 +139,22 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT COALESCE(SUM(o.outstandingBalance), 0) FROM Order o WHERE o.customer.id = :customerId AND o.paymentStatus IN ('UNPAID', 'PARTIALLY_PAID')")
     BigDecimal sumOutstandingByCustomerId(@Param("customerId") UUID customerId);
 
+    /** Sold orders per customer, for the given customers: {customer id, count}. */
+    @Query("SELECT o.customer.id, COUNT(o) FROM Order o WHERE " + O_SOLD
+            + " AND o.customer.id IN :ids GROUP BY o.customer.id")
+    List<Object[]> countSoldOrdersByCustomerIds(@Param("ids") java.util.Collection<java.util.UUID> ids);
+
+    /** Customers with at least one sold order in the period (walk-in orders have no customer). */
+    @Query("SELECT COUNT(DISTINCT o.customer.id) FROM Order o WHERE " + O_SOLD
+            + " AND o.customer IS NOT NULL AND o.createdAt >= :start AND o.createdAt < :end")
+    Long countOrderingCustomers(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    /** Customers with more than one sold order in the period. */
+    @Query("SELECT o.customer.id FROM Order o WHERE " + O_SOLD
+            + " AND o.customer IS NOT NULL AND o.createdAt >= :start AND o.createdAt < :end"
+            + " GROUP BY o.customer.id HAVING COUNT(o) > 1")
+    List<java.util.UUID> findRepeatCustomerIds(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
     @Query("SELECT COUNT(o) FROM Order o WHERE " + O_SOLD + " AND o.createdAt >= :start AND o.createdAt < :end")
     Long countOrdersByDateRange(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 

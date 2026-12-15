@@ -197,8 +197,24 @@ rate-limiting:
     window-minutes: 1
   password-reset:
     max-per-email: 3
-    max-per-ip: 20
+    max-per-ip: 5
     window-minutes: 15
+
+  # Blocks IPs that keep hitting limits on public endpoints. Starts in log-only mode: it logs
+  # "WOULD be blocked" and blocks nothing. Set log-only to false once the logs look right.
+  block:
+    enabled: true
+    log-only: true
+    strikes-to-block: 5
+    strike-window-minutes: 60
+    failed-logins-to-block: 20
+    bad-webhook-signatures-to-block: 10
+    block-minutes: [15, 60, 1440]
+    allowlist: []
+
+sms-limits:
+  per-number-per-hour: 5
+  per-number-per-day: 15
 
 management:
   endpoints:

@@ -61,7 +61,7 @@ public final class RequestUtils {
     }
 
     /** Loopback, private (RFC 1918), link-local, and IPv6 unique-local addresses. */
-    static boolean isTrustedProxy(String ip) {
+    public static boolean isTrustedProxy(String ip) {
         InetAddress addr = parseLiteral(ip);
         if (addr == null) {
             return false;

@@ -44,6 +44,7 @@ public class SecurityConfig {
     private final UserDetailsServiceImpl userDetailsService;
     private final JwtService jwtService;
     private final RateLimitingFilter rateLimitingFilter;
+    private final IpBlockFilter ipBlockFilter;
     private final IpWhitelistFilter ipWhitelistFilter;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final AppProperties appProperties;
@@ -69,12 +70,12 @@ public class SecurityConfig {
                 // Customers are not Spring users: the shop controller checks their own session cookie.
                 .requestMatchers("/api/shop/**").permitAll()
                 .requestMatchers("/ws/**", "/raw-ws/**").permitAll()
-                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .anyRequest().authenticated()
             )
             .userDetailsService(userDetailsService)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(rateLimitingFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(ipBlockFilter, JwtAuthenticationFilter.class)
             .addFilterAfter(ipWhitelistFilter, JwtAuthenticationFilter.class)
             .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedEntryPoint()))
             .headers(headers -> headers

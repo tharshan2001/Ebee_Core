@@ -45,6 +45,7 @@ class AuthControllerTest {
     @BeforeEach
     void setUp() {
         when(rateLimitingService.isIpAllowed(anyString())).thenReturn(true);
+        when(rateLimitingService.isReadAllowed(anyString())).thenReturn(true);
         when(ipWhitelistService.isAllowed(any(), anyString())).thenReturn(true);
     }
 

@@ -30,12 +30,12 @@ public class ShopAuthService {
 
     private static final Logger log = LoggerFactory.getLogger(ShopAuthService.class);
     private static final Duration CODE_LIFE = Duration.ofMinutes(5);
-    private static final Duration RESEND_AFTER = Duration.ofSeconds(45);
+    private static final Duration RESEND_AFTER = Duration.ofSeconds(60);
     private static final Duration WINDOW = Duration.ofHours(1);
-    private static final int CODES_PER_PHONE = 5;
-    private static final int CODES_PER_IP = 20;
+    private static final int CODES_PER_PHONE = 3;
+    private static final int CODES_PER_IP = 5;
     /** Every code costs an SMS: this caps what a flood of made-up numbers can spend. */
-    private static final int CODES_IN_ALL = 200;
+    private static final int CODES_IN_ALL = 100;
     private static final int GUESSES_PER_CODE = 5;
 
     private final StringRedisTemplate redis;

@@ -16,7 +16,7 @@ public class RateLimitingProperties {
         this.login = login != null ? login : new Login(5, 15);
         this.generic = generic != null ? generic : new Generic(20, 15);
         this.ip = ip != null ? ip : new Ip(100, 1);
-        this.passwordReset = passwordReset != null ? passwordReset : new PasswordReset(3, 20, 15);
+        this.passwordReset = passwordReset != null ? passwordReset : new PasswordReset(3, 5, 15);
     }
 
     public Login getLogin() {
@@ -101,7 +101,7 @@ public class RateLimitingProperties {
         @ConstructorBinding
         public PasswordReset(Integer maxPerEmail, Integer maxPerIp, Integer windowMinutes) {
             this.maxPerEmail = maxPerEmail != null ? maxPerEmail : 3;
-            this.maxPerIp = maxPerIp != null ? maxPerIp : 20;
+            this.maxPerIp = maxPerIp != null ? maxPerIp : 5;
             this.windowMinutes = windowMinutes != null ? windowMinutes : 15;
         }
 

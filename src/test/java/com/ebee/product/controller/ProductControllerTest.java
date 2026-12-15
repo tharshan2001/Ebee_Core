@@ -71,6 +71,7 @@ class ProductControllerTest {
     @BeforeEach
     void setUp() {
         when(rateLimitingService.isIpAllowed(anyString())).thenReturn(true);
+        when(rateLimitingService.isReadAllowed(anyString())).thenReturn(true);
         when(jwtService.extractEmail(anyString())).thenReturn("admin@ebee.com");
         when(userDetailsService.loadUserByUsername("admin@ebee.com")).thenReturn(null);
         when(ipWhitelistService.isAllowed(any(), anyString())).thenReturn(true);

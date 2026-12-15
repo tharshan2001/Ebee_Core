@@ -48,6 +48,12 @@ class OrderControllerPrintTest {
     @MockBean
     private IpWhitelistService ipWhitelistService;
 
+    @org.junit.jupiter.api.BeforeEach
+    void allowRequests() {
+        when(rateLimitingService.isIpAllowed(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        when(rateLimitingService.isReadAllowed(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+    }
+
     @Test
     @WithMockUser(roles = "ADMIN")
     void downloadInvoice_shouldReturnPdf() throws Exception {

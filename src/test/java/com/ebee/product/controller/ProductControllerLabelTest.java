@@ -50,6 +50,12 @@ class ProductControllerLabelTest {
     @MockBean
     private IpWhitelistService ipWhitelistService;
 
+    @org.junit.jupiter.api.BeforeEach
+    void allowRequests() {
+        when(rateLimitingService.isIpAllowed(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        when(rateLimitingService.isReadAllowed(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+    }
+
     @Test
     void downloadProductLabel_shouldReturnPdf() throws Exception {
         UUID productId = UUID.randomUUID();

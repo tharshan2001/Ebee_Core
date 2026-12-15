@@ -302,12 +302,12 @@ class ShopFlowTest extends RealDatabaseTest {
                 "{\"phone\":\"" + phone + "\",\"code\":\"" + codes.get(phone) + "\"}")))
                 .as("the code is dead").isEqualTo(400);
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 2; i++) {
             redis.remove("shop:wait:" + phone);
             assertThat(statusOf(send("/api/shop/auth/code", body))).isEqualTo(200);
         }
         redis.remove("shop:wait:" + phone);
-        assertThat(statusOf(send("/api/shop/auth/code", body))).as("sixth in the hour").isEqualTo(429);
+        assertThat(statusOf(send("/api/shop/auth/code", body))).as("fourth in the hour").isEqualTo(429);
     }
 
     @Test

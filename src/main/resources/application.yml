@@ -143,7 +143,8 @@ whatsapp:
   app-secret: ${WHATSAPP_APP_SECRET:}
 
 app:
-  # Admin inbox, read live over IMAP from the mailbox that mail for this address is forwarded to.
+  # Admin inbox and outbox, read live over IMAP from the mailbox that mail for this address is forwarded to.
+  # Mail sent from the admin goes out through spring.mail and a copy is filed under sent-folder.
   inbox:
     host: ${MAIL_INBOX_HOST:imap.gmail.com}
     port: ${MAIL_INBOX_PORT:993}
@@ -151,6 +152,7 @@ app:
     username: ${MAIL_INBOX_USERNAME:}
     password: ${MAIL_INBOX_PASSWORD:}
     address: ${MAIL_INBOX_ADDRESS:info@ebee.lk}
+    sent-folder: "${MAIL_INBOX_SENT_FOLDER:[Gmail]/Sent Mail}"
   assistant:
     enabled: ${APP_ASSISTANT_ENABLED:false}
     retrieval:

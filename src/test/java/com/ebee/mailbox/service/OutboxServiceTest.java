@@ -49,7 +49,8 @@ class OutboxServiceTest {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost("127.0.0.1");
         sender.setPort(mail.getSmtp().getPort());
-        return new OutboxService(sender, imap(password));
+        ImapMailbox imap = imap(password);
+        return new OutboxService(sender, imap, new SentMailArchive(imap));
     }
 
     private static SendMailRequest request(String to, String subject, Long replyTo) {

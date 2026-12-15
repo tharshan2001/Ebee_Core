@@ -240,9 +240,18 @@ public class ImportService {
             fileErrors.add(new RowError(2, null, "the file has no data rows"));
         }
         int total = parsed.rows().size();
-        Checked checked = fileErrors.isEmpty()
-                ? check(importer, parsed.rows())
-                : new Checked(List.of(), NOTHING, fileErrors, List.of());
+        Checked checked;
+        try {
+            checked = fileErrors.isEmpty()
+                    ? check(importer, parsed.rows())
+                    : new Checked(List.of(), NOTHING, fileErrors, List.of());
+        } catch (RuntimeException e) {
+            log.error("Import {} of '{}' could not be checked: {}", type, fileName, e.getMessage(), e);
+            List<RowError> broken = List.of(new RowError(0, null,
+                    "Nothing was imported: the file could not be checked. The server log has the details."));
+            return finish(new Outcome(type, fileName, dryRun, total, total, broken, List.of(), ignored, parsed),
+                    ImportJob.Status.FAILED, NOTHING, jobId);
+        }
         int invalid = fileErrors.isEmpty() ? total - checked.good().size() : total;
         List<RowError> errors = new ArrayList<>(checked.errors());
         Outcome outcome = new Outcome(type, fileName, dryRun, total, invalid, errors, checked.notices(), ignored, parsed);

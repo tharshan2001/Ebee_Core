@@ -99,7 +99,10 @@ class BulkMessagingBatchesTest {
             return new PageImpl<>(all.subList(Math.min(from, all.size()), Math.min(from + p.getPageSize(), all.size())), p, all.size());
         });
 
-        new MessageDispatcher(repo, sms, mock(EmailSender.class), em).dispatch(message);
+        com.ebee.notification.preference.PreferenceService prefs = mock(com.ebee.notification.preference.PreferenceService.class);
+        when(prefs.allows(any(), any(), any(com.ebee.notification.preference.PreferenceCategory.class), any())).thenReturn(true);
+        com.ebee.notification.preference.PreferenceLinks prefLinks = mock(com.ebee.notification.preference.PreferenceLinks.class);
+        new MessageDispatcher(repo, sms, mock(EmailSender.class), em, prefs, prefLinks).dispatch(message);
 
         verify(sms, times(B + 10)).send(any());
         verify(repo, times(2)).findByMessageId(eq(message.getId()), any(Pageable.class));

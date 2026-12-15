@@ -104,7 +104,7 @@ public class NotificationTemplateService {
             resolved = resolved.replace("{{" + entry.getKey() + "}}", value);
         }
         if (channel == NotificationChannel.EMAIL && !resolved.contains("<html")) {
-            resolved = wrap(resolved);
+            resolved = wrap(resolved, all.get("preferencesUrl"));
         }
         return blankUnfilled(templateName, resolved);
     }
@@ -127,7 +127,7 @@ public class NotificationTemplateService {
     }
 
     /** Puts a short email body into the shared layout (logo, footer, dark mode). */
-    private String wrap(String fragment) {
+    private String wrap(String fragment, String preferencesUrl) {
         String layout = loadWithCache("email-layout.html");
         if (layout.isEmpty()) return fragment;
         String title = first(TITLE, fragment);
@@ -140,6 +140,9 @@ public class NotificationTemplateService {
         for (Map.Entry<String, String> e : sharedValues().entrySet()) {
             out = out.replace("{{" + e.getKey() + "}}", e.getValue());
         }
+        String prefs = preferencesUrl == null || preferencesUrl.isBlank() ? ""
+                : "<a href=\"" + preferencesUrl + "\" style=\"color:#5f5f66;\">Choose what we send you</a><br>";
+        out = out.replace("{{preferencesLine}}", prefs);
         String phone = mail.getSupportPhone();
         return out.replace("{{supportLine}}", phone == null || phone.isBlank() ? "" : " &nbsp;&middot;&nbsp; " + phone);
     }

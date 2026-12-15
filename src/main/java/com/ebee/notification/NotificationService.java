@@ -11,6 +11,9 @@ import com.ebee.notification.model.SmsRequest;
 import com.ebee.notification.sender.EmailSender;
 import com.ebee.notification.sender.PushSender;
 import com.ebee.notification.sender.SmsSender;
+import com.ebee.notification.preference.PreferenceLinks;
+import com.ebee.notification.preference.PreferenceOwner;
+import com.ebee.notification.preference.PreferenceService;
 import com.ebee.notification.template.NotificationChannel;
 import com.ebee.notification.template.NotificationTemplateService;
 import com.ebee.user.entity.User;
@@ -37,6 +40,8 @@ public class NotificationService implements NotificationPort {
     private final NotificationTemplateService templateService;
     private final AlertRepository alertRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final PreferenceService preferences;
+    private final PreferenceLinks preferenceLinks;
 
     @Override
     @Async
@@ -105,9 +110,11 @@ public class NotificationService implements NotificationPort {
     @Async
     @Transactional(readOnly = true)
     public void notifyAgent(Agent agent, String subject, String templateName, Map<String, String> placeholders, Set<String> unescapedKeys) {
+        placeholders = withPreferencesLink(PreferenceOwner.AGENT, agent.getId(), templateName, placeholders);
         try {
             String emailBody = templateService.resolve(templateName, NotificationChannel.EMAIL, placeholders, unescapedKeys);
-            if (!emailBody.isEmpty() && agent.getUser() != null && agent.getUser().getEmail() != null) {
+            if (!emailBody.isEmpty() && agent.getUser() != null && agent.getUser().getEmail() != null
+                    && preferences.allows(PreferenceOwner.AGENT, agent.getId(), templateName, PreferenceService.Channel.EMAIL)) {
                 EmailRequest emailReq = EmailRequest.builder()
                         .to(agent.getUser().getEmail())
                         .subject(subject)
@@ -122,7 +129,8 @@ public class NotificationService implements NotificationPort {
 
         try {
             String smsBody = templateService.resolve(templateName, NotificationChannel.SMS, placeholders);
-            if (!smsBody.isEmpty() && agent.getPhoneNumber() != null) {
+            if (!smsBody.isEmpty() && agent.getPhoneNumber() != null
+                    && preferences.allows(PreferenceOwner.AGENT, agent.getId(), templateName, PreferenceService.Channel.SMS)) {
                 SmsRequest smsReq = SmsRequest.builder()
                         .phoneNumbers(List.of(agent.getPhoneNumber()))
                         .message(smsBody)
@@ -169,9 +177,11 @@ public class NotificationService implements NotificationPort {
     @Async
     @Transactional(readOnly = true)
     public void notifyUser(User user, String subject, String templateName, Map<String, String> placeholders, Set<String> unescapedKeys) {
+        placeholders = withPreferencesLink(PreferenceOwner.USER, user.getId(), templateName, placeholders);
         try {
             String emailBody = templateService.resolve(templateName, NotificationChannel.EMAIL, placeholders, unescapedKeys);
-            if (!emailBody.isEmpty() && user.getEmail() != null) {
+            if (!emailBody.isEmpty() && user.getEmail() != null
+                    && preferences.allows(PreferenceOwner.USER, user.getId(), templateName, PreferenceService.Channel.EMAIL)) {
                 EmailRequest emailReq = EmailRequest.builder()
                         .to(user.getEmail())
                         .subject(subject)
@@ -186,7 +196,8 @@ public class NotificationService implements NotificationPort {
 
         try {
             String smsBody = templateService.resolve(templateName, NotificationChannel.SMS, placeholders);
-            if (!smsBody.isEmpty() && user.getPhoneNumber() != null) {
+            if (!smsBody.isEmpty() && user.getPhoneNumber() != null
+                    && preferences.allows(PreferenceOwner.USER, user.getId(), templateName, PreferenceService.Channel.SMS)) {
                 SmsRequest smsReq = SmsRequest.builder()
                         .phoneNumbers(List.of(user.getPhoneNumber()))
                         .message(smsBody)
@@ -255,9 +266,11 @@ public class NotificationService implements NotificationPort {
     @Async
     @Transactional(readOnly = true)
     public void notifyCustomer(Customer customer, String subject, String templateName, Map<String, String> placeholders, Set<String> unescapedKeys) {
+        placeholders = withPreferencesLink(PreferenceOwner.CUSTOMER, customer.getId(), templateName, placeholders);
         try {
             String smsBody = templateService.resolve(templateName, NotificationChannel.SMS, placeholders);
-            if (!smsBody.isEmpty() && customer.getPhoneNumber() != null) {
+            if (!smsBody.isEmpty() && customer.getPhoneNumber() != null
+                    && preferences.allows(PreferenceOwner.CUSTOMER, customer.getId(), templateName, PreferenceService.Channel.SMS)) {
                 SmsRequest smsReq = SmsRequest.builder()
                         .phoneNumbers(List.of(customer.getPhoneNumber()))
                         .message(smsBody)
@@ -270,7 +283,8 @@ public class NotificationService implements NotificationPort {
 
         try {
             String emailBody = templateService.resolve(templateName, NotificationChannel.EMAIL, placeholders, unescapedKeys);
-            if (!emailBody.isEmpty() && customer.getEmail() != null) {
+            if (!emailBody.isEmpty() && customer.getEmail() != null
+                    && preferences.allows(PreferenceOwner.CUSTOMER, customer.getId(), templateName, PreferenceService.Channel.EMAIL)) {
                 EmailRequest emailReq = EmailRequest.builder()
                         .to(customer.getEmail())
                         .subject(subject)
@@ -305,4 +319,17 @@ public class NotificationService implements NotificationPort {
             log.warn("Failed to create internal alert for user {}: {}", recipient.getId(), e.getMessage());
         }
     }
+
+    /** Adds the "Choose what we send you" link, except on security messages that carry no choices. */
+    private Map<String, String> withPreferencesLink(PreferenceOwner owner, java.util.UUID id, String templateName,
+                                                     Map<String, String> placeholders) {
+        if (id == null || SECURITY_TEMPLATES.contains(templateName)) {
+            return placeholders;
+        }
+        Map<String, String> copy = new java.util.HashMap<>(placeholders == null ? Map.of() : placeholders);
+        copy.put("preferencesUrl", preferenceLinks.link(owner, id));
+        return copy;
+    }
+
+    private static final Set<String> SECURITY_TEMPLATES = Set.of("otp", "password-changed", "agent-password-reset", "login-alert");
 }

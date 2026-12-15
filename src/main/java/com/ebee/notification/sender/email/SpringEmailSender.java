@@ -50,6 +50,11 @@ public class SpringEmailSender implements EmailSender {
                 helper.setBcc(request.getBcc().toArray(new String[0]));
             }
 
+            if (StringUtils.hasText(request.getListUnsubscribe())) {
+                message.addHeader("List-Unsubscribe", "<" + request.getListUnsubscribe() + ">");
+                message.addHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+            }
+
             mailSender.send(message);
 
             log.info("Email sent successfully to: {}", request.getTo());

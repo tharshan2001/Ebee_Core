@@ -46,6 +46,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 // Only the public application form is skipped. Listing and deleting need the admin token parsed.
                 || ("POST".equals(request.getMethod()) && path.equals("/api/agent-applications"))
                 || path.startsWith("/api/whatsapp/webhook")
+                || path.startsWith("/api/preferences/")
                 || path.startsWith("/api/shop/")
                 || path.startsWith("/ws")
                 || path.startsWith("/raw-ws")

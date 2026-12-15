@@ -29,7 +29,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -94,6 +97,31 @@ public class InboxService {
             throw new ResourceNotFoundException("Mail not found");
         }
         return found;
+    }
+
+    /** The first words of each mail, by uid, for the list to fill in after it has loaded. Mail outside this box is left out. */
+    public Map<Long, String> previews(Mailbox box, List<Long> uids) {
+        if (uids.isEmpty() || uids.size() > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("Ask for between 1 and " + MAX_PAGE_SIZE + " mails at a time");
+        }
+        return mailbox.inFolderOr(folderName(box), Folder.READ_ONLY, Map.<Long, String>of(), folder -> {
+            UIDFolder uidFolder = (UIDFolder) folder;
+            Message[] found = uidFolder.getMessagesByUID(uids.stream().mapToLong(Long::longValue).toArray());
+            Message[] messages = Arrays.stream(found).filter(Objects::nonNull).toArray(Message[]::new);
+            FetchProfile profile = new FetchProfile();
+            profile.add(FetchProfile.Item.ENVELOPE);
+            profile.add(FetchProfile.Item.CONTENT_INFO);
+            profile.add(UIDFolder.FetchProfileItem.UID);
+            folder.fetch(messages, profile);
+            SearchTerm scope = scope(box);
+            Map<Long, String> previews = new LinkedHashMap<>();
+            for (Message message : messages) {
+                if (message.match(scope)) {
+                    previews.put(uidFolder.getUID(message), MailPreview.of(message));
+                }
+            }
+            return previews;
+        });
     }
 
     private String folderName(Mailbox box) {

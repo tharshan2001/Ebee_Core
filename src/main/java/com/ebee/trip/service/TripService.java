@@ -65,6 +65,7 @@ public class TripService {
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
     private final TripNotices tripNotices;
+    private final DeliveryArrangedNotice deliveryArranged;
     private final DeliveryStateTransition deliveryStateTransition;
     private final DeliveryService deliveryService;
     private final TripOrderLifecycle tripOrderLifecycle;
@@ -361,6 +362,7 @@ public class TripService {
                 order.setTrip(trip);
                 order.setDeliveryAssignedTo(trip.getDriver().getUser());
                 orderRepository.save(order);
+                deliveryArranged.send(order);
                 if (trip.getStatus() == TripStatus.IN_PROGRESS) {
                     assignOnRunningTrip(order);
                 }

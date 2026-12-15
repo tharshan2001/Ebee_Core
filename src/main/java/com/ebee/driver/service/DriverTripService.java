@@ -76,6 +76,7 @@ public class DriverTripService {
     private final StoragePort storagePort;
     private final ApplicationEventPublisher eventPublisher;
     private final TripRepository tripRepository;
+    private final com.ebee.trip.service.DeliveryArrangedNotice deliveryArranged;
     private final TripMapper tripMapper;
     private final TripOrderLifecycle tripOrderLifecycle;
     private final DriverContext driverContext;
@@ -190,6 +191,7 @@ public class DriverTripService {
                 order.setTrip(trip);
                 order.setDeliveryAssignedTo(driver.getUser());
                 orderRepository.save(order);
+                deliveryArranged.send(order);
                 if (trip.getStatus() == TripStatus.IN_PROGRESS) {
                     assignOnRunningTrip(order);
                 }

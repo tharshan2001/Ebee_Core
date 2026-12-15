@@ -83,7 +83,6 @@ public class DriverService {
         Map<String, String> p = new HashMap<>();
         p.put("firstName", savedUser.getFirstName());
         p.put("email", savedUser.getEmail());
-        p.put("password", generatedPassword);
         notificationPort.notifyUser(savedUser, subject, "driver-welcome", p, Set.of());
         auditLogService.record(AuditAction.DRIVER_CREATE, "Driver", savedDriver.getId(),
                 "Driver " + savedUser.getFirstName() + " " + savedUser.getLastName()

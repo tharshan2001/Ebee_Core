@@ -50,9 +50,9 @@ public class OtpService {
             notificationPort.sendEmail(EmailRequest.builder()
                     .to(email)
                     .subject(subject)
-                    .body("Your OTP for " + purpose + " is: " + otp + "\n\n"
-                            + "This code expires in 5 minutes.\n\n"
-                            + "If you did not request this, please ignore this email.")
+                    .body("Your Ebee code for " + purpose + " is " + otp + "\n\n"
+                            + "It works for 5 minutes. Never share it with anyone; Ebee will never ask for it.\n\n"
+                            + "If you did not ask for this, ignore this email.")
                     .html(false)
                     .build());
         }

@@ -78,7 +78,6 @@ public class UserService {
             Map<String, String> p = new HashMap<>();
             p.put("firstName", user.getFirstName());
             p.put("email", user.getEmail());
-            p.put("password", rawPassword);
             notificationPort.notifyUser(user, subject, "user-welcome", p, Set.of());
         } catch (Exception e) {
             log.warn("Failed to send welcome notification to {}: {}", user.getEmail(), e.getMessage());

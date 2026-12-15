@@ -121,7 +121,7 @@ public class AgentServiceImpl implements AgentService {
                 "Agent " + savedAgent.getAgentCode() + " (" + savedAgent.getUser().getEmail() + ") created");
 
         log.info("Agent created: {}", savedUser.getEmail());
-        sendWelcomeNotification(request.getFirstName(), request.getLastName(), agentCode, savedAgent, generatedPassword);
+        sendWelcomeNotification(request.getFirstName(), request.getLastName(), agentCode, savedAgent);
 
         return AgentWithCredentialsResponse.builder()
                 .agentId(savedAgent.getId())
@@ -482,7 +482,7 @@ public class AgentServiceImpl implements AgentService {
     }
 
     private void sendWelcomeNotification(String firstName, String lastName, String agentCode,
-                                          Agent agent, String rawPassword) {
+                                          Agent agent) {
         try {
             String subject = "Welcome to Ebee!";
             Map<String, String> p = new HashMap<>();
@@ -490,7 +490,6 @@ public class AgentServiceImpl implements AgentService {
             p.put("lastName", lastName);
             p.put("agentCode", agentCode);
             p.put("email", agent.getUser().getEmail());
-            p.put("password", rawPassword);
             notificationPort.notifyAgent(agent, subject, "agent-welcome", p, Set.of());
             String alertMsg = "Dear %s %s, welcome to Ebee! Agent code: %s".formatted(firstName, lastName, agentCode);
             notificationPort.createInternalAlert(agent.getUser(), subject, alertMsg,

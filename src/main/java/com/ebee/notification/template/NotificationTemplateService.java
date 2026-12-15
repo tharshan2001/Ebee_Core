@@ -10,6 +10,7 @@ import org.springframework.web.util.HtmlUtils;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.regex.Pattern;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +22,8 @@ public class NotificationTemplateService {
 
     private static final String TEMPLATE_PREFIX = "classpath:templates/notification/";
     private static final Set<String> SAFE_UNESCAPED_KEYS = Set.of("link", "buttonText");
+
+    private static final Pattern UNFILLED = Pattern.compile("\\{\\{[A-Za-z0-9_.]+}}");
 
     private final ResourceLoader resourceLoader;
     private final Map<String, String> cache = new ConcurrentHashMap<>();
@@ -45,7 +48,7 @@ public class NotificationTemplateService {
             // NOTE: String.replace is used for simplicity. For high-throughput template rendering, consider a proper template engine.
             resolved = resolved.replace("{{" + entry.getKey() + "}}", safe);
         }
-        return resolved;
+        return blankUnfilled(templateName, resolved);
     }
 
     /**
@@ -88,7 +91,14 @@ public class NotificationTemplateService {
             // NOTE: String.replace is used for simplicity. For high-throughput template rendering, consider a proper template engine.
             resolved = resolved.replace("{{" + entry.getKey() + "}}", value);
         }
-        return resolved;
+        return blankUnfilled(templateName, resolved);
+    }
+
+    /** A value that was never supplied must not reach a customer as a raw {{name}}. */
+    private static String blankUnfilled(String templateName, String text) {
+        if (!UNFILLED.matcher(text).find()) return text;
+        log.warn("Template {} had unfilled placeholders; blanked", templateName);
+        return UNFILLED.matcher(text).replaceAll("");
     }
 
     /**

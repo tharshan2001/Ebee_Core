@@ -150,22 +150,6 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
-    private void sendLogoutAlert(User user) {
-        if (!Boolean.TRUE.equals(user.getLoginAlertsEnabled())) {
-            return;
-        }
-
-        try {
-            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy\nHH:mm"));
-            String subject = "Logged out of Ebee";
-            notificationPort.notifyUser(user, subject, "logout-alert",
-                    Map.of("firstName", user.getFirstName(), "logoutTime", time, "email", user.getEmail()),
-                    Set.of());
-        } catch (Exception e) {
-            log.warn("Failed to send logout alert to {}: {}", user.getEmail(), e.getMessage(), e);
-        }
-    }
-
     private void sendPasswordChangedAlert(User user) {
         try {
             String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy\nHH:mm"));
@@ -278,7 +262,6 @@ public class AuthServiceImpl implements AuthService {
         user.setRefreshTokenHash(null);
         userRepository.save(user);
         agentRepository.clearFcmTokenOfUser(user.getId());
-        sendLogoutAlert(user);
         auditLogService.record(AuditAction.LOGOUT, "User", user.getId(),
                 "User " + user.getEmail() + " logged out");
     }

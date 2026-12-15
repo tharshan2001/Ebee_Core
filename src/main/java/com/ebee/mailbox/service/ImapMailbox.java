@@ -52,10 +52,21 @@ public class ImapMailbox {
     }
 
     public <T> T inFolder(String name, int mode, FolderWork<T> work) {
+        return inFolderOr(name, mode, null, work);
+    }
+
+    /** Like {@link #inFolder}, but gives {@code whenMissing} if the folder does not exist yet. */
+    public <T> T inFolderOr(String name, int mode, T whenMissing, FolderWork<T> work) {
         return withStore(store -> {
-            try (Folder folder = store.getFolder(name)) {
-                folder.open(mode);
+            Folder folder = store.getFolder(name);
+            if (!folder.exists()) {
+                return whenMissing;
+            }
+            folder.open(mode);
+            try {
                 return work.apply(folder);
+            } finally {
+                folder.close();
             }
         });
     }

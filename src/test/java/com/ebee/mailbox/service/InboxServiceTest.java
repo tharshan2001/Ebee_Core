@@ -45,7 +45,7 @@ class InboxServiceTest {
 
     private InboxService service(String password) {
         return new InboxService(new ImapMailbox(new InboxProperties("127.0.0.1", mail.getImap().getPort(), false, LOGIN,
-                password, "info@ebee.lk", "Sent Mail")));
+                password, "info@ebee.lk", "Sent Mail", "System", 30)));
     }
 
     private MimeMessage draft(String to, String subject) throws MessagingException {
@@ -141,7 +141,7 @@ class InboxServiceTest {
 
     @Test
     void withoutALogin_saysItIsNotSetUp() {
-        InboxService unset = new InboxService(new ImapMailbox(new InboxProperties("127.0.0.1", 1, false, "", "", "info@ebee.lk", null)));
+        InboxService unset = new InboxService(new ImapMailbox(new InboxProperties("127.0.0.1", 1, false, "", "", "info@ebee.lk", null, null, 0)));
 
         assertThatThrownBy(() -> unset.list(Mailbox.INBOX, 0, 10, false))
                 .isInstanceOf(IllegalStateException.class)

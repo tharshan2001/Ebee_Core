@@ -94,11 +94,11 @@ class TemplateRenderTest {
         for (String name : names("-email.html")) {
             Matcher m = banner.matcher(Files.readString(DIR.resolve(name + "-email.html")));
             if (m.find()) {
-                assertThat(Path.of("assets/mail/banner-" + m.group(1) + ".jpg")).as(name).exists();
-                assertThat(Path.of("assets/mail/banner-" + m.group(1) + "-dark.jpg")).as(name).exists();
+                assertThat(Path.of("src/main/resources/mail-assets/banner-" + m.group(1) + ".jpg")).as(name).exists();
+                assertThat(Path.of("src/main/resources/mail-assets/banner-" + m.group(1) + "-dark.jpg")).as(name).exists();
             }
         }
-        assertThat(Path.of("assets/mail/logo.jpg")).exists();
-        assertThat(Path.of("assets/mail/logo-on-dark.jpg")).exists();
+        assertThat(Path.of("src/main/resources/mail-assets/logo.jpg")).exists();
+        assertThat(Path.of("src/main/resources/mail-assets/logo-on-dark.jpg")).exists();
     }
 }

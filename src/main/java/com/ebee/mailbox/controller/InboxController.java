@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/inbox")
 @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
@@ -42,6 +45,13 @@ public class InboxController {
             @RequestParam(defaultValue = "false") boolean unread) {
         return ResponseEntity.ok(ApiResponse.success("Mail retrieved",
                 inboxService.list(Mailbox.parse(box), page, size, unread)));
+    }
+
+    /** The first words of each listed mail, asked for after the list has loaded so the list itself stays quick. */
+    @GetMapping("/previews")
+    public ResponseEntity<ApiResponse<Map<Long, String>>> previews(
+            @RequestParam(defaultValue = "inbox") String box, @RequestParam List<Long> uids) {
+        return ResponseEntity.ok(ApiResponse.success("Previews retrieved", inboxService.previews(Mailbox.parse(box), uids)));
     }
 
     @GetMapping("/{uid}")

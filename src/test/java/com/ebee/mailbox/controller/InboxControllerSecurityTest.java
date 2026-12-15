@@ -58,6 +58,7 @@ class InboxControllerSecurityTest {
         mockMvc.perform(get("/api/inbox")).andExpect(status().isOk());
         mockMvc.perform(get("/api/inbox/1")).andExpect(status().isOk());
         mockMvc.perform(get("/api/inbox?box=sent")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/inbox/previews?uids=1,2")).andExpect(status().isOk());
         mockMvc.perform(post("/api/inbox/send").contentType(MediaType.APPLICATION_JSON).content(SEND))
                 .andExpect(status().isOk());
     }
@@ -67,6 +68,7 @@ class InboxControllerSecurityTest {
     void agent_cannotReadTheInbox() throws Exception {
         mockMvc.perform(get("/api/inbox")).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/inbox/1")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/inbox/previews?uids=1")).andExpect(status().isForbidden());
         mockMvc.perform(post("/api/inbox/send").contentType(MediaType.APPLICATION_JSON).content(SEND))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(inboxService, outboxService);

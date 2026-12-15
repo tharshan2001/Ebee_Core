@@ -16,7 +16,7 @@ class MessageSafetyTest {
 
     private static final Path TEMPLATES = Path.of("src/main/resources/templates/notification");
 
-    private final NotificationTemplateService service = new NotificationTemplateService(new DefaultResourceLoader());
+    private final NotificationTemplateService service = new NotificationTemplateService(new DefaultResourceLoader(), new com.ebee.notification.config.NotificationProperties());
 
     private static List<Path> templates() throws IOException {
         try (Stream<Path> files = Files.list(TEMPLATES)) {

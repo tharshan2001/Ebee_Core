@@ -37,10 +37,6 @@ public class NotificationTemplateService {
         this.mail = properties.getMail();
     }
 
-    public NotificationTemplateService(ResourceLoader resourceLoader) {
-        this(resourceLoader, new NotificationProperties());
-    }
-
     /**
      * Resolve a template by replacing every {@code {{key}}} with the
      * corresponding entry from {@code placeholders}. Substitution values

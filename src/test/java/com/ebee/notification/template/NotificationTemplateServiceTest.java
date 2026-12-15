@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class NotificationTemplateServiceTest {
 
-    private final NotificationTemplateService service = new NotificationTemplateService(new DefaultResourceLoader());
+    private final NotificationTemplateService service = new NotificationTemplateService(new DefaultResourceLoader(), new com.ebee.notification.config.NotificationProperties());
 
     @Test
     void resolve_escapesHtmlInUserValue() {

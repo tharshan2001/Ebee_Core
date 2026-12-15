@@ -38,7 +38,7 @@ class TemplateRenderTest {
     private static final java.util.Set<String> SHARED = java.util.Set.of(
             "supportEmail", "supportPhone", "assetsUrl", "shopUrl", "agentUrl", "signInUrl", "address", "year");
 
-    private final NotificationTemplateService service = new NotificationTemplateService(new DefaultResourceLoader());
+    private final NotificationTemplateService service = new NotificationTemplateService(new DefaultResourceLoader(), new com.ebee.notification.config.NotificationProperties());
 
     private static List<String> names(String suffix) throws IOException {
         try (Stream<Path> files = Files.list(DIR)) {

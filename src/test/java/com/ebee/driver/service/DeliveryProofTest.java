@@ -1,5 +1,15 @@
 package com.ebee.driver.service;
 
+import com.ebee.audit.service.AuditLogService;
+import com.ebee.commission.service.CommissionLifecycleService;
+import com.ebee.common.security.SecurityService;
+import com.ebee.delivery.service.DeliveryService;
+import com.ebee.delivery.service.DeliveryStateTransition;
+import com.ebee.common.dto.GeoPoint;
+import com.ebee.customer.entity.LocationSource;
+import com.ebee.customer.entity.Address;
+import com.ebee.customer.entity.Customer;
+import org.springframework.context.ApplicationEventPublisher;
 import com.ebee.common.port.StoragePort;
 import com.ebee.delivery.enums.DeliveryStatus;
 import com.ebee.driver.dto.DriverDeliveryStatusRequest;
@@ -35,6 +45,12 @@ class DeliveryProofTest {
     @Mock private OrderRepository orderRepository;
     @Mock private DriverContext driverContext;
     @Mock private StoragePort storagePort;
+    @Mock private DeliveryStateTransition deliveryStateTransition;
+    @Mock private SecurityService securityService;
+    @Mock private CommissionLifecycleService commissionLifecycleService;
+    @Mock private AuditLogService auditLogService;
+    @Mock private DeliveryService deliveryService;
+    @Mock private ApplicationEventPublisher eventPublisher;
     @InjectMocks private DriverDeliveryService service;
 
     private final UUID orderId = UUID.randomUUID();
@@ -50,7 +66,7 @@ class DeliveryProofTest {
     @Test
     void completion_withoutBothFiles_isRefused_andNothingIsUploadedOrSaved() {
         for (MultipartFile[] pair : new MultipartFile[][] {{null, null}, {file, null}, {null, file}, {file, empty}, {empty, file}}) {
-            assertThatThrownBy(() -> service.completeDelivery(orderId, pair[0], pair[1], "note"))
+            assertThatThrownBy(() -> service.completeDelivery(orderId, pair[0], pair[1], "note", null))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("photo and the customer's signature");
         }
@@ -68,5 +84,41 @@ class DeliveryProofTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("photo and the customer's signature");
         verify(orderRepository, never()).save(any());
+    }
+
+    @Test
+    void completing_keepsWhereItWasHandedOver_andPinsAnAddressThatHadNoPin() {
+        Customer customer = customerAt(null, null);
+
+        service.completeDelivery(orderId, file, file, null, new GeoPoint(8.75, 80.50, 20));
+
+        assertThat(order.getDeliveredLatitude()).isEqualTo(8.75);
+        assertThat(order.getDeliveredAccuracy()).isEqualTo(20);
+        assertThat(customer.getAddress().getLatitude()).isEqualTo(8.75);
+        assertThat(customer.getAddress().getLocationAccuracy()).isEqualTo(20);
+        assertThat(customer.getAddress().getLocationSource()).isEqualTo(LocationSource.DRIVER);
+        assertThat(customer.getAddress().getLocatedAt()).isNotNull();
+    }
+
+    @Test
+    void completing_leavesAnExistingPin_andARoughReadingPinsNothing() {
+        Customer pinned = customerAt(9.66, 80.02);
+        service.completeDelivery(orderId, file, file, null, new GeoPoint(8.75, 80.50, 20));
+        assertThat(pinned.getAddress().getLatitude()).isEqualTo(9.66);
+
+        order.setDeliveryStatus(DeliveryStatus.IN_TRANSIT);
+        Customer unpinned = customerAt(null, null);
+        service.completeDelivery(orderId, file, file, null, new GeoPoint(8.75, 80.50, 900));
+        assertThat(order.getDeliveredAccuracy()).isEqualTo(900);
+        assertThat(unpinned.getAddress().getLatitude()).isNull();
+    }
+
+    private Customer customerAt(Double latitude, Double longitude) {
+        Customer customer = Customer.builder().firstName("Meena").lastName("Kumar")
+                .address(Address.builder().street("14 Temple Road").latitude(latitude).longitude(longitude).build())
+                .build();
+        order.setCustomer(customer);
+        when(orderRepository.save(order)).thenReturn(order);
+        return customer;
     }
 }

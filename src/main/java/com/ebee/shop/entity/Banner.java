@@ -1,13 +1,19 @@
 package com.ebee.shop.entity;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /** A promotion at the top of the shop's home page. */
@@ -40,6 +46,12 @@ public class Banner {
     @Column(name = "ends_at")
     private LocalDateTime endsAt;
 
+    /** The products it opens, when they were hand-picked. */
+    @ElementCollection
+    @CollectionTable(name = "shop_banner_products", joinColumns = @JoinColumn(name = "banner_id"))
+    @Column(name = "product_id", nullable = false)
+    private Set<UUID> productIds = new HashSet<>();
+
     public void set(String title, String link, int sortOrder, boolean active, LocalDateTime startsAt, LocalDateTime endsAt) {
         this.title = title;
         this.link = link;
@@ -47,6 +59,19 @@ public class Banner {
         this.active = active;
         this.startsAt = startsAt;
         this.endsAt = endsAt;
+    }
+
+    public void choose(Collection<UUID> chosen) {
+        productIds.clear();
+        productIds.addAll(chosen);
+    }
+
+    public void setLink(String link) {
+        this.link = link;
+    }
+
+    public Set<UUID> getProductIds() {
+        return productIds;
     }
 
     public void setImageUrl(String imageUrl) {

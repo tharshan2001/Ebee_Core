@@ -1,5 +1,6 @@
 package com.ebee.order.entity;
 
+import com.ebee.customer.entity.LocationSource;
 import com.ebee.common.live.LiveFeed;
 import com.ebee.common.live.LiveFeedListener;
 import com.ebee.agent.entity.Agent;
@@ -134,6 +135,23 @@ public class Order implements LiveFeed {
 
     @Column(name = "delivered_at")
     private LocalDateTime deliveredAt;
+
+    /** Where this order is to go, if the customer or an earlier delivery pinned it. */
+    private Double deliveryLatitude;
+    private Double deliveryLongitude;
+    private Integer deliveryAccuracy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "delivery_location_source", length = 10)
+    private LocationSource deliveryLocationSource;
+
+    @Column(name = "delivery_located_at")
+    private LocalDateTime deliveryLocatedAt;
+
+    /** Where the driver was when they completed it. */
+    private Double deliveredLatitude;
+    private Double deliveredLongitude;
+    private Integer deliveredAccuracy;
 
     @Transient
     public String getDistrict() {

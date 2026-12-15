@@ -1,5 +1,7 @@
 package com.ebee.customer.controller;
 
+import com.ebee.customer.dto.CustomerLocationResponse;
+import com.ebee.customer.service.CustomerLocationService;
 import com.ebee.customer.dto.CustomerBalancePage;
 import com.ebee.accounting.dto.LedgerEntryResponse;
 import com.ebee.accounting.entity.CustomerLedger;
@@ -43,6 +45,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class CustomerController {
 
+    private final CustomerLocationService customerLocationService;
     private final CustomerService customerService;
 
     @PostMapping
@@ -75,6 +78,12 @@ public class CustomerController {
                     .body(ApiResponse.error(result.getMessage()));
         }
         return ResponseEntity.ok(ApiResponse.success("Customer retrieved successfully", result.getData()));
+    }
+
+    @GetMapping("/{id}/location")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<CustomerLocationResponse>> location(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success("Location retrieved", customerLocationService.of(id)));
     }
 
     @GetMapping("/phone/{phoneNumber}")

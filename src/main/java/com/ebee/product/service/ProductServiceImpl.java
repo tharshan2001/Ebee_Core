@@ -310,6 +310,7 @@ public class ProductServiceImpl implements ProductService {
         return toSearchResponse(productRepository.findShopProductIds(
                 search.search(), search.category(), search.offers(), search.brand(), search.minPrice(),
                 search.maxPrice(), search.sort(), java.time.LocalDateTime.now(),
+                search.banner(), com.ebee.product.dto.ShopSearch.ANY_BANNER,
                 org.springframework.data.domain.PageRequest.of(
                         PaginationUtils.safePage(page), PaginationUtils.safeSize(size))));
     }

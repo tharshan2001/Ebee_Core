@@ -1,5 +1,6 @@
 package com.ebee.driver.controller;
 
+import com.ebee.common.dto.GeoPoint;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
 import com.ebee.common.util.PaginationUtils;
@@ -84,8 +85,12 @@ public class DriverAppController {
             @PathVariable UUID orderId,
             @RequestParam(value = "photo", required = false) MultipartFile photo,
             @RequestParam(value = "signature", required = false) MultipartFile signature,
-            @RequestParam(value = "driverNotes", required = false) String driverNotes) {
-        DriverDeliveryResponse response = driverDeliveryService.completeDelivery(orderId, photo, signature, driverNotes);
+            @RequestParam(value = "driverNotes", required = false) String driverNotes,
+            @RequestParam(value = "latitude", required = false) Double latitude,
+            @RequestParam(value = "longitude", required = false) Double longitude,
+            @RequestParam(value = "accuracy", required = false) Double accuracy) {
+        DriverDeliveryResponse response = driverDeliveryService.completeDelivery(orderId, photo, signature, driverNotes,
+                GeoPoint.ifValid(latitude, longitude, accuracy));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Delivery completed successfully", response));
     }

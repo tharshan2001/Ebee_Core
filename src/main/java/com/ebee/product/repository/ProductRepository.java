@@ -106,7 +106,11 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             + "AND (:category = '' OR p.category = :category) "
             + "AND (:brand = '' OR p.brand = :brand) "
             + "AND " + SELLING_PRICE + " BETWEEN :minPrice AND :maxPrice "
-            + "AND (:offers = false OR " + ON_OFFER + ")";
+            + "AND (:offers = false OR " + ON_OFFER + ") "
+            // A banner's hand-picked products, only for as long as that banner is showing.
+            + "AND (:banner = :anyBanner OR p.id IN (SELECT picked FROM Banner b JOIN b.productIds picked "
+            + "WHERE b.id = :banner AND b.active = true AND (b.startsAt IS NULL OR b.startsAt <= :now) "
+            + "AND (b.endsAt IS NULL OR b.endsAt > :now)))";
 
     @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND " + ON_OFFER + " ORDER BY p.createdAt DESC")
     Page<UUID> findDealProductIds(@Param("now") java.time.LocalDateTime now, Pageable pageable);
@@ -127,6 +131,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
                                   @Param("minPrice") java.math.BigDecimal minPrice,
                                   @Param("maxPrice") java.math.BigDecimal maxPrice,
                                   @Param("sort") String sort, @Param("now") java.time.LocalDateTime now,
+                                  @Param("banner") UUID banner, @Param("anyBanner") UUID anyBanner,
                                   Pageable pageable);
 
     @Query("SELECT oi.product.id FROM OrderItem oi WHERE oi.order.status NOT IN ('CANCELLED', 'RETURNED') AND oi.product.isActive = true GROUP BY oi.product.id ORDER BY SUM(oi.quantity * oi.unitsPerSalesUnit) DESC")

@@ -4,6 +4,7 @@ import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
 import com.ebee.common.util.PaginationUtils;
 import com.ebee.common.util.SortableFields;
+import com.ebee.order.dto.OrderLocationResponse;
 import com.ebee.order.dto.OrderPreviewRequest;
 import com.ebee.order.dto.OrderPreviewResponse;
 import com.ebee.order.dto.OrderRequest;
@@ -15,6 +16,7 @@ import com.ebee.order.dto.ReturnOrderItemRequest;
 import com.ebee.order.dto.UseAdvanceRequest;
 import com.ebee.order.enums.OrderStatus;
 import com.ebee.order.enums.PaymentStatus;
+import com.ebee.order.service.OrderLocationService;
 import com.ebee.order.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +43,7 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderLocationService orderLocationService;
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
@@ -48,6 +51,12 @@ public class OrderController {
         OrderResponse response = orderService.createOrder(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Order created successfully", response));
+    }
+
+    @GetMapping("/{id}/location")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<OrderLocationResponse>> location(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success("Location retrieved", orderLocationService.of(id)));
     }
 
     @PostMapping("/preview")

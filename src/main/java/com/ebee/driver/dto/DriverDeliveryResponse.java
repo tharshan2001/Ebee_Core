@@ -27,6 +27,9 @@ public class DriverDeliveryResponse {
     private String customerDistrict;
     private String customerCountry;
     private String district;
+    /** Where to go, when it has been pinned. */
+    private Double latitude;
+    private Double longitude;
     private DeliveryStatus deliveryStatus;
     private OrderStatus orderStatus;
     private UUID driverId;

@@ -25,11 +25,16 @@ public final class ShopExtras {
                                 int sortOrder,
                                 Boolean active,
                                 LocalDateTime startsAt,
-                                LocalDateTime endsAt) {
+                                LocalDateTime endsAt,
+                                @Size(max = 100, message = "A banner can hold up to 100 products") List<UUID> productIds) {
     }
 
+    /** products is filled in for the office only; the shop asks for them by the banner's id. */
     public record BannerResponse(UUID id, String title, String imageUrl, String link, int sortOrder, boolean active,
-                                 LocalDateTime startsAt, LocalDateTime endsAt) {
+                                 LocalDateTime startsAt, LocalDateTime endsAt, List<BannerProduct> products) {
+    }
+
+    public record BannerProduct(UUID id, String name, String itemCode) {
     }
 
     public record ReviewRequest(@Min(1) @Max(5) int rating, @Size(max = 1000) String comment) {

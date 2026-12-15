@@ -50,7 +50,8 @@ public class InboxService {
 
     public Page<InboxSummary> list(Mailbox box, int page, int size, boolean unreadOnly) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
-        return mailbox.inFolder(folderName(box), Folder.READ_ONLY, folder -> {
+        // The sent and system folders are created by the first mail filed in them.
+        return mailbox.inFolderOr(folderName(box), Folder.READ_ONLY, Page.<InboxSummary>empty(pageable), folder -> {
             SearchTerm term = unreadOnly
                     ? new AndTerm(scope(box), new FlagTerm(new Flags(Flags.Flag.SEEN), false))
                     : scope(box);
@@ -79,7 +80,7 @@ public class InboxService {
     }
 
     public InboxMessage get(Mailbox box, long uid) {
-        return mailbox.inFolder(folderName(box), Folder.READ_ONLY, folder -> {
+        InboxMessage found = mailbox.inFolderOr(folderName(box), Folder.READ_ONLY, null, folder -> {
             Message message = ((UIDFolder) folder).getMessageByUID(uid);
             if (message == null || !message.match(scope(box))) {
                 throw new ResourceNotFoundException("Mail not found");
@@ -89,15 +90,23 @@ public class InboxService {
             return new InboxMessage(uid, name(from), email(from), recipients(message), message.getSubject(),
                     receivedAt(message), content.html(), content.text(), content.attachments());
         });
+        if (found == null) {
+            throw new ResourceNotFoundException("Mail not found");
+        }
+        return found;
     }
 
     private String folderName(Mailbox box) {
-        return box == Mailbox.SENT ? mailbox.properties().sentFolder() : "INBOX";
+        return switch (box) {
+            case SENT -> mailbox.properties().sentFolder();
+            case SYSTEM -> mailbox.properties().systemFolder();
+            case INBOX -> "INBOX";
+        };
     }
 
     private SearchTerm scope(Mailbox box) {
         String address = mailbox.properties().address();
-        return box == Mailbox.SENT
+        return box != Mailbox.INBOX
                 ? new FromStringTerm(address)
                 : new OrTerm(new RecipientStringTerm(Message.RecipientType.TO, address),
                         new RecipientStringTerm(Message.RecipientType.CC, address));

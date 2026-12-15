@@ -2,7 +2,6 @@ package com.ebee.mailbox.service;
 
 import com.ebee.mailbox.dto.SendMailRequest;
 import com.ebee.mailbox.dto.SendMailResult;
-import jakarta.mail.Flags;
 import jakarta.mail.Folder;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -29,10 +28,12 @@ public class OutboxService {
 
     private final JavaMailSender mailSender;
     private final ImapMailbox mailbox;
+    private final SentMailArchive archive;
 
-    public OutboxService(JavaMailSender mailSender, ImapMailbox mailbox) {
+    public OutboxService(JavaMailSender mailSender, ImapMailbox mailbox, SentMailArchive archive) {
         this.mailSender = mailSender;
         this.mailbox = mailbox;
+        this.archive = archive;
     }
 
     public SendMailResult send(SendMailRequest request) {
@@ -60,7 +61,7 @@ public class OutboxService {
             log.warn("Could not send mail: {}", e.getMessage());
             throw new IllegalStateException("Couldn't send the mail. Check the address and try again.");
         }
-        return new SendMailResult(saveCopy(message));
+        return new SendMailResult(archive.saveSent(message));
     }
 
     private static InternetAddress[] recipients(String list) {
@@ -94,26 +95,6 @@ public class OutboxService {
         if (ids != null) {
             message.setHeader("In-Reply-To", ids[0]);
             message.setHeader("References", ids[1] == null ? ids[0] : ids[1] + " " + ids[0]);
-        }
-    }
-
-    /** The mail has already gone out, so a failure here is reported, not thrown. */
-    private boolean saveCopy(MimeMessage message) {
-        try {
-            return mailbox.withStore(store -> {
-                try (Folder folder = store.getFolder(mailbox.properties().sentFolder())) {
-                    if (!folder.exists()) {
-                        folder.create(Folder.HOLDS_MESSAGES);
-                    }
-                    folder.open(Folder.READ_WRITE);
-                    message.setFlag(Flags.Flag.SEEN, true);
-                    folder.appendMessages(new Message[] {message});
-                    return true;
-                }
-            });
-        } catch (RuntimeException e) {
-            log.warn("Mail was sent but its copy was not saved: {}", e.getMessage());
-            return false;
         }
     }
 }

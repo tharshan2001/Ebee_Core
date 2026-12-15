@@ -14,3 +14,4 @@ related: page-messaging, page-calendar
 5. Open the sent message to check **SMS Delivered** and **Email Delivered**.
 6. To read mail sent to info@ebee.lk, open **Inbox** in the side menu, then **All** or **Unread**, and click a mail. Press **Reply** to answer it.
 7. To write a new mail from info@ebee.lk, press **New mail** on the Inbox or Outbox page. Mail you have sent is under **Sent mail** in the **Outbox** group.
+8. Mail the system sends by itself (order updates, welcome mail) is under **System mail** in the **Outbox** group. It is kept for 30 days. Mail with sign-in codes is never kept.

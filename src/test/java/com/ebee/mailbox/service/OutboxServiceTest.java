@@ -42,14 +42,15 @@ class OutboxServiceTest {
 
     private ImapMailbox imap(String password) {
         return new ImapMailbox(new InboxProperties("127.0.0.1", mail.getImap().getPort(), false, LOGIN, password,
-                "info@ebee.lk", "Sent Mail"));
+                "info@ebee.lk", "Sent Mail", "System", 30));
     }
 
     private OutboxService outbox(String password) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost("127.0.0.1");
         sender.setPort(mail.getSmtp().getPort());
-        return new OutboxService(sender, imap(password));
+        ImapMailbox imap = imap(password);
+        return new OutboxService(sender, imap, new SentMailArchive(imap));
     }
 
     private static SendMailRequest request(String to, String subject, Long replyTo) {

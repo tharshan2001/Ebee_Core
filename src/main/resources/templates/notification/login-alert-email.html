@@ -1,35 +1,5 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f4; }
-        .container { max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 8px; overflow: hidden; }
-        .header { background: #1a73e8; padding: 20px; text-align: center; }
-        .header h1 { color: #ffffff; margin: 0; font-size: 24px; }
-        .content { padding: 30px; }
-        .alert-box { background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px; padding: 16px; margin: 16px 0; }
-        .footer { padding: 20px; text-align: center; color: #666; font-size: 12px; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <h1>New Login Detected</h1>
-        </div>
-        <div class="content">
-            <p>Hi {{firstName}}!</p>
-            <p>A new login was detected on your Ebee account.</p>
-            <div class="alert-box">
-                <p><strong>Time:</strong> {{loginTime}}</p>
-                <p><strong>Account:</strong> {{email}}</p>
-            </div>
-            <p>If this was you, no action is needed.</p>
-            <p>If you did not perform this login, please change your password immediately.</p>
-        </div>
-        <div class="footer">
-            <p>Ebee - Kismet Plus</p>
-        </div>
-    </div>
-</body>
-</html>
+<!--title:Was this you?-->
+<!--preview:A new sign-in to your account.-->
+<h1 class="tx" style="margin:0 0 8px;font-size:22px;line-height:28px;font-weight:700;color:#1C1C1E;">Was this you, {{firstName}}?</h1>
+<p class="tx" style="margin:0 0 12px;font-size:15px;line-height:23px;color:#1C1C1E;">A new sign-in to your account on {{loginTime}}.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 6px;"><tr><td align="center" class="btn-d" bgcolor="#1C1C1E" style="border-radius:24px;"><a href="{{signInUrl}}" class="btn-d" style="display:block;padding:14px 26px;font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:24px;">Change my password</a></td></tr></table>

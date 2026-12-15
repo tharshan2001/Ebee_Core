@@ -1,6 +1,6 @@
 package com.ebee.notification.template;
 
-import lombok.RequiredArgsConstructor;
+import com.ebee.notification.config.NotificationProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
@@ -17,7 +17,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class NotificationTemplateService {
 
     private static final String TEMPLATE_PREFIX = "classpath:templates/notification/";
@@ -25,8 +24,21 @@ public class NotificationTemplateService {
 
     private static final Pattern UNFILLED = Pattern.compile("\\{\\{[A-Za-z0-9_.]+}}");
 
+    private static final Pattern TITLE = Pattern.compile("<!--title:(.*?)-->", Pattern.DOTALL);
+    private static final Pattern PREVIEW = Pattern.compile("<!--preview:(.*?)-->", Pattern.DOTALL);
+
     private final ResourceLoader resourceLoader;
+    private final NotificationProperties.Mail mail;
     private final Map<String, String> cache = new ConcurrentHashMap<>();
+
+    public NotificationTemplateService(ResourceLoader resourceLoader, NotificationProperties properties) {
+        this.resourceLoader = resourceLoader;
+        this.mail = properties.getMail();
+    }
+
+    public NotificationTemplateService(ResourceLoader resourceLoader) {
+        this(resourceLoader, new NotificationProperties());
+    }
 
     /**
      * Resolve a template by replacing every {@code {{key}}} with the
@@ -80,10 +92,13 @@ public class NotificationTemplateService {
         }
 
         String resolved = content;
-        for (Map.Entry<String, String> entry : placeholders.entrySet()) {
+        Map<String, String> all = new java.util.HashMap<>(sharedValues());
+        all.putAll(placeholders);
+        for (Map.Entry<String, String> entry : all.entrySet()) {
             if (entry.getValue() == null) continue;
             String value;
-            if (channel == NotificationChannel.EMAIL && !SAFE_UNESCAPED_KEYS.contains(entry.getKey())) {
+            if (channel == NotificationChannel.EMAIL && !SAFE_UNESCAPED_KEYS.contains(entry.getKey()) && !unescapedKeys.contains(entry.getKey())
+                    && !SHARED_KEYS.contains(entry.getKey())) {
                 value = HtmlUtils.htmlEscape(entry.getValue());
             } else {
                 value = entry.getValue();
@@ -91,7 +106,49 @@ public class NotificationTemplateService {
             // NOTE: String.replace is used for simplicity. For high-throughput template rendering, consider a proper template engine.
             resolved = resolved.replace("{{" + entry.getKey() + "}}", value);
         }
+        if (channel == NotificationChannel.EMAIL && !resolved.contains("<html")) {
+            resolved = wrap(resolved);
+        }
         return blankUnfilled(templateName, resolved);
+    }
+
+    private static final Set<String> SHARED_KEYS = Set.of("supportEmail", "supportPhone", "supportLine",
+            "assetsUrl", "shopUrl", "agentUrl", "signInUrl", "address", "year");
+
+    private Map<String, String> sharedValues() {
+        Map<String, String> v = new java.util.HashMap<>();
+        v.put("supportEmail", mail.getSupportEmail());
+        String phone = mail.getSupportPhone();
+        v.put("supportPhone", phone == null ? "" : phone);
+        v.put("assetsUrl", mail.getAssetsBaseUrl());
+        v.put("shopUrl", mail.getShopUrl());
+        v.put("agentUrl", mail.getAgentUrl());
+        v.put("signInUrl", mail.getSignInUrl());
+        v.put("address", mail.getAddress());
+        v.put("year", String.valueOf(java.time.Year.now().getValue()));
+        return v;
+    }
+
+    /** Puts a short email body into the shared layout (logo, footer, dark mode). */
+    private String wrap(String fragment) {
+        String layout = loadWithCache("email-layout.html");
+        if (layout.isEmpty()) return fragment;
+        String title = first(TITLE, fragment);
+        String preview = first(PREVIEW, fragment);
+        String body = TITLE.matcher(PREVIEW.matcher(fragment).replaceAll("")).replaceAll("");
+        String out = layout.replace("{{content}}", body)
+                .replace("{{preheader}}", preview)
+                .replace("{{pageTitle}}", title);
+        for (Map.Entry<String, String> e : sharedValues().entrySet()) {
+            out = out.replace("{{" + e.getKey() + "}}", e.getValue());
+        }
+        String phone = mail.getSupportPhone();
+        return out.replace("{{supportLine}}", phone == null || phone.isBlank() ? "" : " &nbsp;&middot;&nbsp; " + phone);
+    }
+
+    private static String first(Pattern p, String text) {
+        var m = p.matcher(text);
+        return m.find() ? m.group(1).trim() : "";
     }
 
     /** A value that was never supplied must not reach a customer as a raw {{name}}. */

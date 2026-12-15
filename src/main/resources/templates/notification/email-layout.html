@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{pageTitle}}</title>
+<style>
+  body { margin:0; padding:0; background:#F2F3F5; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; }
+  .dk { display:none; max-height:0; overflow:hidden; }
+  .discount-breakdown { background:#F6F6F8; border-radius:8px; padding:4px 14px; margin:8px 0; font-size:14px; color:#17703c; }
+  .commission-box { background:#F6F6F8; border-radius:8px; padding:4px 14px; margin:8px 0; font-size:14px; }
+  .savings { color:#17703c; }
+  @media (max-width:480px) { .pad { padding-left:22px !important; padding-right:22px !important; } }
+  @media (prefers-color-scheme: dark) {
+    body, .bg { background:#0f0f11 !important; }
+    .wrap { background:#1d1d20 !important; }
+    .tx { color:#ececee !important; }
+    .mut, .ft, .ft a { color:#b4b4bb !important; }
+    .cd { background:#28282c !important; border-color:#38383d !important; }
+    .band { background:#2b2713 !important; }
+    .btn, .btn a { background:#FFC107 !important; color:#1C1C1E !important; }
+    .btn-d, .btn-d a { background:#ececee !important; color:#1C1C1E !important; }
+    .lt { display:none !important; }
+    .dk { display:block !important; max-height:none !important; overflow:visible !important; }
+  }
+</style>
+</head>
+<body>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{{preheader}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bg" bgcolor="#F2F3F5"><tr><td align="center" style="padding:16px 8px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="wrap" bgcolor="#ffffff" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+    <tr><td class="pad" style="padding:20px 28px 0;">
+      <img class="lt" src="{{assetsUrl}}/logo.png" alt="eBee.lk" height="30" style="display:block;height:30px;border:0;">
+      <img class="dk" src="{{assetsUrl}}/logo-on-dark.png" alt="eBee.lk" height="30" style="height:30px;border:0;">
+    </td></tr>
+    <tr><td class="band pad" bgcolor="#FFEFB8" style="background:#FFEFB8;height:8px;line-height:8px;font-size:0;margin-top:14px;">&nbsp;</td></tr>
+    <tr><td class="pad" style="padding:22px 28px 8px;">
+{{content}}
+    </td></tr>
+    <tr><td class="pad ft" style="border-top:1px solid #e6e7eb;padding:14px 28px 18px;text-align:center;font-size:12.5px;line-height:20px;color:#5f5f66;">
+      Need help? <a href="mailto:{{supportEmail}}" style="color:#5f5f66;">{{supportEmail}}</a>{{supportLine}}<br>
+      {{address}} &copy; {{year}}
+    </td></tr>
+  </table>
+</td></tr></table>
+</body>
+</html>

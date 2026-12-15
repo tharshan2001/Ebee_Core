@@ -140,7 +140,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         try {
-            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy\nHH:mm"));
+            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM d, h:mm a"));
             String subject = "New login to Ebee";
             notificationPort.notifyUser(user, subject, "login-alert",
                     Map.of("firstName", user.getFirstName(), "loginTime", time, "email", user.getEmail()),
@@ -152,7 +152,7 @@ public class AuthServiceImpl implements AuthService {
 
     private void sendPasswordChangedAlert(User user) {
         try {
-            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy\nHH:mm"));
+            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM d, h:mm a"));
             String subject = "Password changed";
             notificationPort.notifyUser(user, subject, "password-changed",
                     Map.of("firstName", user.getFirstName(), "changeTime", time, "email", user.getEmail()),

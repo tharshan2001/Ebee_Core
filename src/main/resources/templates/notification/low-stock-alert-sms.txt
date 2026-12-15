@@ -1,4 +1,1 @@
-Low Stock Alert
-{{productName}} is below reorder level.
-
-Stock: {{currentQty}} | Reorder at: {{reorderLevel}}
+{{productName}} is running low: {{currentQty}} left.

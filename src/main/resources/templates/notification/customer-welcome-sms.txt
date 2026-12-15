@@ -1,4 +1,1 @@
-Hi {{firstName}}!
-Welcome to Ebee!
-
-{{addressBlockTxt}}
+Welcome to Ebee, {{firstName}}. Shop at buy.ebee.lk

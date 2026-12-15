@@ -1,4 +1,1 @@
-Hi {{agentName}}!
-Commission for {{orderNumber}}: {{statusLabel}}.
-
-{{statusMessage}}
+Commission {{statusLabel}}: LKR {{commissionAmount}} on {{orderNumber}}.

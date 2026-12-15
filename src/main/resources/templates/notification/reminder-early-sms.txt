@@ -1,5 +1,1 @@
-Ebee: Reminder
-
-"{{title}}" {{reminderTimeSuffix}}
-
-Priority: {{priority}}
+Coming up: {{title}}{{reminderTimeSuffix}}

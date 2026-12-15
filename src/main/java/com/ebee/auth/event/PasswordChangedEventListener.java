@@ -24,7 +24,7 @@ public class PasswordChangedEventListener {
     public void onPasswordChanged(PasswordChangedEvent event) {
         User user = event.getUser();
         try {
-            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy\nHH:mm"));
+            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM d, h:mm a"));
             notificationPort.notifyUser(user, "Your password was changed", "password-changed",
                     Map.of("firstName", user.getFirstName(), "changeTime", time, "email", user.getEmail()),
                     Set.of());

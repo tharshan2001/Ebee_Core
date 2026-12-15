@@ -1,2 +1,1 @@
-Hi {{firstName}}!
-Order {{orderNumber}}: {{statusLabel}}.
+Order {{orderNumber}} is {{statusLabel}}.

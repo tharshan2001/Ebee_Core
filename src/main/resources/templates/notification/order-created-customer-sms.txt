@@ -1,8 +1,1 @@
-Hi {{firstName}}!
-Order {{orderNumber}} placed!
-
-Items:
-{{itemSummary}}
-
-Total: LKR {{totalAmount}}
-{{savingsBlockTxt}}
+Order {{orderNumber}} placed. Total LKR {{totalAmount}}.

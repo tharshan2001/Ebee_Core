@@ -126,6 +126,14 @@ notification:
     auth-string: ${DIALOG_SMS_AUTH_STRING:}
     default-mask: ${DIALOG_SMS_MASK:EBEE}
     default-campaign: ${DIALOG_SMS_CAMPAIGN:Notification}
+  mail:
+    support-email: ${MAIL_SUPPORT_EMAIL:info@ebee.lk}
+    support-phone: ${MAIL_SUPPORT_PHONE:}
+    assets-base-url: ${MAIL_ASSETS_URL:https://ebee.lk/mail}
+    shop-url: ${MAIL_SHOP_URL:https://buy.ebee.lk}
+    agent-url: ${MAIL_AGENT_URL:https://agent.ebee.lk}
+    sign-in-url: ${MAIL_SIGN_IN_URL:https://admin.ebee.lk}
+    address: ${MAIL_ADDRESS:Ebee, Sri Lanka}
 
 whatsapp:
   api-base-url: ${WHATSAPP_API_BASE_URL:https://graph.facebook.com}

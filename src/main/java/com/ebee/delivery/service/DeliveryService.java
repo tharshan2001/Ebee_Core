@@ -443,24 +443,20 @@ public class DeliveryService {
                 String reason = order.getDeliveryFailureReason();
                 String reasonHtml = reason != null ? HtmlUtils.htmlEscape(reason) : null;
                 String messageHtml = switch (newStatus) {
-                    case DELIVERED -> "<p>Your order <strong>"
-                            + order.getOrderNumber() + "</strong> has been delivered successfully.</p>"
-                            + "<p>Thank you for your purchase!</p>";
-                    case FAILED -> "<p>Unfortunately, delivery of your order <strong>"
-                            + order.getOrderNumber() + "</strong> has failed."
-                            + (reason != null ? "</p><p>Reason: " + reasonHtml : "") + "</p>";
-                    case FAILED_PERMANENT -> "<p>Delivery of your order <strong>"
-                            + order.getOrderNumber() + "</strong> has been permanently failed."
-                            + (reason != null ? "</p><p>Reason: " + reasonHtml : "") + "</p>";
+                    case DELIVERED -> "<p style=\"font-size:15px;line-height:23px;\">Order <strong>"
+                            + order.getOrderNumber() + "</strong> was delivered. If anything isn’t right, tell us.</p>";
+                    case FAILED -> "<p style=\"font-size:15px;line-height:23px;\">We couldn’t deliver order <strong>"
+                            + order.getOrderNumber() + "</strong> today."
+                            + (reason != null ? " Reason: " + reasonHtml + "." : "") + " We’ll get in touch to arrange another try.</p>";
+                    case FAILED_PERMANENT -> "<p style=\"font-size:15px;line-height:23px;\">We couldn’t deliver order <strong>"
+                            + order.getOrderNumber() + "</strong>."
+                            + (reason != null ? " Reason: " + reasonHtml + "." : "") + " Please get in touch.</p>";
                     default -> "";
                 };
                 String messageTxt = switch (newStatus) {
-                    case DELIVERED -> "Your order " + order.getOrderNumber()
-                            + " has been delivered successfully. Thank you for your purchase!";
-                    case FAILED -> "Unfortunately, delivery of your order " + order.getOrderNumber()
-                            + " has failed." + (reason != null ? " Reason: " + reason : "");
-                    case FAILED_PERMANENT -> "Delivery of your order " + order.getOrderNumber()
-                            + " has been permanently failed." + (reason != null ? " Reason: " + reason : "");
+                    case DELIVERED -> "Order " + order.getOrderNumber() + " was delivered.";
+                    case FAILED -> "We couldn’t deliver " + order.getOrderNumber() + " today.";
+                    case FAILED_PERMANENT -> "We couldn’t deliver " + order.getOrderNumber() + ". Please get in touch.";
                     default -> "";
                 };
 

@@ -39,7 +39,7 @@ public class OrderNotificationService {
 
         String savingsBlockHtml = hasSavings
                 ? "<div class=\"discount-breakdown\"><p><strong>You saved LKR "
-                + NumberUtils.formatAmount(totalSavings) + " on this order!</strong></p></div>"
+                + NumberUtils.formatAmount(totalSavings) + " on this order.</strong></p></div>"
                 : "";
         String savingsBlockTxt = hasSavings
                 ? "You saved LKR " + NumberUtils.formatAmount(totalSavings) + " on this order."
@@ -68,9 +68,8 @@ public class OrderNotificationService {
                     : "Walk-in";
 
             String commissionBlockHtml = commission != null
-                    ? "<div class=\"commission-box\"><p><strong>Commission:</strong> LKR "
-                    + NumberUtils.formatAmount(commission.getCommissionAmount())
-                    + " (" + commission.getCommissionRate().toPlainString() + "% rate)</p></div>"
+                    ? "<div class=\"commission-box\"><p><strong>Your commission:</strong> LKR "
+                    + NumberUtils.formatAmount(commission.getCommissionAmount()) + "</p></div>"
                     : "";
             String commissionBlockTxt = commission != null
                     ? "Commission: LKR " + NumberUtils.formatAmount(commission.getCommissionAmount())

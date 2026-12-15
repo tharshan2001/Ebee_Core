@@ -1,6 +1,1 @@
-Hi {{firstName}}!
-Welcome! Your account is ready.
-
-Email: {{email}}
-
-To choose your password, tap Forgot password on the sign-in page. We'll send a code to this email.
+Your Ebee account is ready. Tap Forgot password to choose your password.

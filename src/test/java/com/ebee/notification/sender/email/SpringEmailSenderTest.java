@@ -5,7 +5,6 @@ import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Properties;
 
@@ -18,11 +17,10 @@ class SpringEmailSenderTest {
 
     private final JavaMailSender mailSender = mock(JavaMailSender.class);
     private final MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
-    private final SpringEmailSender sender = new SpringEmailSender(mailSender);
 
     private void send(String from) {
         when(mailSender.createMimeMessage()).thenReturn(message);
-        ReflectionTestUtils.setField(sender, "from", from);
+        SpringEmailSender sender = new SpringEmailSender(mailSender, from);
         assertThat(sender.send(EmailRequest.builder()
                 .to("customer@example.com").subject("Code").body("1234").build()).isSuccess()).isTrue();
         verify(mailSender).send(message);

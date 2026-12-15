@@ -5,7 +5,6 @@ import com.ebee.notification.model.NotificationResult;
 import com.ebee.notification.sender.EmailSender;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
@@ -16,13 +15,15 @@ import org.springframework.util.StringUtils;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class SpringEmailSender implements EmailSender {
 
     private final JavaMailSender mailSender;
+    private final String from;
 
-    @Value("${spring.mail.from:}")
-    private String from;
+    public SpringEmailSender(JavaMailSender mailSender, @Value("${spring.mail.from:}") String from) {
+        this.mailSender = mailSender;
+        this.from = from;
+    }
 
     @Override
     public NotificationResult send(EmailRequest request) {

@@ -47,10 +47,11 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.inventories LEFT JOIN FETCH p.images")
     List<Product> findAllWithInventoryAndImages();
 
-    @Query("SELECT p.id FROM Product p ORDER BY p.createdAt DESC")
+    // These listings have no ORDER BY of their own: one would outrank the sort the caller asks for.
+    @Query("SELECT p.id FROM Product p")
     Page<UUID> findProductIds(Pageable pageable);
 
-    @Query("SELECT p.id FROM Product p WHERE p.category = :category ORDER BY p.createdAt DESC")
+    @Query("SELECT p.id FROM Product p WHERE p.category = :category")
     Page<UUID> findProductIdsByCategory(@Param("category") String category, Pageable pageable);
 
     @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.inventories LEFT JOIN FETCH p.images WHERE p.id IN :ids")
@@ -68,19 +69,19 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query(value = "SELECT p.category, COUNT(DISTINCT p.id), COALESCE(SUM(oi.quantity * oi.units_per_sales_unit), 0), COALESCE(SUM(oi.subtotal), 0) FROM products p LEFT JOIN order_items oi ON oi.product_id = p.id LEFT JOIN orders o ON o.id = oi.order_id AND o.status NOT IN ('CANCELLED', 'RETURNED') AND o.created_at >= :start AND o.created_at < :end GROUP BY p.category ORDER BY COALESCE(SUM(oi.subtotal), 0) DESC", nativeQuery = true)
     List<Object[]> findProductCategorySummary(@Param("start") java.time.LocalDateTime start, @Param("end") java.time.LocalDateTime end);
 
-    @Query("SELECT p.id FROM Product p WHERE (LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) AND p.isActive = true ORDER BY p.createdAt DESC")
+    @Query("SELECT p.id FROM Product p WHERE (LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) AND p.isActive = true")
     Page<UUID> findProductIdsBySearchTerm(@Param("search") String search, Pageable pageable);
 
-    @Query("SELECT p.id FROM Product p WHERE (LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) AND p.category = :category AND p.isActive = true ORDER BY p.createdAt DESC")
+    @Query("SELECT p.id FROM Product p WHERE (LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) AND p.category = :category AND p.isActive = true")
     Page<UUID> findProductIdsBySearchTermAndCategory(@Param("search") String search, @Param("category") String category, Pageable pageable);
 
     @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.inventories LEFT JOIN FETCH p.images WHERE (LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.category) LIKE LOWER(CONCAT('%', :search, '%'))) AND p.isActive = true")
     List<Product> findBySearchTerm(@Param("search") String search);
 
-    @Query("SELECT p.id FROM Product p WHERE p.isActive = true ORDER BY p.createdAt DESC")
+    @Query("SELECT p.id FROM Product p WHERE p.isActive = true")
     Page<UUID> findActiveProductIds(Pageable pageable);
 
-    @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.category = :category ORDER BY p.createdAt DESC")
+    @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.category = :category")
     Page<UUID> findActiveProductIdsByCategory(@Param("category") String category, Pageable pageable);
 
     long countByIsActiveTrue();
@@ -140,16 +141,16 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("SELECT p.id FROM Product p WHERE p.isActive = true ORDER BY p.createdAt DESC")
     Page<UUID> findNewArrivalProductIds(Pageable pageable);
 
-    @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.price >= :minPrice AND p.price <= :maxPrice ORDER BY p.createdAt DESC")
+    @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.price >= :minPrice AND p.price <= :maxPrice")
     Page<UUID> findActiveProductIdsByPriceRange(@Param("minPrice") BigDecimal minPrice, @Param("maxPrice") BigDecimal maxPrice, Pageable pageable);
 
-    @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.category = :category AND p.price >= :minPrice AND p.price <= :maxPrice ORDER BY p.createdAt DESC")
+    @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.category = :category AND p.price >= :minPrice AND p.price <= :maxPrice")
     Page<UUID> findActiveProductIdsByCategoryAndPriceRange(@Param("category") String category, @Param("minPrice") BigDecimal minPrice, @Param("maxPrice") BigDecimal maxPrice, Pageable pageable);
 
-    @Query("SELECT p.id FROM Product p WHERE (LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) AND p.isActive = true AND p.price >= :minPrice AND p.price <= :maxPrice ORDER BY p.createdAt DESC")
+    @Query("SELECT p.id FROM Product p WHERE (LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) AND p.isActive = true AND p.price >= :minPrice AND p.price <= :maxPrice")
     Page<UUID> findProductIdsBySearchTermAndPriceRange(@Param("search") String search, @Param("minPrice") BigDecimal minPrice, @Param("maxPrice") BigDecimal maxPrice, Pageable pageable);
 
-    @Query("SELECT p.id FROM Product p WHERE (LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) AND p.category = :category AND p.isActive = true AND p.price >= :minPrice AND p.price <= :maxPrice ORDER BY p.createdAt DESC")
+    @Query("SELECT p.id FROM Product p WHERE (LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) AND p.category = :category AND p.isActive = true AND p.price >= :minPrice AND p.price <= :maxPrice")
     Page<UUID> findProductIdsBySearchTermAndCategoryAndPriceRange(@Param("search") String search, @Param("category") String category, @Param("minPrice") BigDecimal minPrice, @Param("maxPrice") BigDecimal maxPrice, Pageable pageable);
 
     @Query("SELECT MIN(p.price) FROM Product p WHERE p.isActive = true")

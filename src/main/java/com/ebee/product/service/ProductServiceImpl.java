@@ -68,7 +68,7 @@ public class ProductServiceImpl implements ProductService {
             throw new IllegalArgumentException("Item code already exists: " + request.getItemCode());
         }
 
-        categoryService.findByNameOrThrow(request.getCategory());
+        request.setCategory(categoryService.findByNameOrThrow(request.getCategory()).getName());
         String sub = request.getSubCategory() == null || request.getSubCategory().isBlank() ? null : request.getSubCategory().trim();
         if (sub != null) {
             categoryService.requireSubCategory(request.getCategory(), sub);
@@ -276,11 +276,13 @@ public class ProductServiceImpl implements ProductService {
         boolean hasCategory = category != null && !category.trim().isEmpty();
         boolean hasPriceRange = minPrice != null && maxPrice != null;
 
-        org.springframework.data.domain.Sort sort = org.springframework.data.domain.Sort.by(
-                org.springframework.data.domain.Sort.Direction.fromString(sortOrder != null ? sortOrder : "desc"),
-                sortBy != null ? sortBy : "createdAt"
-        );
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size, sort);
+        String direction = "asc".equalsIgnoreCase(sortOrder) ? "asc" : "desc";
+        org.springframework.data.domain.Sort sort = com.ebee.common.util.SortUtils
+                .parse((sortBy != null ? sortBy : "createdAt") + "," + direction,
+                        com.ebee.common.util.SortableFields.AllowedFor.PRODUCT)
+                .and(org.springframework.data.domain.Sort.by("id"));
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                PaginationUtils.safePage(page), PaginationUtils.safeSize(size), sort);
 
         Page<UUID> idPage;
 
@@ -317,7 +319,7 @@ public class ProductServiceImpl implements ProductService {
 
     private ProductSearchResponse toSearchResponse(Page<UUID> idPage) {
         if (!idPage.hasContent()) {
-            return new ProductSearchResponse(List.of(), false, idPage.getTotalPages() - 1, idPage.getTotalElements());
+            return new ProductSearchResponse(List.of(), false, idPage.getTotalPages(), idPage.getTotalElements());
         }
 
         List<UUID> ids = idPage.getContent();
@@ -371,8 +373,7 @@ public class ProductServiceImpl implements ProductService {
             product.setDescription(request.getDescription());
         }
         if (request.getCategory() != null && !request.getCategory().equals(product.getCategory())) {
-            categoryService.findByNameOrThrow(request.getCategory());
-            product.setCategory(request.getCategory());
+            product.setCategory(categoryService.findByNameOrThrow(request.getCategory()).getName());
             // A sub-category belongs to one category; moving the product drops one that no longer fits.
             if (request.getSubCategory() == null && product.getSubCategory() != null
                     && !subCategoryFits(request.getCategory(), product.getSubCategory())) {
@@ -386,13 +387,6 @@ public class ProductServiceImpl implements ProductService {
             product.setCostPrice(request.getCostPrice());
         }
         validateDiscount(request);
-        // A price change on its own must still respect the maximum discount already on the product.
-        if (request.getPrice() != null && !request.isMaxDiscountFieldsSet()
-                && "FIXED".equals(product.getMaxDiscountType()) && product.getMaxDiscountValue() != null
-                && product.getMaxDiscountValue().compareTo(request.getPrice()) > 0) {
-            throw new IllegalArgumentException("Price " + request.getPrice() + " is below the product's maximum discount of "
-                    + product.getMaxDiscountValue() + "; lower the maximum discount first");
-        }
         if (request.isDiscountFieldsSet()) {
             product.setDiscountType(request.getDiscountType() != null ? request.getDiscountType().name() : null);
             product.setDiscountValue(request.getDiscountValue());
@@ -411,6 +405,13 @@ public class ProductServiceImpl implements ProductService {
         if (request.isMaxDiscountFieldsSet()) {
             product.setMaxDiscountType(request.getMaxDiscountType() != null ? request.getMaxDiscountType().name() : null);
             product.setMaxDiscountValue(request.getMaxDiscountValue());
+        }
+        // Whichever of the two this request changes, a fixed maximum discount must not exceed the price.
+        if ((request.getPrice() != null || request.isMaxDiscountFieldsSet())
+                && "FIXED".equals(product.getMaxDiscountType()) && product.getMaxDiscountValue() != null
+                && product.getPrice() != null && product.getMaxDiscountValue().compareTo(product.getPrice()) > 0) {
+            throw new IllegalArgumentException("The maximum discount of " + product.getMaxDiscountValue()
+                    + " is more than the price of " + product.getPrice());
         }
         if (request.getBrand() != null) {
             product.setBrand(brandService.resolve(request.getBrand()));
@@ -438,6 +439,8 @@ public class ProductServiceImpl implements ProductService {
         }
         if (request.getTaxRateId() != null) {
             product.setTaxRateId(taxService.requireRate(request.getTaxRateId()).getId());
+        } else if (request.isClearTaxRate()) {
+            product.setTaxRateId(null);
         }
         if (request.getTracksExpiry() != null) {
             product.setTracksExpiry(request.getTracksExpiry());

@@ -42,6 +42,7 @@ public class ComboServiceImpl implements ComboService {
     @Transactional
     @Override
     public ComboResponse createCombo(ComboRequest request) {
+        requireDistinctItems(request);
         Set<UUID> productIds = request.getItems().stream()
                 .map(ComboItemRequest::getProductId)
                 .collect(Collectors.toSet());
@@ -120,6 +121,7 @@ public class ComboServiceImpl implements ComboService {
             return cloneCombo(existing, request);
         }
 
+        requireDistinctItems(request);
         Set<UUID> productIds = request.getItems().stream()
                 .map(ComboItemRequest::getProductId)
                 .collect(Collectors.toSet());
@@ -247,6 +249,7 @@ public class ComboServiceImpl implements ComboService {
     }
 
     private ComboResponse cloneCombo(Combo existing, ComboRequest request) {
+        requireDistinctItems(request);
         Set<UUID> productIds = request.getItems().stream()
                 .map(ComboItemRequest::getProductId)
                 .collect(Collectors.toSet());
@@ -326,6 +329,13 @@ public class ComboServiceImpl implements ComboService {
         return toResponse(saved);
     }
 
+    private static void requireDistinctItems(ComboRequest request) {
+        long distinct = request.getItems().stream().map(ComboItemRequest::getProductId).distinct().count();
+        if (distinct != request.getItems().size()) {
+            throw new IllegalArgumentException("A product can be in a combo only once; raise its quantity instead");
+        }
+    }
+
     private void validateRuleRequest(ComboRuleRequest ruleReq, Map<UUID, Product> productMap) {
         if (ruleReq.getRuleType() == ComboRuleType.FREE_PRODUCT) {
             if (ruleReq.getFreeProductId() == null) {
@@ -338,6 +348,10 @@ public class ComboServiceImpl implements ComboService {
             if (!Boolean.TRUE.equals(freeProduct.getIsActive())) {
                 throw new IllegalArgumentException(
                         "Free product '" + freeProduct.getName() + "' is not active");
+            }
+            if (freeProduct.isVariableHeader()) {
+                throw new IllegalArgumentException(
+                        "'" + freeProduct.getName() + "' has variations. Give one of its variations free.");
             }
         } else if (ruleReq.getRuleType() == ComboRuleType.DISCOUNT) {
             if (ruleReq.getDiscountType() == null || ruleReq.getDiscountValue() == null) {
@@ -398,18 +412,26 @@ public class ComboServiceImpl implements ComboService {
         for (Combo c : combos) {
             ComboResponse r = comboMapper.toResponse(c);
             java.math.BigDecimal canMake = null;
+            Product free = c.getRule() != null && c.getRule().getRuleType() == ComboRuleType.FREE_PRODUCT
+                    ? c.getRule().getFreeProduct() : null;
+            boolean freeIsAnItem = false;
             for (int i = 0; i < c.getItems().size(); i++) {
                 ComboItem ci = c.getItems().get(i);
                 java.math.BigDecimal have = stock.getOrDefault(ci.getProduct().getId(), java.math.BigDecimal.ZERO);
                 if (r.getItems() != null && i < r.getItems().size()) {
                     r.getItems().get(i).setAvailableStock(have);
                 }
-                java.math.BigDecimal sets = have.divide(ci.getQuantity(), 0, java.math.RoundingMode.FLOOR);
+                java.math.BigDecimal perSet = ci.getQuantity();
+                if (free != null && free.getId().equals(ci.getProduct().getId())) {
+                    // One more of the same product goes out free with each set.
+                    perSet = perSet.add(java.math.BigDecimal.ONE);
+                    freeIsAnItem = true;
+                }
+                java.math.BigDecimal sets = have.divide(perSet, 0, java.math.RoundingMode.FLOOR);
                 canMake = canMake == null ? sets : canMake.min(sets);
             }
-            if (c.getRule() != null && c.getRule().getFreeProduct() != null
-                    && c.getRule().getRuleType() == ComboRuleType.FREE_PRODUCT && canMake != null) {
-                canMake = canMake.min(stock.getOrDefault(c.getRule().getFreeProduct().getId(), java.math.BigDecimal.ZERO)
+            if (free != null && !freeIsAnItem && canMake != null) {
+                canMake = canMake.min(stock.getOrDefault(free.getId(), java.math.BigDecimal.ZERO)
                         .setScale(0, java.math.RoundingMode.FLOOR));
             }
             r.setAvailableQuantity(canMake == null ? java.math.BigDecimal.ZERO : canMake.max(java.math.BigDecimal.ZERO));

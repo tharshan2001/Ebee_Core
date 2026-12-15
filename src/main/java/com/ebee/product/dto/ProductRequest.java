@@ -72,6 +72,9 @@ public class ProductRequest {
     /** VAT rate (tax_rates.id); omit to leave unchanged on update. */
     private java.util.UUID taxRateId;
 
+    /** Set when an update sends an empty taxRateId: the product stops having a VAT rate. */
+    private boolean clearTaxRate;
+
     /** Batches must carry an expiry date and are sold earliest-expiry first. */
     private Boolean tracksExpiry;
 

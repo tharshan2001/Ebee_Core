@@ -279,7 +279,7 @@ public class ProductController {
             @RequestParam(value = "maxDiscountType", required = false) String maxDiscountType,
             @RequestParam(value = "maxDiscountValue", required = false) BigDecimal maxDiscountValue,
             @RequestParam(value = "brand", required = false) String brand,
-            @RequestParam(value = "taxRateId", required = false) java.util.UUID taxRateId,
+            @RequestParam(value = "taxRateId", required = false) String taxRateId,
             @RequestParam(value = "subCategory", required = false) String subCategory,
             @RequestParam(value = "alertQuantity", required = false) BigDecimal alertQuantity,
             @RequestParam(value = "shelfLifeDays", required = false) Integer shelfLifeDays,
@@ -307,7 +307,11 @@ public class ProductController {
         request.setMaxDiscountValue(maxDiscountValue);
         request.setMaxDiscountFieldsSet(maxDiscountType != null || maxDiscountValue != null);
         request.setBrand(brand);
-        request.setTaxRateId(taxRateId);
+        if (taxRateId != null && taxRateId.isBlank()) {
+            request.setClearTaxRate(true);
+        } else if (taxRateId != null) {
+            request.setTaxRateId(UUID.fromString(taxRateId.trim()));
+        }
         request.setSubCategory(subCategory);
         request.setAlertQuantity(alertQuantity);
         request.setShelfLifeDays(shelfLifeDays);

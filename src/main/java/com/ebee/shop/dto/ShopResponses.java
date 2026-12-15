@@ -9,7 +9,7 @@ import java.util.UUID;
 public final class ShopResponses {
 
     /** name, district and address are null until the first order. */
-    public record Me(String phone, String name, String district, String address) {
+    public record Me(String phone, String name, String district, String address, boolean located) {
     }
 
     public record Item(UUID productId, String name, BigDecimal quantity, BigDecimal unitPrice, BigDecimal subtotal) {

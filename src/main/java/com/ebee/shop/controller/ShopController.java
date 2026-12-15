@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -78,6 +79,12 @@ public class ShopController {
             @CookieValue(name = COOKIE, required = false) String token,
             @Valid @RequestBody ShopRequests.Details body) {
         return ResponseEntity.ok(ApiResponse.success("Saved", shop.saveDetails(phone(token), body)));
+    }
+
+    @DeleteMapping("/me/location")
+    public ResponseEntity<ApiResponse<ShopResponses.Me>> removeLocation(
+            @CookieValue(name = COOKIE, required = false) String token) {
+        return ResponseEntity.ok(ApiResponse.success("Removed", shop.removeLocation(phone(token))));
     }
 
     @PostMapping("/live-ticket")

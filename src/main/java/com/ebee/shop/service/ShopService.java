@@ -1,9 +1,11 @@
 package com.ebee.shop.service;
 
 import com.ebee.alert.enums.AlertType;
+import com.ebee.common.dto.GeoPoint;
 import com.ebee.common.enums.District;
 import com.ebee.customer.entity.Address;
 import com.ebee.customer.entity.Customer;
+import com.ebee.customer.entity.LocationSource;
 import com.ebee.customer.repository.CustomerRepository;
 import com.ebee.customer.service.CustomerService;
 import com.ebee.notification.NotificationPort;
@@ -26,6 +28,7 @@ import com.ebee.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -63,20 +66,55 @@ public class ShopService {
     public ShopResponses.Me me(String phone) {
         Customer customer = customers.findByPhoneNumber(phone).orElse(null);
         if (customer == null) {
-            return new ShopResponses.Me(phone, null, null, null);
+            return new ShopResponses.Me(phone, null, null, null, false);
         }
         Address address = customer.getAddress();
         return new ShopResponses.Me(phone,
                 (customer.getFirstName() + " " + customer.getLastName()).trim(),
                 address != null && address.getDistrict() != null ? address.getDistrict().getDisplayName() : null,
-                address != null ? address.getStreet() : null);
+                address != null ? address.getStreet() : null,
+                address != null && address.pinned());
     }
 
     @Transactional
     public ShopResponses.Me saveDetails(String phone, ShopRequests.Details details) {
         District district = District.fromDisplayName(details.district());
         customerService.saveOnlineDetails(phone, details.name(), district, details.address().trim());
+        pin(phone, details.location());
         return me(phone);
+    }
+
+    @Transactional
+    public ShopResponses.Me removeLocation(String phone) {
+        customers.findByPhoneNumber(phone).map(Customer::getAddress).ifPresent(Address::clearPin);
+        return me(phone);
+    }
+
+    private void pin(String phone, GeoPoint location) {
+        if (location != null && location.precise()) {
+            customers.findByPhoneNumber(phone).map(Customer::getAddress)
+                    .ifPresent(address -> address.pin(location, LocationSource.CUSTOMER));
+        }
+    }
+
+    /** The order keeps its own copy, so a later change of address does not move it. */
+    private void pinOrder(UUID orderId, String phone, GeoPoint location) {
+        Order order = orders.findById(orderId).orElseThrow();
+        if (location != null && location.precise()) {
+            order.setDeliveryLatitude(location.latitude());
+            order.setDeliveryLongitude(location.longitude());
+            order.setDeliveryAccuracy(location.accuracy());
+            order.setDeliveryLocationSource(LocationSource.CUSTOMER);
+            order.setDeliveryLocatedAt(LocalDateTime.now());
+            return;
+        }
+        customers.findByPhoneNumber(phone).map(Customer::getAddress).filter(Address::pinned).ifPresent(address -> {
+            order.setDeliveryLatitude(address.getLatitude());
+            order.setDeliveryLongitude(address.getLongitude());
+            order.setDeliveryAccuracy(address.getLocationAccuracy());
+            order.setDeliveryLocationSource(address.getLocationSource());
+            order.setDeliveryLocatedAt(address.getLocatedAt());
+        });
     }
 
     private boolean hasAddress(String phone) {
@@ -102,6 +140,8 @@ public class ShopService {
         // An address already on record is where it goes. Only the customer's account pages change it.
         if (!hasAddress(phone)) {
             saveDetails(phone, request.details());
+        } else {
+            pin(phone, request.details().location());
         }
 
         OrderRequest order = new OrderRequest();
@@ -110,6 +150,8 @@ public class ShopService {
         order.setNotes("Online order: call " + phone + " to confirm");
         order.setItems(request.items().stream().map(ShopService::toItem).toList());
         OrderResponse placed = orderService.createOnlineOrder(order, request.voucherCode());
+
+        pinOrder(placed.getId(), phone, request.details().location());
 
         String message = "Call " + phone + " to confirm before packing.";
         users.findByRoleIn(List.of(RoleType.ADMIN, RoleType.SUPER_ADMIN)).forEach(admin ->

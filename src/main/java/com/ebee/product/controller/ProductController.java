@@ -221,10 +221,11 @@ public class ProductController {
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) String sort,
+            @RequestParam(required = false) UUID banner,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "24") int size) {
         ProductSearchResponse response = productService.getShopProducts(
-                new com.ebee.product.dto.ShopSearch(search, category, offers, brand, minPrice, maxPrice, sort), page, size);
+                new com.ebee.product.dto.ShopSearch(search, category, offers, brand, minPrice, maxPrice, sort, banner), page, size);
         return ResponseEntity.ok(ApiResponse.success("Products retrieved successfully", response));
     }
 

@@ -1,5 +1,6 @@
 package com.ebee.shop.dto;
 
+import com.ebee.common.dto.GeoPoint;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -24,7 +25,8 @@ public final class ShopRequests {
 
     public record Details(@NotBlank(message = "Name is required") @Size(max = 100) String name,
                           @NotBlank(message = "District is required") String district,
-                          @NotBlank(message = "Address is required") @Size(max = 255) String address) {
+                          @NotBlank(message = "Address is required") @Size(max = 255) String address,
+                          @Valid GeoPoint location) {
     }
 
     public record Line(@NotBlank String itemCode, @Min(1) @Max(20) int quantity) {

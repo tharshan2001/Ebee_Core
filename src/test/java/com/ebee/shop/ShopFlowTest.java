@@ -58,6 +58,7 @@ class ShopFlowTest extends RealDatabaseTest {
     @Autowired private ObjectMapper json;
     @Autowired private InventoryService inventory;
     @Autowired private CommissionRepository commissions;
+    @Autowired private com.ebee.customer.repository.CustomerRepository customers;
     @Autowired private JwtService jwtService;
     @Autowired private com.ebee.shop.repository.CustomerSessionRepository customerSessions;
     @MockBean private SmsSender sms;
@@ -173,6 +174,61 @@ class ShopFlowTest extends RealDatabaseTest {
         JsonNode me = data(mockMvc.perform(get("/api/shop/me").cookie(session)));
         assertThat(me.get("district").asText()).isEqualTo("Mannar");
         assertThat(me.get("address").asText()).isEqualTo("14 Temple Road");
+    }
+
+    @Test
+    void anOrderKeepsThePinItWasPlacedWith() throws Exception {
+        String phone = mobile();
+        Cookie session = signIn(phone);
+        String pinned = order(1).replace("\"14 Temple Road\"}",
+                "\"14 Temple Road\",\"location\":{\"latitude\":8.981,\"longitude\":79.904,\"accuracy\":12}}");
+        ResultActions placed = send("/api/shop/orders", pinned, session);
+        assertThat(statusOf(placed)).isEqualTo(201);
+        java.util.UUID id = java.util.UUID.fromString(data(placed).get("id").asText());
+
+        Order saved = orderRepository.findById(id).orElseThrow();
+        assertThat(saved.getDeliveryLatitude()).isEqualTo(8.981);
+        assertThat(saved.getDeliveryLongitude()).isEqualTo(79.904);
+        assertThat(saved.getDeliveryLocationSource()).isEqualTo(com.ebee.customer.entity.LocationSource.CUSTOMER);
+        assertThat(saved.getDeliveryLocatedAt()).isNotNull();
+        assertThat(data(mockMvc.perform(get("/api/shop/me").cookie(session))).get("located").asBoolean()).isTrue();
+        var address = customers.findByPhoneNumber(phone).orElseThrow().getAddress();
+        assertThat(address.getLocationAccuracy()).isEqualTo(12);
+        assertThat(address.getLocationSource()).isEqualTo(com.ebee.customer.entity.LocationSource.CUSTOMER);
+        assertThat(address.getLocatedAt()).isNotNull();
+
+        // Admins can read the point from the customer's record; agents cannot.
+        var id2 = customers.findByPhoneNumber(phone).orElseThrow().getId();
+        var admin = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("a").roles("ADMIN");
+        var agent = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("b").roles("AGENT");
+        assertThat(data(mockMvc.perform(get("/api/customers/" + id2 + "/location").with(admin))).get("latitude").asDouble())
+                .isEqualTo(8.981);
+        assertThat(statusOf(mockMvc.perform(get("/api/customers/" + id2 + "/location").with(agent)))).isEqualTo(403);
+
+        // Without a new reading, the next order goes to the pin on the address.
+        ResultActions again = send("/api/shop/orders", order(1), session);
+        assertThat(orderRepository.findById(java.util.UUID.fromString(data(again).get("id").asText()))
+                .orElseThrow().getDeliveryLatitude()).isEqualTo(8.981);
+
+        // A new address drops the pin, and the order already placed keeps its own.
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/shop/me")
+                .contentType(MediaType.APPLICATION_JSON).cookie(session)
+                .content("{\"name\":\"Meena Kumar\",\"district\":\"Mannar\",\"address\":\"9 Sea Street\"}"));
+        assertThat(data(mockMvc.perform(get("/api/shop/me").cookie(session))).get("located").asBoolean()).isFalse();
+        assertThat(orderRepository.findById(id).orElseThrow().getDeliveryLatitude()).isEqualTo(8.981);
+    }
+
+    @Test
+    void aRoughReadingIsNotKeptAndAnImpossibleOneIsRefused() throws Exception {
+        Cookie session = signIn(mobile());
+        String rough = order(1).replace("\"14 Temple Road\"}",
+                "\"14 Temple Road\",\"location\":{\"latitude\":8.981,\"longitude\":79.904,\"accuracy\":900}}");
+        ResultActions placed = send("/api/shop/orders", rough, session);
+        assertThat(statusOf(placed)).isEqualTo(201);
+        assertThat(data(mockMvc.perform(get("/api/shop/me").cookie(session))).get("located").asBoolean()).isFalse();
+
+        String impossible = rough.replace("8.981", "98.1");
+        assertThat(statusOf(send("/api/shop/orders", impossible, session))).isEqualTo(400);
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.ebee.shop;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.ebee.shop.dto.ShopExtras;
 import com.ebee.agent.entity.Agent;
 import com.ebee.auth.service.JwtService;
 import com.ebee.commission.repository.CommissionRepository;
@@ -227,6 +229,28 @@ class ShopFeaturesTest extends RealDatabaseTest {
         assertThat(search("&sort=price_desc&minPrice=950")).isEmpty();
     }
 
+    @Test
+    void aBannerOpensTheProductsPickedForIt() throws Exception {
+        ShopExtras.BannerResponse saved = banners.create(
+                new ShopExtras.BannerRequest("Kitchen picks", null, 0, true, null, null, java.util.List.of(product.getId())));
+        assertThat(saved.link()).isEqualTo("/?banner=" + saved.id());
+        assertThat(saved.products()).extracting(ShopExtras.BannerProduct::id).containsExactly(product.getId());
+        assertThat(search("&banner=" + saved.id())).hasSize(1);
+        assertThat(search("&banner=" + java.util.UUID.randomUUID())).isEmpty();
+        assertThat(banners.showing()).filteredOn(b -> b.id().equals(saved.id()))
+                .allSatisfy(b -> assertThat(b.products()).isEmpty());
+
+        // Turned off, its list goes with it; a different destination drops the picks.
+        banners.update(saved.id(), new ShopExtras.BannerRequest("Kitchen picks", saved.link(), 0, false, null, null,
+                java.util.List.of(product.getId())));
+        assertThat(search("&banner=" + saved.id())).isEmpty();
+        assertThat(banners.update(saved.id(), new ShopExtras.BannerRequest("Deals", "/?offers=true", 0, true,
+                null, null, java.util.List.of())).products()).isEmpty();
+        assertThatThrownBy(() -> banners.update(saved.id(), new ShopExtras.BannerRequest("Empty", saved.link(), 0,
+                true, null, null, java.util.List.of()))).hasMessageContaining("at least one product");
+        banners.delete(saved.id());
+    }
+
     private JsonNode search(String filters) throws Exception {
         return data(mockMvc.perform(get("/api/products/shop?search=" + product.getItemCode() + filters))).get("products");
     }
@@ -285,9 +309,9 @@ class ShopFeaturesTest extends RealDatabaseTest {
     void visitorsSeeRunningBannersAndOnlyTheOfficeChangesSettings() throws Exception {
         signInAsNewUser(com.ebee.user.enums.RoleType.ADMIN);
         String title = "Running " + suffix;
-        banners.create(new com.ebee.shop.dto.ShopExtras.BannerRequest(title, "/?category=Furniture", 0, true, null, null));
+        banners.create(new com.ebee.shop.dto.ShopExtras.BannerRequest(title, "/?category=Furniture", 0, true, null, null, null));
         banners.create(new com.ebee.shop.dto.ShopExtras.BannerRequest("Over " + suffix, null, 0, true, null,
-                java.time.LocalDateTime.now().minusDays(1)));
+                java.time.LocalDateTime.now().minusDays(1), null));
         TestSecurityContextHolder.clearContext();
         SecurityContextHolder.clearContext();
 

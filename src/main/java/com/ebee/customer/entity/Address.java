@@ -1,6 +1,7 @@
 package com.ebee.customer.entity;
 
 import com.ebee.common.enums.District;
+import com.ebee.common.dto.GeoPoint;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -12,6 +13,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -50,6 +52,56 @@ public class Address {
 
     @Column(length = 100)
     private String country;
+
+    private Double latitude;
+
+    private Double longitude;
+
+    /** The radius in metres the device claimed for the point; unknown if it did not say. */
+    @Column(name = "location_accuracy")
+    private Integer locationAccuracy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "location_source", length = 10)
+    private LocationSource locationSource;
+
+    @Column(name = "located_at")
+    private LocalDateTime locatedAt;
+
+    /** A pin belongs to the place it was taken at, so a new street or district drops it. */
+    public void setStreet(String street) {
+        if (!Objects.equals(this.street, street)) {
+            clearPin();
+        }
+        this.street = street;
+    }
+
+    public void setDistrict(District district) {
+        if (this.district != district) {
+            clearPin();
+        }
+        this.district = district;
+    }
+
+    public void pin(GeoPoint point, LocationSource source) {
+        this.latitude = point.latitude();
+        this.longitude = point.longitude();
+        this.locationAccuracy = point.accuracy();
+        this.locationSource = source;
+        this.locatedAt = LocalDateTime.now();
+    }
+
+    public void clearPin() {
+        latitude = null;
+        longitude = null;
+        locationAccuracy = null;
+        locationSource = null;
+        locatedAt = null;
+    }
+
+    public boolean pinned() {
+        return latitude != null && longitude != null;
+    }
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

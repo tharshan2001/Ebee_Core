@@ -44,6 +44,7 @@ class CustomerDuesControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @MockBean private com.ebee.customer.service.CustomerLocationService customerLocationService;
     @MockBean
     private CustomerService customerService;
 

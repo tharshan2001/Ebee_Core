@@ -1,5 +1,7 @@
 package com.ebee.driver.service;
 
+import com.ebee.customer.entity.LocationSource;
+import com.ebee.common.dto.GeoPoint;
 import com.ebee.alert.enums.AlertType;
 import com.ebee.alert.service.AlertService;
 import com.ebee.audit.enums.AuditAction;
@@ -159,7 +161,7 @@ public class DriverDeliveryService {
 
     @Transactional
     public DriverDeliveryResponse completeDelivery(UUID orderId, MultipartFile photo,
-                                                    MultipartFile signature, String driverNotes) {
+                                                    MultipartFile signature, String driverNotes, GeoPoint location) {
         Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
 
@@ -182,6 +184,10 @@ public class DriverDeliveryService {
             order.setDriverNotes(driverNotes);
         }
 
+        if (location != null) {
+            recordHandover(order, location);
+        }
+
         DeliveryStateTransition.TransitionResult result = deliveryStateTransition.transition(
                 order, DeliveryStatus.DELIVERED, null, false);
 
@@ -200,6 +206,17 @@ public class DriverDeliveryService {
                 this, savedOrder, DeliveryStatus.IN_TRANSIT, null, LocalDateTime.now()));
 
         return toDriverDeliveryResponse(savedOrder);
+    }
+
+    /** Keeps where the order was handed over, and gives an address with no pin that one. */
+    private void recordHandover(Order order, GeoPoint location) {
+        order.setDeliveredLatitude(location.latitude());
+        order.setDeliveredLongitude(location.longitude());
+        order.setDeliveredAccuracy(location.accuracy());
+        var customer = order.getCustomer();
+        if (location.precise() && customer != null && customer.getAddress() != null && !customer.getAddress().pinned()) {
+            customer.getAddress().pin(location, LocationSource.DRIVER);
+        }
     }
 
     private void assertDriverCanTransition(DeliveryStatus current, DeliveryStatus target) {
@@ -257,7 +274,15 @@ public class DriverDeliveryService {
                 response.setCustomerDistrict(a.getDistrict() != null
                         ? a.getDistrict().getDisplayName() : null);
                 response.setCustomerCountry(a.getCountry());
+                response.setLatitude(a.getLatitude());
+                response.setLongitude(a.getLongitude());
             }
+        }
+
+        // The order's own pin is where this one goes; the address's is the fallback.
+        if (order.getDeliveryLatitude() != null) {
+            response.setLatitude(order.getDeliveryLatitude());
+            response.setLongitude(order.getDeliveryLongitude());
         }
 
         if (order.getItems() != null) {

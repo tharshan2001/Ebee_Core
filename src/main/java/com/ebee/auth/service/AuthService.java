@@ -9,6 +9,11 @@ public interface AuthService {
 
     AuthResponse login(LoginRequest request, String clientIp);
 
+    /** The same, told which browser or app is signing in so a new device can be flagged. */
+    default AuthResponse login(LoginRequest request, String clientIp, String userAgent) {
+        return login(request, clientIp);
+    }
+
     UserResponse register(RegisterRequest request);
 
     AuthResponse refreshToken(String refreshToken);

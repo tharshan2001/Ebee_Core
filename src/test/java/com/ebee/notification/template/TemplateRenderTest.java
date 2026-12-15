@@ -33,7 +33,7 @@ class TemplateRenderTest {
             Map.entry("currentQty", "12"), Map.entry("loginTime", "Dec 15, 9:42 AM"),
             Map.entry("changeTime", "Dec 15, 9:42 AM"), Map.entry("title", "Pay supplier"),
             Map.entry("district", "Kandy"), Map.entry("agentCode", "AG-0231"),
-            Map.entry("reminderTimeSuffix", " at 3:00 PM"));
+            Map.entry("device", "Chrome on Windows"), Map.entry("reminderTimeSuffix", " at 3:00 PM"));
 
     private static final java.util.Set<String> SHARED = java.util.Set.of(
             "supportEmail", "supportPhone", "assetsUrl", "shopUrl", "agentUrl", "signInUrl", "address", "year");

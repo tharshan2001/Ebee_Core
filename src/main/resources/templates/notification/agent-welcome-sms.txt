@@ -1,8 +1,1 @@
-Hi {{firstName}}!
-Welcome! Your Ebee agent account is ready.
-
-Agent Code: {{agentCode}}
-Email: {{email}}
-Password: {{password}}
-
-Please change your password after logging in.
+Ebee agent code {{agentCode}}. Tap Forgot password to choose your password.

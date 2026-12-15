@@ -65,6 +65,7 @@ public class TripService {
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
     private final TripNotices tripNotices;
+    private final DeliveryArrangedNotice deliveryArranged;
     private final DeliveryStateTransition deliveryStateTransition;
     private final DeliveryService deliveryService;
     private final TripOrderLifecycle tripOrderLifecycle;
@@ -308,6 +309,7 @@ public class TripService {
                 orderRepository.save(order);
                 eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
                         this, order, result.previousStatus(), "Trip started", LocalDateTime.now()));
+                deliveryArranged.send(order);
             }
         }
 
@@ -486,6 +488,7 @@ public class TripService {
         orderRepository.save(order);
         eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
                 this, order, result.previousStatus(), "Added to running trip", LocalDateTime.now()));
+        deliveryArranged.send(order);
     }
 
     private void syncOrdersDriver(Trip trip) {

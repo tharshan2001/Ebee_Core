@@ -1,6 +1,1 @@
-Hi {{firstName}}!
-Delivery update for {{orderNumber}}:
-
-{{statusLabel}}
-
-{{messageBlockTxt}}
+Order {{orderNumber}}: {{statusLabel}}. {{messageBlockTxt}}

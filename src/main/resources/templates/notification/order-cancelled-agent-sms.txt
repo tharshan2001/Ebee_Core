@@ -1,2 +1,1 @@
-Hi {{agentName}}!
-Order {{orderNumber}} for {{customerName}} is cancelled.
+{{orderNumber}} for {{customerName}} was cancelled.

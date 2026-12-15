@@ -1,2 +1,1 @@
-Hi {{agentName}}!
-{{statusMessage}}
+Your Ebee account is {{statusLabel}}.

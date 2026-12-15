@@ -69,6 +69,7 @@ class DriverAppServiceTest {
     @Mock private NotificationPort notificationPort;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private TripRepository tripRepository;
+    @Mock private com.ebee.trip.service.DeliveryArrangedNotice deliveryArranged;
     @Mock private TripMapper tripMapper;
 
     @InjectMocks private DriverAppService driverAppService;

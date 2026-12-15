@@ -1,4 +1,1 @@
-Hi {{firstName}}!
-Your order {{orderNumber}} has been assigned to a driver.
-
-We'll keep you updated.
+Delivery arranged for {{orderNumber}}.

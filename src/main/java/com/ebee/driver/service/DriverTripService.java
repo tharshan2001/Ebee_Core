@@ -76,6 +76,7 @@ public class DriverTripService {
     private final StoragePort storagePort;
     private final ApplicationEventPublisher eventPublisher;
     private final TripRepository tripRepository;
+    private final com.ebee.trip.service.DeliveryArrangedNotice deliveryArranged;
     private final TripMapper tripMapper;
     private final TripOrderLifecycle tripOrderLifecycle;
     private final DriverContext driverContext;
@@ -241,6 +242,7 @@ public class DriverTripService {
         orderRepository.save(order);
         eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
                 this, order, result.previousStatus(), "Added to running trip", LocalDateTime.now()));
+        deliveryArranged.send(order);
     }
 
     @Transactional

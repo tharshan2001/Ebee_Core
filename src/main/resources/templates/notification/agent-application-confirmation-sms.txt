@@ -1,6 +1,1 @@
-Hi {{firstName}}!
-Your agent application has been received.
-
-We'll review it and get back to you at {{email}}.
-
-Thanks for your interest!
+Thanks {{firstName}}, we got your agent application. We’ll be in touch.

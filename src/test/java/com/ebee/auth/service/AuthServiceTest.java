@@ -57,6 +57,7 @@ class AuthServiceTest {
     @Mock private RateLimitingService rateLimitingService;
     @Mock private IpWhitelistService ipWhitelistService;
     @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock private LoginDeviceService loginDeviceService;
 
     @InjectMocks private AuthServiceImpl authService;
 

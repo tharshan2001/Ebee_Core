@@ -1,8 +1,1 @@
-Hi {{agentName}}!
-Commission calculated for {{orderNumber}}.
-
-Commission: LKR {{commissionAmount}}
-Rate: {{commissionRate}}%
-Order Total: LKR {{totalAmount}}
-{{savingsContextTxt}}
-Commission will be processed once the order is completed and approved.
+Commission LKR {{commissionAmount}} added on {{orderNumber}}.

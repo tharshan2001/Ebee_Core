@@ -1,6 +1,7 @@
 package com.ebee.order.util;
 
 import com.ebee.common.util.NumberUtils;
+import org.springframework.web.util.HtmlUtils;
 import com.ebee.customer.entity.Customer;
 import com.ebee.order.entity.Order;
 import com.ebee.order.entity.OrderItem;
@@ -29,7 +30,7 @@ public final class OrderItemSummaryBuilder {
     public static String buildItemSummaryHtml(Order order) {
         return order.getItems().stream()
                 .map(item -> {
-                    String name = item.displayName();
+                    String name = HtmlUtils.htmlEscape(item.displayName());
                     BigDecimal qty = item.getQuantity();
                     BigDecimal unitPrice = item.getUnitPrice();
                     BigDecimal lineTotal = unitPrice.multiply(qty);

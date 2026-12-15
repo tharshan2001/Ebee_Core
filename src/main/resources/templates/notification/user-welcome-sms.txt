@@ -1,7 +1,1 @@
-Hi {{firstName}}!
-Welcome! Your account is ready.
-
-Email: {{email}}
-Password: {{password}}
-
-Please change your password after logging in.
+Your Ebee account is ready. Tap Forgot password to choose your password.

@@ -33,7 +33,8 @@ public class AuthController {
             HttpServletRequest servletRequest,
             HttpServletResponse response) {
         String clientIp = RequestUtils.getClientIp(servletRequest);
-        AuthResponse authResponse = authService.login(request, clientIp);
+        AuthResponse authResponse = authService.login(request, clientIp,
+                servletRequest.getHeader("User-Agent"), servletRequest.getHeader("X-Device-Id"));
 
         addAuthCookies(response, servletRequest, authResponse.getToken(), authResponse.getRefreshToken());
 

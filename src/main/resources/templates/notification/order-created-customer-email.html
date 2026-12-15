@@ -1,58 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<style>
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; background-color: #f4f4f4; }
-  .container { max-width: 600px; margin: 40px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-  .header { background: #1a73e8; padding: 32px 40px; text-align: center; }
-  .header h1 { color: #ffffff; margin: 0; font-size: 24px; }
-  .body { padding: 32px 40px; color: #333333; line-height: 1.6; }
-  .body h2 { color: #1a73e8; font-size: 18px; margin-top: 24px; margin-bottom: 12px; }
-  .body p { margin: 8px 0; }
-  .order-summary { background: #f8f9fa; border-left: 4px solid #1a73e8; padding: 16px 20px; margin: 16px 0; border-radius: 4px; }
-  .order-summary table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  .order-summary th { text-align: left; padding: 8px 12px; border-bottom: 2px solid #e5e7eb; color: #6b7280; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
-  .order-summary td { padding: 8px 12px; }
-  .total-row td { font-weight: bold; border-top: 2px solid #e5e7eb; }
-  .savings { color: #059669; font-weight: bold; }
-  .discount-breakdown { background: #f0fdf4; border-left: 4px solid #059669; padding: 12px 16px; margin: 16px 0; border-radius: 4px; font-size: 14px; }
-  .discount-breakdown p { margin: 4px 0; }
-  .footer { padding: 24px 40px; text-align: center; color: #888888; font-size: 13px; border-top: 1px solid #e0e0e0; }
-  .footer p { margin: 4px 0; }
-</style>
-</head>
-<body>
-<div class="container">
-  <div class="header"><h1>Order Placed Successfully</h1></div>
-  <div class="body">
-    <p>Hi {{firstName}}!</p>
-    <p>Your order <strong>{{orderNumber}}</strong> has been placed successfully. We are now processing it and will keep you updated on its progress.</p>
-
-    <h2>Order Summary</h2>
-    <div class="order-summary">
-      <table>
-        <thead><tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Unit Price</th><th style="text-align:right;">Total</th></tr></thead>
-        <tbody>
-          {{itemSummaryHtml}}
-        </tbody>
-        <tfoot>
-          <tr class="total-row"><td colspan="3" style="text-align:right;padding:8px 12px;">Subtotal</td><td style="text-align:right;padding:8px 12px;">LKR {{subtotal}}</td></tr>
-          <tr class="total-row"><td colspan="3" style="text-align:right;padding:8px 12px;">Discount</td><td style="text-align:right;padding:8px 12px;" class="savings">−LKR {{discount}}</td></tr>
-          <tr class="total-row"><td colspan="3" style="text-align:right;padding:8px 12px;">Total</td><td style="text-align:right;padding:8px 12px;">LKR {{totalAmount}}</td></tr>
-        </tfoot>
-      </table>
-    </div>
-
-    {{savingsBlock}}
-
-    <p>If you have any questions regarding your order, please contact our support team at <strong>support@ebee.com</strong> or call <strong>+94 11 234 5678</strong>.</p>
-  </div>
-  <div class="footer">
-    <p>&copy; 2026 Ebee. All rights reserved.</p>
-    <p>This is an automated message, please do not reply directly.</p>
-  </div>
-</div>
-</body>
-</html>
+<!--title:Thanks for your order-->
+<!--banner:jars-->
+<!--preview:Total LKR {{totalAmount}}.-->
+<h1 class="tx" style="margin:0 0 8px;font-size:22px;line-height:28px;font-weight:700;color:#1C1C1E;">Thanks for your order, {{firstName}}</h1>
+<p class="tx" style="margin:0 0 12px;font-size:15px;line-height:23px;color:#1C1C1E;">Order <b>{{orderNumber}}</b>. We’ll text you when it leaves us.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="cd" bgcolor="#F6F6F8" style="background:#F6F6F8;border:1px solid #e6e7eb;border-radius:12px;margin:14px 0;"><tr><td style="padding:4px 16px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;"><tr><td class="mut" style="padding:10px 0 4px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#5f5f66;">Item</td><td align="center" class="mut" style="padding:10px 0 4px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#5f5f66;">Qty</td><td align="right" class="mut" style="padding:10px 0 4px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#5f5f66;">Price</td><td align="right" class="mut" style="padding:10px 0 4px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#5f5f66;">Total</td></tr>{{itemSummaryHtml}}<tr><td colspan="3" class="mut" style="padding:9px 0;font-size:14px;color:#5f5f66;">Subtotal</td><td align="right" class="tx" style="padding:9px 0;font-weight:600;">LKR {{subtotal}}</td></tr><tr><td colspan="3" class="mut" style="padding:9px 0;font-size:14px;color:#5f5f66;">Discount</td><td align="right" style="padding:9px 0;font-weight:600;color:#17703c;">− LKR {{discount}}</td></tr><tr><td colspan="3" class="tx" style="padding:9px 0;font-size:15px;font-weight:700;">Total</td><td align="right" class="tx" style="padding:9px 0;font-size:15px;font-weight:700;">LKR {{totalAmount}}</td></tr></table></td></tr></table>
+{{savingsBlock}}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 6px;"><tr><td align="center" class="btn" bgcolor="#FFC107" style="border-radius:24px;"><a href="{{shopUrl}}" class="btn" style="display:block;padding:14px 26px;font-size:15px;line-height:20px;font-weight:700;color:#1C1C1E;text-decoration:none;border-radius:24px;">Open the shop</a></td></tr></table>

@@ -1,7 +1,1 @@
-Hi {{firstName}}!
-Your driver account is ready.
-
-Email: {{email}}
-Password: {{password}}
-
-Please change your password after logging in.
+Your eBee Go account is ready. Tap Forgot password to choose your password.

@@ -9,6 +9,11 @@ public interface AuthService {
 
     AuthResponse login(LoginRequest request, String clientIp);
 
+    /** The same, told which browser or app (and, from the Ebee apps, which install) is signing in. */
+    default AuthResponse login(LoginRequest request, String clientIp, String userAgent, String deviceId) {
+        return login(request, clientIp);
+    }
+
     UserResponse register(RegisterRequest request);
 
     AuthResponse refreshToken(String refreshToken);

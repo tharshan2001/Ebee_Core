@@ -1,6 +1,0 @@
-Hi {{driverName}}!
-You're assigned to deliver {{orderNumber}}.
-
-District: {{district}}
-
-Check the app for details.

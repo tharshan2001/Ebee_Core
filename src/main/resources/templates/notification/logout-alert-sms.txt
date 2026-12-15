@@ -1,5 +1,0 @@
-Logged out of Ebee
-
-Time: {{logoutTime}}
-
-If this wasn't you, change your password now.

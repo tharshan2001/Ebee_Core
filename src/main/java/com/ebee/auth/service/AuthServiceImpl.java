@@ -67,9 +67,15 @@ public class AuthServiceImpl implements AuthService {
     private final RateLimitingService rateLimitingService;
     private final IpWhitelistService ipWhitelistService;
     private final ApplicationEventPublisher eventPublisher;
+    private final LoginDeviceService loginDeviceService;
 
     @Override
     public AuthResponse login(LoginRequest request, String clientIp) {
+        return login(request, clientIp, null, null);
+    }
+
+    @Override
+    public AuthResponse login(LoginRequest request, String clientIp, String userAgent, String deviceId) {
         String email = request.getEmail();
         String loginKey = "login:" + email;
 
@@ -113,7 +119,7 @@ public class AuthServiceImpl implements AuthService {
         user.setRefreshTokenHash(sha256Hex(refreshToken));
         userRepository.save(user);
 
-        sendLoginAlert(user);
+        sendLoginAlert(user, userAgent, deviceId);
 
         auditLogService.record(AuditAction.LOGIN, "User", user.getId(),
                 "User " + user.getEmail() + " logged in as " + user.getRole());
@@ -134,47 +140,22 @@ public class AuthServiceImpl implements AuthService {
                 .build();
     }
 
-    private void sendLoginAlert(User user) {
-        if (!Boolean.TRUE.equals(user.getLoginAlertsEnabled())) {
-            return;
-        }
-
+    /** Only a device the person has not used before is worth an alert. */
+    private void sendLoginAlert(User user, String userAgent, String deviceId) {
         try {
-            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy\nHH:mm"));
+            // Always remembered, so switching alerts on later does not flag everyday devices as new.
+            boolean newDevice = loginDeviceService.isNewDevice(user.getId(), userAgent, deviceId);
+            if (!newDevice || !Boolean.TRUE.equals(user.getLoginAlertsEnabled())) {
+                return;
+            }
+            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM d, h:mm a"));
             String subject = "New login to Ebee";
             notificationPort.notifyUser(user, subject, "login-alert",
-                    Map.of("firstName", user.getFirstName(), "loginTime", time, "email", user.getEmail()),
+                    Map.of("firstName", user.getFirstName(), "loginTime", time, "email", user.getEmail(),
+                            "device", LoginDeviceService.label(userAgent)),
                     Set.of());
         } catch (Exception e) {
             log.warn("Failed to send login alert to {}: {}", user.getEmail(), e.getMessage(), e);
-        }
-    }
-
-    private void sendLogoutAlert(User user) {
-        if (!Boolean.TRUE.equals(user.getLoginAlertsEnabled())) {
-            return;
-        }
-
-        try {
-            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy\nHH:mm"));
-            String subject = "Logged out of Ebee";
-            notificationPort.notifyUser(user, subject, "logout-alert",
-                    Map.of("firstName", user.getFirstName(), "logoutTime", time, "email", user.getEmail()),
-                    Set.of());
-        } catch (Exception e) {
-            log.warn("Failed to send logout alert to {}: {}", user.getEmail(), e.getMessage(), e);
-        }
-    }
-
-    private void sendPasswordChangedAlert(User user) {
-        try {
-            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy\nHH:mm"));
-            String subject = "Password changed";
-            notificationPort.notifyUser(user, subject, "password-changed",
-                    Map.of("firstName", user.getFirstName(), "changeTime", time, "email", user.getEmail()),
-                    Set.of());
-        } catch (Exception e) {
-            log.error("Failed to send password changed alert to {}: {}", user.getEmail(), e.getMessage(), e);
         }
     }
 
@@ -278,7 +259,6 @@ public class AuthServiceImpl implements AuthService {
         user.setRefreshTokenHash(null);
         userRepository.save(user);
         agentRepository.clearFcmTokenOfUser(user.getId());
-        sendLogoutAlert(user);
         auditLogService.record(AuditAction.LOGOUT, "User", user.getId(),
                 "User " + user.getEmail() + " logged out");
     }

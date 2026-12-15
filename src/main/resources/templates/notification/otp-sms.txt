@@ -1,7 +1,2 @@
-Ebee code for {{purpose}}
-
-Your code:
-
-{{otp}}
-
-Expires in 5 minutes.
+{{otp}} is your Ebee code. Valid 5 min. Never share it.
+@ebee.lk #{{otp}}

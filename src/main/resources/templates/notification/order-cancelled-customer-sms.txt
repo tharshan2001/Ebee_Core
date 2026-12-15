@@ -1,4 +1,1 @@
-Hi {{firstName}}!
-Order {{orderNumber}} is cancelled.
-
-Need help? Contact support@ebee.com or call +94 11 234 5678.
+Order {{orderNumber}} was cancelled. Questions? Write to info@ebee.lk

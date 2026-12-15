@@ -26,6 +26,7 @@ public class NotificationProperties {
         private String supportEmail = "info@ebee.lk";
         private String supportPhone = "";
         private String assetsBaseUrl = "https://ebee.lk/mail";
+        private String apiBaseUrl = "https://ebee.lk/api";
         private String shopUrl = "https://buy.ebee.lk";
         private String agentUrl = "https://agent.ebee.lk";
         private String signInUrl = "https://admin.ebee.lk";

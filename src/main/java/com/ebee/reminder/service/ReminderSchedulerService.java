@@ -27,6 +27,7 @@ public class ReminderSchedulerService {
     private final ReminderRepository reminderRepository;
     private final NotificationPort notificationPort;
     private final com.ebee.common.service.ScheduledJobMonitor jobMonitor;
+    private final ReminderActionLinks actionLinks;
 
     @Scheduled(fixedRate = 60_000)
     @SchedulerLock(name = "processReminders", lockAtMostFor = "PT2M", lockAtLeastFor = "PT55S")
@@ -51,6 +52,7 @@ public class ReminderSchedulerService {
                 p.put("title", reminder.getTitle());
                 p.put("description", reminder.getDescription() != null ? reminder.getDescription() : "");
                 p.put("priority", reminder.getPriority() != null ? reminder.getPriority().name() : "");
+                p.put("doneUrl", actionLinks.link(reminder, ReminderActionLinks.Action.DONE));
 
                 if (Boolean.TRUE.equals(reminder.getSendEmail()) || Boolean.TRUE.equals(reminder.getSendSms())) {
                     notificationPort.notifyUser(reminder.getUser(), subject, "reminder-due", p, Set.of());
@@ -95,6 +97,7 @@ public class ReminderSchedulerService {
                 p.put("reminderTime", timeStr);
                 p.put("reminderTimeSuffix", timeStr.isEmpty() ? "" : " at " + timeStr);
                 p.put("priority", reminder.getPriority() != null ? reminder.getPriority().name() : "");
+                p.put("snoozeUrl", actionLinks.link(reminder, ReminderActionLinks.Action.SNOOZE));
 
                 if (Boolean.TRUE.equals(reminder.getSendEmail()) || Boolean.TRUE.equals(reminder.getSendSms())) {
                     notificationPort.notifyUser(reminder.getUser(), subject, "reminder-early", p, Set.of());

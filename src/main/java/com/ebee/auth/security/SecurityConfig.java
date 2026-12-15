@@ -66,6 +66,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**", "/api/combos/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/agent-applications").permitAll()
                 .requestMatchers("/api/whatsapp/webhook").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/reminder-actions/*").permitAll()
                 // Customers are not Spring users: the shop controller checks their own session cookie.
                 .requestMatchers("/api/shop/**").permitAll()
                 .requestMatchers("/ws/**", "/raw-ws/**").permitAll()

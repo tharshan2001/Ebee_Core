@@ -51,6 +51,7 @@ class LedgerControllerSecurityTest {
     @BeforeEach
     void setUp() {
         when(rateLimitingService.isIpAllowed(anyString())).thenReturn(true);
+        when(rateLimitingService.isReadAllowed(anyString())).thenReturn(true);
         when(ipWhitelistService.isAllowed(any(), anyString())).thenReturn(true);
         when(ledgerService.getCustomerBalance(any())).thenReturn(BigDecimal.ZERO);
         when(ledgerService.recordCustomerPayment(any(), any(), any(), any(), any()))

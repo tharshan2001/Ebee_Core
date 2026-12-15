@@ -4,6 +4,7 @@ import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.mailbox.config.InboxProperties;
 import com.ebee.mailbox.dto.InboxMessage;
 import com.ebee.mailbox.dto.InboxSummary;
+import com.ebee.mailbox.enums.Mailbox;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.user.GreenMailUser;
 import com.icegreen.greenmail.util.ServerSetupTest;
@@ -43,8 +44,8 @@ class InboxServiceTest {
     }
 
     private InboxService service(String password) {
-        return new InboxService(new InboxProperties("127.0.0.1", mail.getImap().getPort(), false, LOGIN, password,
-                "info@ebee.lk"));
+        return new InboxService(new ImapMailbox(new InboxProperties("127.0.0.1", mail.getImap().getPort(), false, LOGIN,
+                password, "info@ebee.lk", "Sent Mail", "System", 30)));
     }
 
     private MimeMessage draft(String to, String subject) throws MessagingException {
@@ -68,13 +69,13 @@ class InboxServiceTest {
         deliver("info@ebee.lk", "second");
         deliver("info@ebee.lk", "third");
 
-        Page<InboxSummary> page = inbox.list(0, 2, false);
+        Page<InboxSummary> page = inbox.list(Mailbox.INBOX, 0, 2, false);
         assertThat(page.getTotalElements()).isEqualTo(3);
         assertThat(page.getContent()).extracting(InboxSummary::subject).containsExactly("third", "second");
         assertThat(page.getContent().get(0).fromName()).isEqualTo("Nimal Perera");
         assertThat(page.getContent().get(0).fromEmail()).isEqualTo("nimal@example.com");
-        assertThat(inbox.list(1, 2, false).getContent()).extracting(InboxSummary::subject).containsExactly("first");
-        assertThat(inbox.list(5, 2, false).getContent()).isEmpty();
+        assertThat(inbox.list(Mailbox.INBOX, 1, 2, false).getContent()).extracting(InboxSummary::subject).containsExactly("first");
+        assertThat(inbox.list(Mailbox.INBOX, 5, 2, false).getContent()).isEmpty();
     }
 
     @Test
@@ -99,12 +100,12 @@ class InboxServiceTest {
         message.saveChanges();
         user.deliver(message);
 
-        InboxMessage opened = inbox.get(inbox.list(0, 10, false).getContent().get(0).uid());
+        InboxMessage opened = inbox.get(Mailbox.INBOX, inbox.list(Mailbox.INBOX, 0, 10, false).getContent().get(0).uid());
 
         assertThat(opened.html()).isEqualTo("<p>rich words</p>");
         assertThat(opened.text()).isEqualTo("plain words");
         assertThat(opened.attachments()).singleElement().satisfies(a -> assertThat(a.name()).isEqualTo("quote.csv"));
-        assertThat(inbox.list(0, 10, false).getContent().get(0).read()).isFalse();
+        assertThat(inbox.list(Mailbox.INBOX, 0, 10, false).getContent().get(0).read()).isFalse();
     }
 
     @Test
@@ -119,8 +120,8 @@ class InboxServiceTest {
             }
         }
 
-        assertThat(inbox.list(0, 10, true).getContent()).extracting(InboxSummary::subject).containsExactly("new");
-        assertThat(inbox.list(0, 10, false).getTotalElements()).isEqualTo(2);
+        assertThat(inbox.list(Mailbox.INBOX, 0, 10, true).getContent()).extracting(InboxSummary::subject).containsExactly("new");
+        assertThat(inbox.list(Mailbox.INBOX, 0, 10, false).getTotalElements()).isEqualTo(2);
     }
 
     @Test
@@ -128,21 +129,21 @@ class InboxServiceTest {
         deliver("someone@private.example", "personal");
         long uid = uidOfFirstMail();
 
-        assertThatThrownBy(() -> inbox.get(uid)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> inbox.get(Mailbox.INBOX, uid)).isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
     void wrongPassword_givesAReadableError() {
-        assertThatThrownBy(() -> service("nope").list(0, 10, false))
+        assertThatThrownBy(() -> service("nope").list(Mailbox.INBOX, 0, 10, false))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Couldn't open the mailbox");
     }
 
     @Test
     void withoutALogin_saysItIsNotSetUp() {
-        InboxService unset = new InboxService(new InboxProperties("127.0.0.1", 1, false, "", "", "info@ebee.lk"));
+        InboxService unset = new InboxService(new ImapMailbox(new InboxProperties("127.0.0.1", 1, false, "", "", "info@ebee.lk", null, null, 0)));
 
-        assertThatThrownBy(() -> unset.list(0, 10, false))
+        assertThatThrownBy(() -> unset.list(Mailbox.INBOX, 0, 10, false))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("not set up");
     }

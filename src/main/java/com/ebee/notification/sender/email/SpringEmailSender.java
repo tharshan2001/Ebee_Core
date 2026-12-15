@@ -18,10 +18,12 @@ import org.springframework.util.StringUtils;
 public class SpringEmailSender implements EmailSender {
 
     private final JavaMailSender mailSender;
+    private final SentMailCopier archive;
     private final String from;
 
-    public SpringEmailSender(JavaMailSender mailSender, @Value("${spring.mail.from:}") String from) {
+    public SpringEmailSender(JavaMailSender mailSender, SentMailCopier archive, @Value("${spring.mail.from:}") String from) {
         this.mailSender = mailSender;
+        this.archive = archive;
         this.from = from;
     }
 
@@ -56,6 +58,8 @@ public class SpringEmailSender implements EmailSender {
             }
 
             mailSender.send(message);
+            // Mail sent through the relay is not filed anywhere by itself; keep a copy so the admin Outbox shows it.
+            archive.save(message);
 
             log.info("Email sent successfully to: {}", request.getTo());
             return NotificationResult.builder()

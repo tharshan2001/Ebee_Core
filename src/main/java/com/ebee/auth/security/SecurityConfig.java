@@ -44,6 +44,7 @@ public class SecurityConfig {
     private final UserDetailsServiceImpl userDetailsService;
     private final JwtService jwtService;
     private final RateLimitingFilter rateLimitingFilter;
+    private final IpBlockFilter ipBlockFilter;
     private final IpWhitelistFilter ipWhitelistFilter;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final AppProperties appProperties;
@@ -66,17 +67,18 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**", "/api/combos/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/agent-applications").permitAll()
                 .requestMatchers("/api/whatsapp/webhook").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/reminder-actions/*").permitAll()
                 // Customers are not Spring users: the shop controller checks their own session cookie.
                 .requestMatchers("/api/shop/**").permitAll()
                 .requestMatchers("/ws/**", "/raw-ws/**").permitAll()
                 // "Choose what we send you": the signed token in the link is the authorisation.
                 .requestMatchers("/api/preferences/**").permitAll()
-                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .anyRequest().authenticated()
             )
             .userDetailsService(userDetailsService)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(rateLimitingFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(ipBlockFilter, JwtAuthenticationFilter.class)
             .addFilterAfter(ipWhitelistFilter, JwtAuthenticationFilter.class)
             .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedEntryPoint()))
             .headers(headers -> headers

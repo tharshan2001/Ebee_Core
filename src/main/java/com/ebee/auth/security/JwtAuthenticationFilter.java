@@ -49,9 +49,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || path.startsWith("/api/preferences/")
                 || path.startsWith("/api/shop/")
                 || path.startsWith("/ws")
-                || path.startsWith("/raw-ws")
-                || path.startsWith("/v3/api-docs")
-                || path.startsWith("/swagger-ui");
+                || path.startsWith("/raw-ws");
     }
 
     private boolean isCatalogueRead(HttpServletRequest request) {

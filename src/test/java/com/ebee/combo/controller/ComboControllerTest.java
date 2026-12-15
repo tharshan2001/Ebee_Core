@@ -55,6 +55,7 @@ class ComboControllerTest {
     @BeforeEach
     void setUp() {
         when(rateLimitingService.isIpAllowed(any(String.class))).thenReturn(true);
+        when(rateLimitingService.isReadAllowed(any(String.class))).thenReturn(true);
 
         comboResponse = new ComboResponse();
         comboResponse.setId(UUID.randomUUID());

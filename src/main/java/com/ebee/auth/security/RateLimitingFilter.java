@@ -33,12 +33,27 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         String method = request.getMethod();
 
+        String uri = request.getRequestURI();
+
+        if ("GET".equalsIgnoreCase(method)) {
+            if (!uri.startsWith("/actuator/health") && !rateLimitingService.isReadAllowed(RequestUtils.getClientIp(request))) {
+                tooMany(response, "IP read rate limit exceeded: {}", RequestUtils.getClientIp(request));
+                return;
+            }
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         if (!"POST".equalsIgnoreCase(method)) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String uri = request.getRequestURI();
+        if ("/api/agent-applications".equals(uri)
+                && !rateLimitingService.isApplicationAllowed(RequestUtils.getClientIp(request))) {
+            tooMany(response, "Agent application rate limit exceeded: {}", RequestUtils.getClientIp(request));
+            return;
+        }
         if (RATE_LIMIT_EXCLUSIONS.contains(uri)) {
             filterChain.doFilter(request, response);
             return;
@@ -47,13 +62,17 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         String clientIp = RequestUtils.getClientIp(request);
 
         if (!rateLimitingService.isIpAllowed(clientIp)) {
-            log.warn("IP rate limit exceeded: {}", clientIp);
-            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            response.setContentType("application/json");
-            response.getWriter().write("{\"success\":false,\"message\":\"Too many requests. Please try again later.\"}");
+            tooMany(response, "IP rate limit exceeded: {}", clientIp);
             return;
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void tooMany(HttpServletResponse response, String logMessage, String ip) throws IOException {
+        log.warn(logMessage, ip);
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setContentType("application/json");
+        response.getWriter().write("{\"success\":false,\"message\":\"Too many requests. Please try again later.\"}");
     }
 }

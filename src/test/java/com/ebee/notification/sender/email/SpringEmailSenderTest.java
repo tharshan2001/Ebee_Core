@@ -16,14 +16,16 @@ import static org.mockito.Mockito.when;
 class SpringEmailSenderTest {
 
     private final JavaMailSender mailSender = mock(JavaMailSender.class);
+    private final SentMailCopier archive = mock(SentMailCopier.class);
     private final MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
 
     private void send(String from) {
         when(mailSender.createMimeMessage()).thenReturn(message);
-        SpringEmailSender sender = new SpringEmailSender(mailSender, from);
+        SpringEmailSender sender = new SpringEmailSender(mailSender, archive, from);
         assertThat(sender.send(EmailRequest.builder()
                 .to("customer@example.com").subject("Code").body("1234").build()).isSuccess()).isTrue();
         verify(mailSender).send(message);
+        verify(archive).save(message);
     }
 
     @Test

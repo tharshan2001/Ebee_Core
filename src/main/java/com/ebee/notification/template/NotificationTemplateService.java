@@ -25,6 +25,7 @@ public class NotificationTemplateService {
     private static final Pattern UNFILLED = Pattern.compile("\\{\\{[A-Za-z0-9_.]+}}");
 
     private static final Pattern TITLE = Pattern.compile("<!--title:(.*?)-->", Pattern.DOTALL);
+    private static final Pattern BANNER = Pattern.compile("<!--banner:(.*?)-->", Pattern.DOTALL);
     private static final Pattern PREVIEW = Pattern.compile("<!--preview:(.*?)-->", Pattern.DOTALL);
 
     private final ResourceLoader resourceLoader;
@@ -135,8 +136,9 @@ public class NotificationTemplateService {
         if (layout.isEmpty()) return fragment;
         String title = first(TITLE, fragment);
         String preview = first(PREVIEW, fragment);
-        String body = TITLE.matcher(PREVIEW.matcher(fragment).replaceAll("")).replaceAll("");
-        String out = layout.replace("{{content}}", body)
+        String banner = first(BANNER, fragment);
+        String body = BANNER.matcher(TITLE.matcher(PREVIEW.matcher(fragment).replaceAll("")).replaceAll("")).replaceAll("");
+        String out = layout.replace("{{banner}}", bannerHtml(banner)).replace("{{content}}", body)
                 .replace("{{preheader}}", preview)
                 .replace("{{pageTitle}}", title);
         for (Map.Entry<String, String> e : sharedValues().entrySet()) {
@@ -144,6 +146,18 @@ public class NotificationTemplateService {
         }
         String phone = mail.getSupportPhone();
         return out.replace("{{supportLine}}", phone == null || phone.isBlank() ? "" : " &nbsp;&middot;&nbsp; " + phone);
+    }
+
+    /** A picture band under the logo, or a thin honey line when the email has none. */
+    private String bannerHtml(String kind) {
+        if (kind.isEmpty()) {
+            return "<tr><td class=\"band\" bgcolor=\"#FFEFB8\" style=\"background:#FFEFB8;height:8px;line-height:8px;font-size:0;\">&nbsp;</td></tr>";
+        }
+        String base = mail.getAssetsBaseUrl() + "/banner-" + kind;
+        return "<tr><td class=\"band\" bgcolor=\"#FFEFB8\" style=\"background:#FFEFB8;font-size:0;line-height:0;\">"
+                + "<img class=\"lt\" src=\"" + base + ".jpg\" alt=\"\" width=\"560\" style=\"display:block;width:100%;height:auto;border:0;\">"
+                + "<img class=\"dk\" src=\"" + base + "-dark.jpg\" alt=\"\" width=\"560\" style=\"width:100%;height:auto;border:0;\">"
+                + "</td></tr>";
     }
 
     private static String first(Pattern p, String text) {

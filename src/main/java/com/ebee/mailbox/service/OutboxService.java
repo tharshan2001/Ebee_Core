@@ -61,7 +61,7 @@ public class OutboxService {
             log.warn("Could not send mail: {}", e.getMessage());
             throw new IllegalStateException("Couldn't send the mail. Check the address and try again.");
         }
-        return new SendMailResult(archive.save(message));
+        return new SendMailResult(archive.saveSent(message));
     }
 
     private static InternetAddress[] recipients(String list) {

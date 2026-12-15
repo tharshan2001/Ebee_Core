@@ -42,7 +42,7 @@ class OutboxServiceTest {
 
     private ImapMailbox imap(String password) {
         return new ImapMailbox(new InboxProperties("127.0.0.1", mail.getImap().getPort(), false, LOGIN, password,
-                "info@ebee.lk", "Sent Mail"));
+                "info@ebee.lk", "Sent Mail", "System", 30));
     }
 
     private OutboxService outbox(String password) {

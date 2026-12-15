@@ -153,6 +153,8 @@ app:
     password: ${MAIL_INBOX_PASSWORD:}
     address: ${MAIL_INBOX_ADDRESS:info@ebee.lk}
     sent-folder: "${MAIL_INBOX_SENT_FOLDER:[Gmail]/Sent Mail}"
+    system-folder: "${MAIL_INBOX_SYSTEM_FOLDER:Ebee System}"
+    system-retention-days: ${MAIL_INBOX_SYSTEM_RETENTION_DAYS:30}
   assistant:
     enabled: ${APP_ASSISTANT_ENABLED:false}
     retrieval:

@@ -29,8 +29,7 @@ public class CategoryService {
                 .map(existing -> {
                     if (Boolean.FALSE.equals(existing.getIsActive())) {
                         existing.setIsActive(true);
-                        existing.setName(name);
-                        categoryRepository.saveAndFlush(existing);
+                        rename(existing, name);
                         applySubCategories(existing, request);
                         return toResponse(existing);
                     }
@@ -70,11 +69,19 @@ public class CategoryService {
             throw new IllegalArgumentException("Category already exists: " + newName);
         }
 
-        category.setName(newName);
         category.setIsActive(true);
-        category = categoryRepository.saveAndFlush(category);
+        rename(category, newName);
         applySubCategories(category, request);
         return toResponse(category);
+    }
+
+    private void rename(Category category, String newName) {
+        String oldName = category.getName();
+        category.setName(newName);
+        categoryRepository.saveAndFlush(category);
+        if (!oldName.equals(newName)) {
+            categoryRepository.renameOnProducts(oldName, newName);
+        }
     }
 
     private void applySubCategories(Category category, CategoryRequest request) {

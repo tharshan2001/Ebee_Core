@@ -1,5 +1,8 @@
 package com.ebee.combo.controller;
 
+import com.ebee.common.util.PaginationUtils;
+import com.ebee.common.util.SortUtils;
+import com.ebee.common.util.SortableFields;
 import com.ebee.combo.dto.ComboRequest;
 import com.ebee.combo.dto.ComboResponse;
 import com.ebee.combo.service.ComboService;
@@ -10,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -65,8 +67,7 @@ public class ComboController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
-        Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
-        Pageable pageable = PageRequest.of(page, size, sort);
+        Pageable pageable = pageable(page, size, sortBy, sortDir);
         Page<ComboResponse> combos = comboService.listActiveCombos(search, pageable);
         return ResponseEntity.ok(ApiResponse.success("Combos retrieved successfully",
                 PageResponse.from(combos)));
@@ -80,10 +81,15 @@ public class ComboController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
-        Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
-        Pageable pageable = PageRequest.of(page, size, sort);
+        Pageable pageable = pageable(page, size, sortBy, sortDir);
         Page<ComboResponse> combos = comboService.listAllCombos(search, pageable);
         return ResponseEntity.ok(ApiResponse.success("All combos retrieved successfully",
                 PageResponse.from(combos)));
+    }
+
+    private static Pageable pageable(int page, int size, String sortBy, String sortDir) {
+        String direction = "asc".equalsIgnoreCase(sortDir) ? ",asc" : ",desc";
+        return PageRequest.of(PaginationUtils.safePage(page), PaginationUtils.safeSize(size),
+                SortUtils.parse(sortBy + direction, SortableFields.AllowedFor.COMBO));
     }
 }

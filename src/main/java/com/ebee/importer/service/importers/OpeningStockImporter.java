@@ -81,6 +81,11 @@ public class OpeningStockImporter implements RowImporter {
                 errors.add(new RowError(row.rowNumber(), "item_code", "no product with item code '" + code + "' (import products first)"));
                 continue;
             }
+            if (product.get().isVariableHeader()) {
+                errors.add(new RowError(row.rowNumber(), "item_code", product.get().getName()
+                        + " has variations; enter stock against each variation's item code"));
+                continue;
+            }
             if (product.get().tracksExpiry() && expiry == null) {
                 errors.add(new RowError(row.rowNumber(), "expiry_date", "is required: " + product.get().getName() + " tracks expiry"));
             }

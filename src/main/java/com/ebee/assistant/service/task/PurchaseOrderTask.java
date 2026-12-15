@@ -81,7 +81,8 @@ public class PurchaseOrderTask implements ChatTask {
     /** Active products whose name or code contains the words typed, whatever their case. */
     private List<Product> products(String term) {
         return productRepository.findAllById(
-                productRepository.findProductIdsBySearchTerm(term, PageRequest.of(0, 20)).getContent());
+                productRepository.findProductIdsBySearchTerm(term, PageRequest.of(0, 20,
+                        org.springframework.data.domain.Sort.by("createdAt").descending())).getContent());
     }
 
     @Override

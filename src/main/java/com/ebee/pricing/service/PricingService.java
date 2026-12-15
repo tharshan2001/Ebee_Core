@@ -107,6 +107,9 @@ public class PricingService {
     public PriceGroup updateGroup(UUID id, String name, String description, Boolean active) {
         PriceGroup g = requireGroup(id);
         if (name != null && !name.isBlank()) {
+            if (!name.trim().equalsIgnoreCase(g.getName()) && groupRepository.existsByNameIgnoreCase(name.trim())) {
+                throw new IllegalArgumentException("A price group named '" + name.trim() + "' already exists");
+            }
             g.setName(name.trim());
         }
         g.setDescription(description);

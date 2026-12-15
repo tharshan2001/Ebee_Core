@@ -687,17 +687,23 @@ public class InventoryService {
                 .stream()
                 .collect(Collectors.toMap(inv -> inv.getProduct().getId(), Function.identity()));
 
+        // Two lines can name the same product (a combo's item given free again): check what they need together.
+        Map<UUID, BigDecimal> needed = new java.util.LinkedHashMap<>();
         for (int i = 0; i < productIds.size(); i++) {
-            Inventory inv = inventoryMap.get(productIds.get(i));
+            needed.merge(productIds.get(i), quantities.get(i), BigDecimal::add);
+        }
+
+        for (Map.Entry<UUID, BigDecimal> line : needed.entrySet()) {
+            Inventory inv = inventoryMap.get(line.getKey());
             if (inv == null) {
-                throw new ResourceNotFoundException("Inventory", "productId", productIds.get(i));
+                throw new ResourceNotFoundException("Inventory", "productId", line.getKey());
             }
-            if (inv.getQuantity().compareTo(quantities.get(i)) < 0) {
+            if (inv.getQuantity().compareTo(line.getValue()) < 0) {
                 throw new IllegalArgumentException(
                         (inv.getQuantity().signum() == 0 ? "Out of stock: " : "Insufficient stock for ")
                                 + inv.getProduct().getName()
                                 + " (available: " + inv.getQuantity()
-                                + ", requested: " + quantities.get(i) + ")");
+                                + ", requested: " + line.getValue() + ")");
             }
         }
     }

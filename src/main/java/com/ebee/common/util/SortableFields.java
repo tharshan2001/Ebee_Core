@@ -53,6 +53,10 @@ public final class SortableFields {
             "status", "name"
     );
 
+    public static final Set<String> COMBO = Set.of(
+            "createdAt", "updatedAt", "name", "itemCode", "sellingPrice"
+    );
+
     /**
      * Parse a {@code sort} query parameter (e.g. {@code "createdAt,desc"})
      * and validate the field against the allow-list. Returns a normalised
@@ -81,7 +85,7 @@ public final class SortableFields {
         return validate(sort, allowList(allowedFor));
     }
 
-    public enum AllowedFor { ORDER, PRODUCT, CUSTOMER, AGENT, COMMISSION, DRIVER_DELIVERY, TRIP }
+    public enum AllowedFor { ORDER, PRODUCT, CUSTOMER, AGENT, COMMISSION, DRIVER_DELIVERY, TRIP, COMBO }
 
     public static Set<String> allowList(AllowedFor which) {
         return switch (which) {
@@ -92,6 +96,7 @@ public final class SortableFields {
             case COMMISSION -> COMMISSION;
             case DRIVER_DELIVERY -> DRIVER_DELIVERY;
             case TRIP -> TRIP;
+            case COMBO -> COMBO;
         };
     }
 }

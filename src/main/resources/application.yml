@@ -65,7 +65,8 @@ spring:
     port: ${MAIL_PORT:587}
     username: ${APP_GMAIL_USERNAME:}
     password: ${APP_GMAIL_PASSWORD:}
-    from: ${APP_GMAIL_USERNAME:}
+    # Gmail fills this in itself; relays such as Resend log in as a fixed user, so they need MAIL_FROM.
+    from: ${MAIL_FROM:${APP_GMAIL_USERNAME:}}
     properties:
       mail:
         debug: ${MAIL_DEBUG:false}

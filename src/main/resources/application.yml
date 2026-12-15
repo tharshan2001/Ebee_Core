@@ -129,7 +129,7 @@ notification:
   mail:
     support-email: ${MAIL_SUPPORT_EMAIL:info@ebee.lk}
     support-phone: ${MAIL_SUPPORT_PHONE:}
-    assets-base-url: ${MAIL_ASSETS_URL:https://ebee.lk/mail}
+    assets-base-url: ${MAIL_ASSETS_URL:https://ebee.lk/api/mail-assets}
     api-base-url: ${MAIL_API_URL:https://ebee.lk/api}
     shop-url: ${MAIL_SHOP_URL:https://buy.ebee.lk}
     agent-url: ${MAIL_AGENT_URL:https://agent.ebee.lk}

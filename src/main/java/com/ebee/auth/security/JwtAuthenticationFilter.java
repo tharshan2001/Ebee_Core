@@ -47,6 +47,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || ("POST".equals(request.getMethod()) && path.equals("/api/agent-applications"))
                 || path.startsWith("/api/whatsapp/webhook")
                 || path.startsWith("/api/preferences/")
+                || path.startsWith("/api/mail-assets/")
                 || path.startsWith("/api/shop/")
                 || path.startsWith("/ws")
                 || path.startsWith("/raw-ws");

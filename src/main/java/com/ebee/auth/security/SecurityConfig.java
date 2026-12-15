@@ -73,6 +73,7 @@ public class SecurityConfig {
                 .requestMatchers("/ws/**", "/raw-ws/**").permitAll()
                 // "Choose what we send you": the signed token in the link is the authorisation.
                 .requestMatchers("/api/preferences/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/mail-assets/**").permitAll()
                 .anyRequest().authenticated()
             )
             .userDetailsService(userDetailsService)

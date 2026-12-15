@@ -27,29 +27,40 @@ class LoginDeviceServiceTest {
     @Test
     void aFirstEverDeviceIsRecordedQuietly() {
         state(0, 1);
-        assertThat(service.isNewDevice(user, CHROME_WIN)).isFalse();
+        assertThat(service.isNewDevice(user, CHROME_WIN, null)).isFalse();
     }
 
     @Test
     void aSecondDeviceWarns() {
         state(1, 1);
-        assertThat(service.isNewDevice(user, CHROME_WIN)).isTrue();
+        assertThat(service.isNewDevice(user, CHROME_WIN, null)).isTrue();
     }
 
     @Test
     void aKnownDeviceDoesNotWarn() {
         state(2, 0);
-        assertThat(service.isNewDevice(user, CHROME_WIN)).isFalse();
+        assertThat(service.isNewDevice(user, CHROME_WIN, null)).isFalse();
     }
 
     @Test
     void withoutABrowserNameThereIsNothingToCompare() {
-        assertThat(service.isNewDevice(user, null)).isFalse();
+        assertThat(service.isNewDevice(user, null, null)).isFalse();
     }
 
     @Test
     void devicesGetReadableNames() {
         assertThat(LoginDeviceService.label(CHROME_WIN)).isEqualTo("Chrome on Windows");
         assertThat(LoginDeviceService.label("Mozilla/5.0 (iPhone; CPU iPhone OS 17) Safari/604.1")).isEqualTo("Safari on iPhone");
+    }
+
+    @Test
+    void anInstallIdAloneIsEnoughToTellPhonesApart() {
+        state(1, 1);
+        assertThat(service.isNewDevice(user, "okhttp/4.12", "install-2")).isTrue();
+    }
+
+    @Test
+    void theInstallIdChangesTheFingerprint() {
+        assertThat(LoginDeviceService.fingerprint("okhttp/4.12|a")).isNotEqualTo(LoginDeviceService.fingerprint("okhttp/4.12|b"));
     }
 }

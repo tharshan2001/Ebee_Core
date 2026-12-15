@@ -124,7 +124,7 @@ notification:
     username: ${DIALOG_SMS_USERNAME:}
     password: ${DIALOG_SMS_PASSWORD:}
     auth-string: ${DIALOG_SMS_AUTH_STRING:}
-    default-mask: ${DIALOG_SMS_MASK:EBEE}
+    default-mask: ${DIALOG_SMS_MASK:KISMET PLUS}
     default-campaign: ${DIALOG_SMS_CAMPAIGN:Notification}
   mail:
     support-email: ${MAIL_SUPPORT_EMAIL:info@ebee.lk}

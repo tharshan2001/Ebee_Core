@@ -9,8 +9,8 @@ public interface AuthService {
 
     AuthResponse login(LoginRequest request, String clientIp);
 
-    /** The same, told which browser or app is signing in so a new device can be flagged. */
-    default AuthResponse login(LoginRequest request, String clientIp, String userAgent) {
+    /** The same, told which browser or app (and, from the Ebee apps, which install) is signing in. */
+    default AuthResponse login(LoginRequest request, String clientIp, String userAgent, String deviceId) {
         return login(request, clientIp);
     }
 

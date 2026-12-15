@@ -191,7 +191,6 @@ public class DriverTripService {
                 order.setTrip(trip);
                 order.setDeliveryAssignedTo(driver.getUser());
                 orderRepository.save(order);
-                deliveryArranged.send(order);
                 if (trip.getStatus() == TripStatus.IN_PROGRESS) {
                     assignOnRunningTrip(order);
                 }
@@ -243,6 +242,7 @@ public class DriverTripService {
         orderRepository.save(order);
         eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
                 this, order, result.previousStatus(), "Added to running trip", LocalDateTime.now()));
+        deliveryArranged.send(order);
     }
 
     @Transactional

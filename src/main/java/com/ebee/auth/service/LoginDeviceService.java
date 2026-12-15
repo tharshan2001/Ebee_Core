@@ -23,11 +23,15 @@ public class LoginDeviceService {
      * recorded quietly, so nobody is alerted about their own first sign-in or on the day this
      * goes live.
      */
-    public boolean isNewDevice(UUID userId, String userAgent) {
-        if (userAgent == null || userAgent.isBlank()) {
+    public boolean isNewDevice(UUID userId, String userAgent, String deviceId) {
+        boolean noAgent = userAgent == null || userAgent.isBlank();
+        boolean noId = deviceId == null || deviceId.isBlank();
+        if (noAgent && noId) {
             return false;
         }
-        String fingerprint = fingerprint(userAgent);
+        // Phones running the Ebee apps all send the same User-Agent, so an id the app keeps per install
+        // (X-Device-Id) is part of the fingerprint when it is sent.
+        String fingerprint = fingerprint((noAgent ? "" : userAgent) + "|" + (noId ? "" : deviceId.trim()));
         Integer known = jdbc.queryForObject("SELECT count(*) FROM login_devices WHERE user_id = ?", Integer.class, userId);
         int inserted = jdbc.update("INSERT INTO login_devices (user_id, fingerprint, label) VALUES (?, ?, ?) "
                 + "ON CONFLICT (user_id, fingerprint) DO NOTHING", userId, fingerprint, label(userAgent));

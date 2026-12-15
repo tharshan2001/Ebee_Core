@@ -42,15 +42,18 @@ public class ExpiringStockNotifier {
     @Scheduled(cron = "0 0 8 * * MON")
     @SchedulerLock(name = "expiringStockNotice", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
     public void sendWeeklyNotice() {
-        List<ExpiringStockResponse> batches = inventoryService.expiringStock(DAYS, null).stream()
+        List<ExpiringStockResponse> all = inventoryService.expiringStock(DAYS, null);
+        List<ExpiringStockResponse> batches = all.stream().filter(b -> b.daysLeft() >= 0)
                 .sorted(Comparator.comparing(ExpiringStockResponse::expiryDate)).toList();
         if (batches.isEmpty()) {
             return;
         }
+        long expired = all.size() - batches.size();
         Map<String, String> p = new HashMap<>();
         p.put("count", String.valueOf(batches.size()));
         p.put("days", String.valueOf(DAYS));
         p.put("itemsHtml", itemsHtml(batches));
+        p.put("expiredNote", expired == 0 ? "" : expired + (expired == 1 ? " more has" : " more have") + " already expired.");
         String subject = batches.size() == 1 ? "1 item expires soon" : batches.size() + " items expire soon";
         for (User admin : userRepository.findByRoleIn(List.of(ADMIN, SUPER_ADMIN))) {
             notificationPort.notifyUser(admin, subject, "expiring-stock", p, Set.of("itemsHtml"));

@@ -446,7 +446,7 @@ public class CustomerService {
             Map<String, String> p = new HashMap<>();
             p.put("firstName", customer.getFirstName());
             p.put("lastName", customer.getLastName());
-            p.put("addressBlock", addr.isEmpty() ? "" : "<p>Address:<br>" + addr.replace("\n", "<br>") + "</p>");
+            p.put("addressBlock", addr.isEmpty() ? "" : "<p>Address:<br>" + org.springframework.web.util.HtmlUtils.htmlEscape(addr).replace("\n", "<br>") + "</p>");
             p.put("addressBlockTxt", addr.isEmpty() ? "" : "Address: " + addr.replace("\n", ", "));
             notificationPort.notifyCustomer(customer, subject, "customer-welcome", p, Set.of("addressBlock"));
         } catch (Exception e) {

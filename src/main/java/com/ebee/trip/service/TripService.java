@@ -309,6 +309,7 @@ public class TripService {
                 orderRepository.save(order);
                 eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
                         this, order, result.previousStatus(), "Trip started", LocalDateTime.now()));
+                deliveryArranged.send(order);
             }
         }
 
@@ -362,7 +363,6 @@ public class TripService {
                 order.setTrip(trip);
                 order.setDeliveryAssignedTo(trip.getDriver().getUser());
                 orderRepository.save(order);
-                deliveryArranged.send(order);
                 if (trip.getStatus() == TripStatus.IN_PROGRESS) {
                     assignOnRunningTrip(order);
                 }
@@ -488,6 +488,7 @@ public class TripService {
         orderRepository.save(order);
         eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
                 this, order, result.previousStatus(), "Added to running trip", LocalDateTime.now()));
+        deliveryArranged.send(order);
     }
 
     private void syncOrdersDriver(Trip trip) {

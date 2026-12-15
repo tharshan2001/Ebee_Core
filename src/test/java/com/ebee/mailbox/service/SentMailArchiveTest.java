@@ -56,13 +56,11 @@ class SentMailArchiveTest {
     }
 
     @Test
-    void signInCodesAreHiddenInTheCopy() throws Exception {
-        archive.save(mail("Ebee code for sign in", "Your Ebee code for sign in is 482913"));
+    void signInCodeMailIsNotKept() throws Exception {
+        assertThat(archive.save(mail("Ebee code for sign in", "Your Ebee code for sign in is 482913"))).isFalse();
+        assertThat(archive.save(mail("Reset your password", "Use this link"))).isFalse();
 
-        var listed = inbox.list(Mailbox.SYSTEM, 0, 10, false).getContent().get(0);
-        String text = inbox.get(Mailbox.SYSTEM, listed.uid()).text();
-        assertThat(text).doesNotContain("482913").contains("hidden");
-        assertThat(listed.subject()).isEqualTo("Ebee code for sign in");
+        assertThat(inbox.list(Mailbox.SYSTEM, 0, 10, false).getTotalElements()).isZero();
     }
 
     @Test

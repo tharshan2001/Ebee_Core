@@ -22,14 +22,14 @@ import java.util.regex.Pattern;
 /**
  * Files a copy of mail sent from info@ebee.lk, so the Outbox can show it: mail sent through the relay (Resend)
  * never reaches the mailbox by itself. Admin-written mail goes under Sent Mail. Automatic mail goes into its own
- * folder, so Sent Mail stays clean, and is deleted there after a few weeks so the mailbox does not fill up.
+ * folder, so Sent Mail stays clean, and is deleted there after a few weeks so the mailbox does not fill up. Login
+ * codes and password mail are the most frequent and the most sensitive, so they are not kept at all.
  */
 @Service
 public class SentMailArchive implements SentMailCopier {
 
     private static final Logger log = LoggerFactory.getLogger(SentMailArchive.class);
     private static final Pattern SECRET_SUBJECT = Pattern.compile("^ebee code for|password", Pattern.CASE_INSENSITIVE);
-    private static final String HIDDEN = "The details of this mail are hidden because it carries a sign-in code or password.";
 
     private final ImapMailbox mailbox;
     private final AtomicLong lastCleanup = new AtomicLong();
@@ -43,7 +43,7 @@ public class SentMailArchive implements SentMailCopier {
         return file(mailbox.properties().sentFolder(), message, false);
     }
 
-    /** Automatic mail, with any sign-in code or password hidden, in the system folder. */
+    /** Automatic mail, in the system folder. Mail carrying a sign-in code or password is never kept. */
     @Override
     public boolean save(MimeMessage message) {
         return file(mailbox.properties().systemFolder(), message, true);
@@ -55,7 +55,10 @@ public class SentMailArchive implements SentMailCopier {
             return false;
         }
         try {
-            MimeMessage message = system ? withoutSecrets(original) : original;
+            if (system && carriesSecret(original)) {
+                return false;
+            }
+            MimeMessage message = original;
             boolean saved = mailbox.withStore(store -> {
                 try (Folder folder = store.getFolder(folderName)) {
                     if (!folder.exists()) {
@@ -77,15 +80,9 @@ public class SentMailArchive implements SentMailCopier {
         }
     }
 
-    private static MimeMessage withoutSecrets(MimeMessage original) throws MessagingException {
-        String subject = original.getSubject();
-        if (subject == null || !SECRET_SUBJECT.matcher(subject).find()) {
-            return original;
-        }
-        MimeMessage copy = new MimeMessage(original);
-        copy.setText(HIDDEN, "UTF-8");
-        copy.saveChanges();
-        return copy;
+    private static boolean carriesSecret(MimeMessage message) throws MessagingException {
+        String subject = message.getSubject();
+        return subject != null && SECRET_SUBJECT.matcher(subject).find();
     }
 
     /** Deletes system mail past its retention, at most once a day. Only the system folder is ever touched. */

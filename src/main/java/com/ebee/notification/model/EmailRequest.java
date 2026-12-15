@@ -18,4 +18,6 @@ public class EmailRequest {
     private boolean html;
     private List<String> cc;
     private List<String> bcc;
+    /** Optional one-click unsubscribe address, sent as the List-Unsubscribe header. */
+    private String listUnsubscribe;
 }

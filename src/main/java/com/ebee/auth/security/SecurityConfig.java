@@ -71,6 +71,8 @@ public class SecurityConfig {
                 // Customers are not Spring users: the shop controller checks their own session cookie.
                 .requestMatchers("/api/shop/**").permitAll()
                 .requestMatchers("/ws/**", "/raw-ws/**").permitAll()
+                // "Choose what we send you": the signed token in the link is the authorisation.
+                .requestMatchers("/api/preferences/**").permitAll()
                 .anyRequest().authenticated()
             )
             .userDetailsService(userDetailsService)

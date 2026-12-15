@@ -52,6 +52,11 @@ public class SpringEmailSender implements EmailSender {
                 helper.setBcc(request.getBcc().toArray(new String[0]));
             }
 
+            if (StringUtils.hasText(request.getListUnsubscribe())) {
+                message.addHeader("List-Unsubscribe", "<" + request.getListUnsubscribe() + ">");
+                message.addHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+            }
+
             mailSender.send(message);
             // Mail sent through the relay is not filed anywhere by itself; keep a copy so the admin Outbox shows it.
             archive.save(message);

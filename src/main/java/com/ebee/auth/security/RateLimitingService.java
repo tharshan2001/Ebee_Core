@@ -23,6 +23,12 @@ public class RateLimitingService {
     private final Map<String, SlidingWindow> ipRateLimiters = new ConcurrentHashMap<>();
     private final Map<String, SlidingWindow> passwordResetLimiters = new ConcurrentHashMap<>();
 
+    private final Map<String, SlidingWindow> readLimiters = new ConcurrentHashMap<>();
+    private final Map<String, SlidingWindow> applicationLimiters = new ConcurrentHashMap<>();
+
+    private static final int READS_PER_MINUTE = 600;
+    private static final int APPLICATIONS_PER_HOUR = 3;
+
     private final ScheduledExecutorService cleaner = Executors.newSingleThreadScheduledExecutor();
 
     public RateLimitingService(RateLimitingProperties rateLimitingProperties) {
@@ -60,6 +66,16 @@ public class RateLimitingService {
         return window.tryAcquire();
     }
 
+    /** A generous cap on reads from one IP; it stops scraping and floods, not normal browsing. */
+    public boolean isReadAllowed(String ip) {
+        return readLimiters.computeIfAbsent(ip, k -> new SlidingWindow(READS_PER_MINUTE, 1)).tryAcquire();
+    }
+
+    /** The public agent application form emails the applicant and alerts every admin. */
+    public boolean isApplicationAllowed(String ip) {
+        return applicationLimiters.computeIfAbsent(ip, k -> new SlidingWindow(APPLICATIONS_PER_HOUR, 60)).tryAcquire();
+    }
+
     /**
      * Per-email and per-IP limit for forgot-password. Both windows are consumed on
      * every call, so an attacker can't use one address to spam many inboxes or
@@ -87,6 +103,8 @@ public class RateLimitingService {
         genericRateLimiters.values().removeIf(w -> now - w.getWindowStart() > w.getWindowDurationMs());
         ipRateLimiters.values().removeIf(w -> now - w.getWindowStart() > w.getWindowDurationMs());
         passwordResetLimiters.values().removeIf(w -> now - w.getWindowStart() > w.getWindowDurationMs());
+        readLimiters.values().removeIf(w -> now - w.getWindowStart() > w.getWindowDurationMs());
+        applicationLimiters.values().removeIf(w -> now - w.getWindowStart() > w.getWindowDurationMs());
     }
 
     private static class SlidingWindow {

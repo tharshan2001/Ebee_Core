@@ -47,6 +47,7 @@ class PayoutControllerSecurityTest {
     @BeforeEach
     void setUp() {
         when(rateLimitingService.isIpAllowed(anyString())).thenReturn(true);
+        when(rateLimitingService.isReadAllowed(anyString())).thenReturn(true);
         when(ipWhitelistService.isAllowed(any(), anyString())).thenReturn(true);
         when(payoutService.getAllPayouts()).thenReturn(List.of());
         when(payoutService.getPayoutPdf(any())).thenReturn(new byte[] {1});

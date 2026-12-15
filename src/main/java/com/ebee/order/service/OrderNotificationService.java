@@ -93,10 +93,9 @@ public class OrderNotificationService {
                     "New order: " + order.getOrderNumber(),
                     "order-created-agent", p, HTML_KEYS);
 
-            String alertMsg = "Order " + order.getOrderNumber() + " placed for " + customerName
-                    + ". Total: LKR " + NumberUtils.formatAmount(totalAmount);
+            String alertMsg = order.getOrderNumber() + ", LKR " + NumberUtils.formatAmount(totalAmount);
             alertAgent(order, AlertType.ORDER_CREATED,
-                    "New order: " + order.getOrderNumber(), alertMsg,
+                    "New order", alertMsg,
                     order.getId(), "order");
 
             if (commission != null) {
@@ -176,10 +175,9 @@ public class OrderNotificationService {
                             "order-status-agent", p, Set.of());
                 }
 
-                String alertMsg = "Order " + order.getOrderNumber() + " for " + customerName
-                        + " is now " + statusLabel + ".";
+                String alertMsg = order.getOrderNumber() + ", " + customerName;
                 alertAgent(order, AlertType.ORDER_STATUS_CHANGED,
-                        "Order " + statusLabel + " – " + order.getOrderNumber(), alertMsg,
+                        "Order " + statusLabel.toLowerCase(java.util.Locale.ROOT), alertMsg,
                         order.getId(), "order");
             }
         }
@@ -207,9 +205,9 @@ public class OrderNotificationService {
                     "Order cancelled: " + order.getOrderNumber(),
                     "order-cancelled-agent", p, Set.of());
 
-            String alertMsg = "Order " + order.getOrderNumber() + " for " + customerName + " has been cancelled.";
+            String alertMsg = order.getOrderNumber() + ", " + customerName;
             alertAgent(order, AlertType.ORDER_CANCELLED,
-                    "Order cancelled: " + order.getOrderNumber(), alertMsg,
+                    "Order cancelled", alertMsg,
                     order.getId(), "order");
         }
     }

@@ -421,11 +421,13 @@ public class DeliveryService {
 
         String customerName = order.getCustomer() != null ? order.getCustomer().getFirstName() : "Walk-in";
         String reason = newStatus == DeliveryStatus.DELIVERED ? null : order.getDeliveryFailureReason();
-        String message = "Order " + order.getOrderNumber() + " for " + customerName + ": " + outcome + "."
-                + (reason != null ? " Reason: " + reason : "");
+        String message = order.getOrderNumber() + ", " + customerName;
+        if (reason != null && message.length() + reason.length() + 2 <= 40) {
+            message += ": " + reason;
+        }
         pushNotifier.notify(agent.getUser(), agent.getFcmToken(),
                 newStatus == DeliveryStatus.DELIVERED ? AlertType.ORDER_STATUS_CHANGED : AlertType.DELIVERY_FAILED,
-                "Order " + outcome + " – " + order.getOrderNumber(), message, order.getId(), "order");
+                "Order " + outcome, message, order.getId(), "order");
     }
 
     private void sendDeliveryNotifications(Order order, DeliveryStatus newStatus) {

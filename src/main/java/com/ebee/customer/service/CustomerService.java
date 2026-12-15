@@ -65,6 +65,7 @@ import java.util.Objects;
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final OrderRepository orderRepository;
     private final NotificationPort notificationPort;
     private final CodeGenerationService codeGenerationService;
     private final CustomerAccountService customerAccountService;
@@ -326,7 +327,7 @@ public class CustomerService {
         Page<Customer> customers = scope == null
                 ? customerRepository.findAll(pageable)
                 : customerRepository.findVisibleToAgent(scope, pageable);
-        return customers.map(this::toResponse);
+        return withSoldOrderCounts(customers.map(this::toResponse));
     }
 
     /** Only the signed-in user's own customers, whatever other roles they hold. */
@@ -336,7 +337,7 @@ public class CustomerService {
         Page<Customer> customers = search == null || search.isBlank()
                 ? customerRepository.findVisibleToAgent(userId, pageable)
                 : customerRepository.searchVisibleToAgent(search.trim(), userId, pageable);
-        return customers.map(this::toResponse);
+        return withSoldOrderCounts(customers.map(this::toResponse));
     }
 
     @Transactional(readOnly = true)
@@ -345,7 +346,24 @@ public class CustomerService {
         Page<Customer> customers = scope == null
                 ? customerRepository.findBySearchTerm(search, pageable)
                 : customerRepository.searchVisibleToAgent(search, scope, pageable);
-        return customers.map(this::toResponse);
+        return withSoldOrderCounts(customers.map(this::toResponse));
+    }
+
+    /**
+     * Lists show the number of orders actually sold to each customer, counted from the orders, not the
+     * stored counter (which is not lowered when an order is cancelled and starts at 0 for imported customers).
+     */
+    private Page<CustomerResponse> withSoldOrderCounts(Page<CustomerResponse> page) {
+        if (page.isEmpty()) {
+            return page;
+        }
+        Map<UUID, Integer> counts = new HashMap<>();
+        for (Object[] row : orderRepository.countSoldOrdersByCustomerIds(
+                page.getContent().stream().map(CustomerResponse::getId).toList())) {
+            counts.put((UUID) row[0], ((Number) row[1]).intValue());
+        }
+        page.getContent().forEach(c -> c.setTotalOrders(counts.getOrDefault(c.getId(), 0)));
+        return page;
     }
 
     @Transactional(readOnly = true)

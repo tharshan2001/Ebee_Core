@@ -74,6 +74,16 @@ public class ReportsController {
                 salesReportService.getByStatus(range)));
     }
 
+    @GetMapping("/sales/status-trend")
+    public ResponseEntity<ApiResponse<List<SalesStatusTrendReport>>> getSalesStatusTrend(
+            @RequestParam(defaultValue = "this_month") String period,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        PeriodRange range = PeriodUtils.resolve(period, startDate, endDate);
+        return ResponseEntity.ok(ApiResponse.success("Sales status trend retrieved",
+                salesReportService.getStatusTrend(range)));
+    }
+
     @GetMapping("/orders/summary")
     public ResponseEntity<ApiResponse<OrderSummaryReport>> getOrderSummary(
             @RequestParam(defaultValue = "this_month") String period,

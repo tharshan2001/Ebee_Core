@@ -160,6 +160,20 @@ public class SalesReportService {
         return list;
     }
 
+    public List<SalesStatusTrendReport> getStatusTrend(PeriodRange range) {
+        LocalDateTime start = DateUtils.toStartDateTime(range.startDate());
+        LocalDateTime end = DateUtils.toEndDateTime(range.endDate());
+        List<SalesStatusTrendReport> list = new ArrayList<>();
+        for (Object[] row : orderRepository.findDailyStatusCounts(start, end)) {
+            list.add(SalesStatusTrendReport.builder()
+                    .day(toLocalDate(row[0]))
+                    .status(row[1] != null ? row[1].toString() : "UNKNOWN")
+                    .count(NumberUtils.toLong(row[2]))
+                    .build());
+        }
+        return list;
+    }
+
     private BigDecimal calcChangePercent(BigDecimal current, BigDecimal previous) {
         if (previous.compareTo(BigDecimal.ZERO) == 0) {
             return current.compareTo(BigDecimal.ZERO) > 0 ? BigDecimal.valueOf(100) : BigDecimal.ZERO;

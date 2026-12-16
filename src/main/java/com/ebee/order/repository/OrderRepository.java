@@ -178,6 +178,11 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT o.status, COUNT(o), COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.createdAt >= :start AND o.createdAt < :end GROUP BY o.status")
     List<Object[]> findOrderStatusDistribution(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
+    /** Orders placed per day, split by the status they are in now. */
+    @Query(value = "SELECT CAST(o.created_at AS date), o.status, COUNT(*) FROM orders o "
+            + "WHERE o.created_at >= :start AND o.created_at < :end GROUP BY 1, 2 ORDER BY 1", nativeQuery = true)
+    List<Object[]> findDailyStatusCounts(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
     @Query(value = "SELECT e.order_source, SUM(e.orders), SUM(e.amount) FROM " + SALE_ENTRIES
             + " GROUP BY e.order_source", nativeQuery = true)
     List<Object[]> findSalesBySource(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);

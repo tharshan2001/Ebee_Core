@@ -26,8 +26,7 @@ public class UploadController {
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
     public ResponseEntity<ApiResponse<Map<String, String>>> uploadPaymentProof(
             @RequestParam("file") MultipartFile file) {
-        String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "payment-proof";
-        String url = storagePort.uploadFile(file, "payment-proofs", fileName);
+        String url = storagePort.uploadFile(file, "payment-proofs", "payment-proof");
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Proof uploaded successfully", Map.of("url", url)));
     }

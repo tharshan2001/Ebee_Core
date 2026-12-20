@@ -363,6 +363,25 @@ public class ProductController {
         return ResponseEntity.noContent().build();
     }
 
+    @PutMapping(value = "/{productId}/images/{imageId}", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<ProductResponse>> replaceProductImage(
+            @PathVariable UUID productId,
+            @PathVariable UUID imageId,
+            @RequestParam("image") MultipartFile image) {
+
+        return ResponseEntity.ok(ApiResponse.success("Image replaced", productService.replaceProductImage(productId, imageId, image)));
+    }
+
+    @PatchMapping("/{productId}/images/{imageId}/main")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<ProductResponse>> setMainProductImage(
+            @PathVariable UUID productId,
+            @PathVariable UUID imageId) {
+
+        return ResponseEntity.ok(ApiResponse.success("Main image set", productService.setMainProductImage(productId, imageId)));
+    }
+
     @PatchMapping("/{id}/activate")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<ProductResponse>> activateProduct(@PathVariable UUID id) {

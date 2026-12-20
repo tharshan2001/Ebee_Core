@@ -18,12 +18,15 @@ import com.ebee.product.entity.ProductImage;
 import com.ebee.product.mapper.ProductMapper;
 import com.ebee.product.repository.ProductImageRepository;
 import com.ebee.product.repository.ProductRepository;
+import com.ebee.common.util.SlugService;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import org.springframework.data.domain.Page;
@@ -55,6 +58,9 @@ public class ProductServiceImpl implements ProductService {
     private final PrintTemplateService printTemplateService;
     private final com.ebee.tax.service.TaxService taxService;
     private final com.ebee.common.security.SecurityService securityService;
+    private final SlugService slugService;
+
+    static final int MAX_IMAGES = 10;
 
     @Transactional
     @Override
@@ -105,12 +111,12 @@ public class ProductServiceImpl implements ProductService {
         if (request.getImages() != null && !request.getImages().isEmpty()) {
             List<MultipartFile> imageList = request.getImages().stream()
                     .filter(img -> img != null && !img.isEmpty())
-                    .limit(10)
                     .toList();
+            requireRoomForImages(0, imageList.size());
 
             int sortOrder = 0;
             for (MultipartFile image : imageList) {
-                String imageUrl = storagePort.uploadFile(image, "products/" + productId, "Image_" + sortOrder);
+                String imageUrl = uploadKeepingOnCommit(image, "products/" + productId, imageObjectName(savedProduct.getName(), sortOrder));
                 if (imageUrl != null) {
                     jdbcTemplate.update(
                             "INSERT INTO product_images (id, product_id, image_url, image_name, image_type, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
@@ -456,8 +462,8 @@ public class ProductServiceImpl implements ProductService {
         if (request.getRemoveImageUrls() != null && !request.getRemoveImageUrls().isEmpty()) {
             for (String imageUrl : request.getRemoveImageUrls()) {
                 productImageRepository.deleteByProductIdAndImageUrl(id, imageUrl);
-                storagePort.deleteFile(imageUrl);
             }
+            deleteFilesAfterCommit(new ArrayList<>(request.getRemoveImageUrls()));
             product.getImages().removeIf(img -> request.getRemoveImageUrls().contains(img.getImageUrl()));
             jdbcTemplate.update("UPDATE product_images SET sort_order = s.new_order FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY sort_order) - 1 AS new_order FROM product_images WHERE product_id = ?) s WHERE product_images.id = s.id", id);
             imagesChanged = true;
@@ -468,12 +474,12 @@ public class ProductServiceImpl implements ProductService {
 
             List<MultipartFile> imageList = request.getImages().stream()
                     .filter(img -> img != null && !img.isEmpty())
-                    .limit(10 - baseSortOrder)
                     .toList();
+            requireRoomForImages(baseSortOrder, imageList.size());
 
             int sortOrder = baseSortOrder;
             for (MultipartFile image : imageList) {
-                String imageUrl = storagePort.uploadFile(image, "products/" + id, "Image_" + sortOrder);
+                String imageUrl = uploadKeepingOnCommit(image, "products/" + id, imageObjectName(product.getName(), sortOrder));
                 if (imageUrl != null) {
                     jdbcTemplate.update(
                             "INSERT INTO product_images (id, product_id, image_url, image_name, image_type, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
@@ -498,7 +504,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     @Override
     public ProductResponse addImagesToProduct(UUID id, List<MultipartFile> images) {
-        productRepository.findByIdWithRelations(id)
+        Product owner = productRepository.findByIdWithRelations(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "id", id));
 
         int sortOrder = jdbcTemplate.queryForObject(
@@ -511,12 +517,12 @@ public class ProductServiceImpl implements ProductService {
 
         List<MultipartFile> imageList = images.stream()
                 .filter(img -> img != null && !img.isEmpty())
-                .limit(10 - sortOrder)
                 .toList();
+        requireRoomForImages(sortOrder, imageList.size());
 
         int currentSortOrder = sortOrder;
         for (MultipartFile image : imageList) {
-            String imageUrl = storagePort.uploadFile(image, "products/" + id, "Image_" + currentSortOrder);
+            String imageUrl = uploadKeepingOnCommit(image, "products/" + id, imageObjectName(owner.getName(), currentSortOrder));
             if (imageUrl != null) {
                 jdbcTemplate.update(
                         "INSERT INTO product_images (id, product_id, image_url, image_name, image_type, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
@@ -564,7 +570,90 @@ public class ProductServiceImpl implements ProductService {
         int deletedSortOrder = productImage.getSortOrder();
         productImageRepository.delete(productImage);
         productImageRepository.decrementSortOrderAfter(productId, deletedSortOrder);
-        storagePort.deleteFile(imageUrl);
+        deleteFilesAfterCommit(List.of(imageUrl));
+    }
+
+    /** A readable name for a stored photo: the product's slug and its position, such as "steel-kettle-1". */
+    private String imageObjectName(String productName, int position) {
+        String slug = "product";
+        try {
+            if (productName != null && !productName.isBlank()) {
+                String generated = slugService.generate(productName);
+                if (!generated.isBlank()) slug = generated;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // nothing usable in the name: keep the fallback
+        }
+        return slug + "-" + (position + 1);
+    }
+
+    /** Uploads a file; if the surrounding transaction rolls back, the uploaded file is removed again. */
+    private String uploadKeepingOnCommit(MultipartFile file, String folder, String objectName) {
+        String url = storagePort.uploadFile(file, folder, objectName);
+        if (url != null && TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) storagePort.deleteFile(url);
+                }
+            });
+        }
+        return url;
+    }
+
+    /** Deletes stored files only once the change that dropped them has been committed. */
+    private void deleteFilesAfterCommit(List<String> urls) {
+        if (urls.isEmpty()) return;
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    urls.forEach(storagePort::deleteFile);
+                }
+            });
+        } else {
+            urls.forEach(storagePort::deleteFile);
+        }
+    }
+
+    private void requireRoomForImages(int existing, int adding) {
+        if (existing + adding > MAX_IMAGES) {
+            throw new IllegalArgumentException("A product can have up to " + MAX_IMAGES + " images. It has " + existing + " and " + adding + " more were sent.");
+        }
+    }
+
+    @Transactional
+    @Override
+    public ProductResponse replaceProductImage(UUID productId, UUID imageId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Choose an image to replace it with");
+        }
+        ProductImage existing = productImageRepository.findByIdAndProductId(imageId, productId)
+                .orElseThrow(() -> new ResourceNotFoundException("ProductImage", "id", imageId));
+        Product product = productRepository.findByIdWithRelations(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product", "id", productId));
+        String oldUrl = existing.getImageUrl();
+        String newUrl = uploadKeepingOnCommit(file, "products/" + productId, imageObjectName(product.getName(), existing.getSortOrder()));
+        jdbcTemplate.update("UPDATE product_images SET image_url = ?, image_name = ?, image_type = ? WHERE id = ?",
+                newUrl, file.getOriginalFilename(), file.getContentType(), imageId);
+        deleteFilesAfterCommit(List.of(oldUrl));
+        entityManager.flush();
+        entityManager.clear();
+        return toResponseWithRelations(productRepository.findByIdWithRelations(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product", "id", productId)));
+    }
+
+    @Transactional
+    @Override
+    public ProductResponse setMainProductImage(UUID productId, UUID imageId) {
+        productImageRepository.findByIdAndProductId(imageId, productId)
+                .orElseThrow(() -> new ResourceNotFoundException("ProductImage", "id", imageId));
+        // The chosen photo goes first; the others keep their order behind it.
+        jdbcTemplate.update("UPDATE product_images SET sort_order = s.new_order FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, sort_order) - 1 AS new_order FROM product_images WHERE product_id = ?) s WHERE product_images.id = s.id", imageId, productId);
+        entityManager.flush();
+        entityManager.clear();
+        return toResponseWithRelations(productRepository.findByIdWithRelations(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product", "id", productId)));
     }
 
     private ProductResponse toResponseWithRelations(Product product) {

@@ -114,7 +114,7 @@ public class ExpenseService {
         }
         // Last, so a failure above can't leave an uploaded file nobody points to.
         if (receipt != null && !receipt.isEmpty()) {
-            expense.setReceiptUrl(storagePort.uploadFile(receipt, "expenses", currentUser.getEmail() + "_Expense"));
+            expense.setReceiptUrl(storagePort.uploadFile(receipt, "expenses", "Expense"));
             expense = expenseRepository.save(expense);
         }
 

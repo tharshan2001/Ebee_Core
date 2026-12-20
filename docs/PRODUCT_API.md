@@ -546,6 +546,38 @@ curl -X DELETE http://localhost:8085/api/products/<PRODUCT_UUID>/<IMAGE_UUID> \
 
 ---
 
+### Replace Product Image
+
+**PUT** `/api/products/{productId}/images/{imageId}` (multipart/form-data)
+
+**Access:** ADMIN only
+
+Swaps one photo for another and keeps its place in the order. The old file is removed from storage only after the change is saved.
+
+| Part | Type | Required | Description |
+|------|------|----------|-------------|
+| `image` | `File` | Yes | The new image |
+
+Returns the updated product.
+
+---
+
+### Set Main Product Image
+
+**PATCH** `/api/products/{productId}/images/{imageId}/main`
+
+**Access:** ADMIN only
+
+Moves the photo to the front; the others keep their order behind it. Returns the updated product.
+
+---
+
+### Image files
+
+- Stored as `products/{productId}/{product-slug}-{position}_{uuid}.webp`, for example `steel-kettle-1_...webp`. Photos stored before this change keep their old `Image_n_...` names.
+- A product can have up to 10 images. Sending more than fit is rejected with 400 instead of dropping the extras.
+- Files removed by an update or a delete are deleted from storage after the change is committed. Files uploaded by a request that then fails are removed again.
+
 ### Delete Product (Soft-Delete)
 
 **DELETE** `/api/products/{id}`

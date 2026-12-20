@@ -264,7 +264,7 @@ public class DriverAppService {
                 .build();
 
         if (receipt != null && !receipt.isEmpty()) {
-            expense.setReceiptUrl(storagePort.uploadFile(receipt, "expenses", "Expense"));
+            expense.setReceiptUrl(storagePort.uploadFile(receipt, "expenses", "expense-receipt"));
         }
 
         expense = expenseRepository.save(expense);
@@ -293,7 +293,7 @@ public class DriverAppService {
     public DriverProfileResponse uploadProfilePhoto(MultipartFile photo) {
         User user = driverContext.getCurrentUser();
         if (photo != null && !photo.isEmpty()) {
-            String photoUrl = storagePort.uploadFile(photo, "profiles", "Profile");
+            String photoUrl = storagePort.uploadFile(photo, "profiles", "profile-photo");
             user.setProfilePictureUrl(photoUrl);
             user.setProfilePictureName(photo.getOriginalFilename());
             userRepository.save(user);

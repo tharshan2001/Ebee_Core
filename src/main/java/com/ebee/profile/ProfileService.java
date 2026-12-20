@@ -53,7 +53,7 @@ public class ProfileService {
             storagePort.deleteFile(user.getProfilePictureUrl());
         }
 
-        String url = storagePort.uploadFile(file, "profiles", "Profile");
+        String url = storagePort.uploadFile(file, "profiles", "profile-photo");
         user.setProfilePictureUrl(url);
         user.setProfilePictureName(file.getOriginalFilename());
         user.setProfilePictureType(file.getContentType());

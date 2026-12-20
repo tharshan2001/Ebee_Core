@@ -27,6 +27,18 @@ public class MinioService implements StoragePort {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     );
 
+    /**
+     * Turns a file's base name into a lowercase, hyphenated slug, so every stored file is named the
+     * same way (for example "ORD-1001_Photo" becomes "ord-1001-photo"). Falls back to "file".
+     */
+    static String slugify(String name) {
+        String ascii = java.text.Normalizer.normalize(name == null ? "" : name, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+        String slug = ascii.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        if (slug.length() > 80) slug = slug.substring(0, 80).replaceAll("-+$", "");
+        return slug.isEmpty() ? "file" : slug;
+    }
+
     public String uploadFile(MultipartFile file, String folder, String objectName) {
         if (file == null || file.isEmpty()) {
             return null;
@@ -37,7 +49,7 @@ public class MinioService implements StoragePort {
             throw new IllegalArgumentException("File type '" + contentType + "' is not allowed");
         }
 
-        String safeObjectName = objectName.replaceAll("[^a-zA-Z0-9._-]", "_");
+        String safeObjectName = slugify(objectName);
         String ext;
         String uploadContentType;
         byte[] fileBytes;

@@ -48,6 +48,12 @@ public interface ProductService {
 
     void deleteProductImage(UUID productId, UUID imageId);
 
+    /** Swaps one photo for another, keeping its place in the order. */
+    ProductResponse replaceProductImage(UUID productId, UUID imageId, MultipartFile file);
+
+    /** Moves a photo to the front, so it becomes the product's main image. */
+    ProductResponse setMainProductImage(UUID productId, UUID imageId);
+
     byte[] generateProductLabelPdf(UUID id);
 
     Page<ProductResponse> getFeaturedProducts(Pageable pageable);

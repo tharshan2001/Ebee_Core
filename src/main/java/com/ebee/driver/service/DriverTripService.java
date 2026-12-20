@@ -347,7 +347,7 @@ public class DriverTripService {
         Expense expense = builder.build();
 
         if (receipt != null && !receipt.isEmpty()) {
-            expense.setReceiptUrl(storagePort.uploadFile(receipt, "expenses", currentUser.getEmail() + "_Expense"));
+            expense.setReceiptUrl(storagePort.uploadFile(receipt, "expenses", "Expense"));
         }
 
         expense = expenseRepository.save(expense);

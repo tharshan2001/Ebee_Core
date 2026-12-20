@@ -162,6 +162,9 @@ public class OrderPaymentService {
             throw new IllegalArgumentException(
                     "Cannot take a payment on a " + order.getStatus().name().toLowerCase() + " order");
         }
+        if (request.paymentMethod() == PaymentMethod.DISCOUNT) {
+            throw new IllegalArgumentException("A discount is given with Give discount, not as a payment");
+        }
         if (request.paymentMethod() == PaymentMethod.CREDIT) {
             throw new IllegalArgumentException(
                     "Credit is not a way of paying. Choose how the money was paid, or use the customer's advance.");

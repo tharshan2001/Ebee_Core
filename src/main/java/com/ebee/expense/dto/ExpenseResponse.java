@@ -44,6 +44,8 @@ public class ExpenseResponse {
     private String paymentReference;
 
     private UUID tripId;
+    private UUID orderId;
+    private String orderNumber;
     private String tripName;
     private BigDecimal distanceKm;
 

@@ -6,5 +6,7 @@ public enum PaymentMethod {
     BANK_TRANSFER,
     CREDIT,
     CARD_PAYMENT,
-    CHEQUE
+    CHEQUE,
+    /** Not money: a flat discount the office gave on the bill. */
+    DISCOUNT
 }

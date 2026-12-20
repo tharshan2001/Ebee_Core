@@ -9,5 +9,7 @@ public enum ExpenseCategory {
     MAINTENANCE,
     PARKING,
     TOLL,
-    OTHER
+    OTHER,
+    /** A flat discount given on an order. Only created by giving the discount, never by hand. */
+    DISCOUNT
 }

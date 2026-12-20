@@ -219,8 +219,8 @@ public class TripService {
         if (trip.getStatus() == TripStatus.CANCELLED) {
             throw new IllegalStateException("Trip is already cancelled");
         }
-        if (trip.getStatus() == TripStatus.COMPLETED) {
-            throw new IllegalStateException("Cannot cancel a COMPLETED trip");
+        if (trip.getStatus() == TripStatus.DONE) {
+            throw new IllegalStateException("Cannot cancel a DONE trip");
         }
 
         TripStatus previousStatus = trip.getStatus();
@@ -278,6 +278,12 @@ public class TripService {
 
     @Transactional
     public TripResponse startTrip(UUID tripId) {
+        return startTrip(tripId, null);
+    }
+
+    /** The office may start a trip without a reading; if one is given it must be sensible. */
+    @Transactional
+    public TripResponse startTrip(UUID tripId, java.math.BigDecimal startMeterKm) {
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -294,6 +300,9 @@ public class TripService {
             throw new IllegalStateException("Driver already has an active trip: " + existingInProgress.get().getName());
         }
 
+        if (startMeterKm != null) {
+            trip.setStartMeterKm(TripMeters.reading(startMeterKm, "Start meter"));
+        }
         TripStatus previousStatus = trip.getStatus();
         trip.setStatus(TripStatus.IN_PROGRESS);
         trip = tripRepository.save(trip);
@@ -326,7 +335,7 @@ public class TripService {
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
-        if (trip.getStatus() == TripStatus.COMPLETED || trip.getStatus() == TripStatus.CANCELLED) {
+        if (trip.getStatus() == TripStatus.ADMIN_COMPLETED || trip.getStatus().isTerminal()) {
             throw new IllegalStateException("Cannot modify orders on a " + trip.getStatus() + " trip");
         }
         if (trip.getDriver() == null) {
@@ -432,7 +441,7 @@ public class TripService {
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
         if (trip.getStatus() != TripStatus.IN_PROGRESS) {
-            throw new IllegalStateException("Only IN_PROGRESS trips can be completed");
+            throw new IllegalStateException("Only IN_PROGRESS trips can be confirmed");
         }
 
         List<Order> orders = tripOrderLifecycle.getTripOrders(trip.getId());
@@ -456,7 +465,7 @@ public class TripService {
         }
 
         TripStatus previousStatus = trip.getStatus();
-        trip.setStatus(TripStatus.COMPLETED);
+        trip.setStatus(TripStatus.ADMIN_COMPLETED);
         trip = tripRepository.save(trip);
 
         for (Order order : orders) {
@@ -465,16 +474,37 @@ public class TripService {
                 tripOrderLifecycle.detachAndReset(order);
                 eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
                         this, order, previousDeliveryStatus,
-                        "Trip completed — order released for retry", LocalDateTime.now()));
+                        "Trip confirmed — order released for retry", LocalDateTime.now()));
             }
         }
 
         auditLogService.record(AuditAction.UPDATE, "Trip", trip.getId(),
-                "Trip '" + trip.getName() + "' completed");
+                "Trip '" + trip.getName() + "' confirmed complete by the office");
 
         eventPublisher.publishEvent(new TripStatusChangedEvent(this, trip, previousStatus, orders.size()));
         eventPublisher.publishEvent(new TripOrdersChangedEvent(this, trip, List.of()));
 
+        return tripViews.toTripResponse(trip);
+    }
+
+    /** The office closes a confirmed trip on the driver's behalf. DONE is final. */
+    @Transactional
+    public TripResponse finishTrip(UUID tripId, java.math.BigDecimal endMeterKm) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
+        if (trip.getStatus() != TripStatus.ADMIN_COMPLETED) {
+            throw new IllegalStateException("Only a confirmed trip can be marked done");
+        }
+        TripMeters.close(trip, endMeterKm);
+
+        TripStatus previousStatus = trip.getStatus();
+        trip.setStatus(TripStatus.DONE);
+        trip = tripRepository.save(trip);
+
+        auditLogService.record(AuditAction.UPDATE, "Trip", trip.getId(),
+                "Trip '" + trip.getName() + "' marked done by the office, end meter " + endMeterKm + " km");
+        eventPublisher.publishEvent(new TripStatusChangedEvent(
+                this, trip, previousStatus, tripOrderLifecycle.getTripOrders(trip.getId()).size()));
         return tripViews.toTripResponse(trip);
     }
 

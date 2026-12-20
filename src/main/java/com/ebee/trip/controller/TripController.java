@@ -108,8 +108,9 @@ public class TripController {
 
     @PatchMapping("/{id}/start")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<TripResponse>> startTrip(@PathVariable UUID id) {
-        TripResponse response = tripService.startTrip(id);
+    public ResponseEntity<ApiResponse<TripResponse>> startTrip(@PathVariable UUID id,
+            @RequestParam(required = false) java.math.BigDecimal startMeterKm) {
+        TripResponse response = tripService.startTrip(id, startMeterKm);
         return ResponseEntity.ok(ApiResponse.success("Trip started successfully", response));
     }
 
@@ -126,7 +127,15 @@ public class TripController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<TripResponse>> completeTrip(@PathVariable UUID id) {
         TripResponse response = tripService.completeTrip(id);
-        return ResponseEntity.ok(ApiResponse.success("Trip completed successfully", response));
+        return ResponseEntity.ok(ApiResponse.success("Trip confirmed", response));
+    }
+
+    @PatchMapping("/{id}/finish")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<TripResponse>> finishTrip(@PathVariable UUID id,
+            @RequestParam(required = false) java.math.BigDecimal endMeterKm) {
+        TripResponse response = tripService.finishTrip(id, endMeterKm);
+        return ResponseEntity.ok(ApiResponse.success("Trip marked done", response));
     }
 
     @GetMapping("/{id}/order-markers")

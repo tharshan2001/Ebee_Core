@@ -152,7 +152,7 @@ class DriverAppServiceTest {
                 .paidAmount(BigDecimal.ZERO)
                 .build();
         when(tripRepository.findByDriverIdAndStatusIn(driverId,
-                List.of(TripStatus.PLANNED, TripStatus.IN_PROGRESS))).thenReturn(List.of(trip));
+                List.of(TripStatus.PLANNED, TripStatus.IN_PROGRESS, TripStatus.ADMIN_COMPLETED))).thenReturn(List.of(trip));
         when(orderRepository.findByTripId(tripId)).thenReturn(List.of(order, unpaid));
 
         TripResponse response = driverTripService.getAvailableTrips().get(0);
@@ -162,60 +162,93 @@ class DriverAppServiceTest {
     }
 
     @Test
-    void completeTrip_nonTerminalOrder_blocksCompletion() {
+    void recordStartMeter_runningTrip_savesOnce() {
+        trip.setStatus(TripStatus.IN_PROGRESS);
+        trip.setStartMeterKm(null);
         when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-        when(orderRepository.findByTripId(tripId)).thenReturn(List.of(order));
+        when(tripRepository.save(any(Trip.class))).thenReturn(trip);
 
-        assertThatThrownBy(() -> driverTripService.completeTrip(tripId))
+        driverTripService.recordStartMeter(tripId, new BigDecimal("42000"));
+        assertThat(trip.getStartMeterKm()).isEqualByComparingTo("42000");
+
+        assertThatThrownBy(() -> driverTripService.recordStartMeter(tripId, new BigDecimal("1")))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Cannot complete trip")
-                .hasMessageContaining("DELIVERED, FAILED_PERMANENT, or FAILED");
+                .hasMessageContaining("already set");
+        assertThat(trip.getStartMeterKm()).isEqualByComparingTo("42000");
+    }
 
-        assertThat(order.getTrip()).isNull();
-        assertThat(order.getDeliveryAssignedTo()).isNull();
-        assertThat(order.getDeliveryStatus()).isEqualTo(DeliveryStatus.ASSIGNED);
+    @Test
+    void finishTrip_beforeOfficeConfirms_throws() {
+        trip.setStatus(TripStatus.IN_PROGRESS);
+        when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+
+        assertThatThrownBy(() -> driverTripService.finishTrip(tripId, new BigDecimal("1200")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("office has not confirmed");
+
         assertThat(trip.getStatus()).isEqualTo(TripStatus.IN_PROGRESS);
-        verify(deliveryService, never()).recalculateDriverAvailability(userId);
-        verify(eventPublisher, never()).publishEvent(any(DeliveryStatusChangedEvent.class));
-        verify(eventPublisher, never()).publishEvent(any(TripStatusChangedEvent.class));
+        verify(tripRepository, never()).save(any(Trip.class));
     }
 
     @Test
-    void completeTrip_deliveredOrdersKeepTrip() {
-        order.setTrip(trip);
-        order.setDeliveryStatus(DeliveryStatus.DELIVERED);
-
+    void finishTrip_needsEndMeter() {
+        trip.setStatus(TripStatus.ADMIN_COMPLETED);
         when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-        when(tripRepository.save(any(Trip.class))).thenReturn(trip);
-        when(orderRepository.findByTripId(tripId)).thenReturn(List.of(order));
 
-        driverTripService.completeTrip(tripId);
-
-        assertThat(order.getTrip()).isEqualTo(trip);
-        assertThat(order.getDeliveryStatus()).isEqualTo(DeliveryStatus.DELIVERED);
-        verify(eventPublisher, never()).publishEvent(any(DeliveryStatusChangedEvent.class));
+        assertThatThrownBy(() -> driverTripService.finishTrip(tripId, null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("End meter reading is required");
     }
 
     @Test
-    void completeTrip_failedOrder_releasesAndResets() {
-        order.setTrip(trip);
-        order.setDeliveryAssignedTo(user);
-        order.setDeliveryStatus(DeliveryStatus.FAILED);
-        order.setDeliveryFailureReason("Customer not available");
+    void finishTrip_endMeterBelowStart_throws() {
+        trip.setStatus(TripStatus.ADMIN_COMPLETED);
+        trip.setStartMeterKm(new BigDecimal("5000"));
+        when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
 
+        assertThatThrownBy(() -> driverTripService.finishTrip(tripId, new BigDecimal("4990")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("cannot be below the start meter");
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ADMIN_COMPLETED);
+    }
+
+    @Test
+    void finishTrip_confirmedTrip_becomesDoneWithMileage() {
+        trip.setStatus(TripStatus.ADMIN_COMPLETED);
+        trip.setStartMeterKm(new BigDecimal("5000"));
         when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
         when(tripRepository.save(any(Trip.class))).thenReturn(trip);
-        when(orderRepository.findByTripId(tripId)).thenReturn(List.of(order));
 
-        driverTripService.completeTrip(tripId);
+        driverTripService.finishTrip(tripId, new BigDecimal("5084.5"));
 
-        assertThat(trip.getStatus()).isEqualTo(TripStatus.COMPLETED);
-        assertThat(order.getTrip()).isNull();
-        assertThat(order.getDeliveryAssignedTo()).isNull();
-        assertThat(order.getDeliveryStatus()).isEqualTo(DeliveryStatus.PENDING);
-        assertThat(order.getDeliveryFailureReason()).isNull();
-        verify(orderRepository).save(order);
-        verify(eventPublisher).publishEvent(any(DeliveryStatusChangedEvent.class));
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.DONE);
+        assertThat(trip.getEndMeterKm()).isEqualByComparingTo("5084.5");
+        assertThat(trip.getMileageKm()).isEqualByComparingTo("84.5");
+        verify(eventPublisher).publishEvent(any(TripStatusChangedEvent.class));
+    }
+
+    @Test
+    void finishTrip_doneIsTerminal() {
+        trip.setStatus(TripStatus.DONE);
+        when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+
+        assertThatThrownBy(() -> driverTripService.finishTrip(tripId, new BigDecimal("9000")))
+                .isInstanceOf(IllegalStateException.class);
+        verify(tripRepository, never()).save(any(Trip.class));
+    }
+
+    @Test
+    void createTripExpense_petrolWithoutReceipt_throws() {
+        when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+        var request = new com.ebee.expense.dto.ExpenseRequest();
+        request.setCategory(com.ebee.expense.enums.ExpenseCategory.PETROL);
+        request.setAmount(new BigDecimal("5000"));
+        request.setDescription("Fuel");
+        request.setDateIncurred(java.time.LocalDate.now());
+
+        assertThatThrownBy(() -> driverTripService.createTripExpense(tripId, request, null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("photo of the receipt");
     }
 
     @Test
@@ -235,17 +268,16 @@ class DriverAppServiceTest {
         trip.setStatus(TripStatus.PLANNED);
         order.setDeliveryStatus(DeliveryStatus.PENDING);
         when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-        when(tripRepository.findByDriverIdAndStatus(driverId, TripStatus.IN_PROGRESS))
-                .thenReturn(Optional.empty());
         when(tripRepository.save(any(Trip.class))).thenReturn(trip);
         when(orderRepository.findByTripId(tripId)).thenReturn(List.of(order));
         when(orderRepository.save(any(Order.class))).thenReturn(order);
         when(deliveryStateTransition.transition(order, DeliveryStatus.ASSIGNED, "Trip started", false))
                 .thenReturn(new DeliveryStateTransition.TransitionResult(false, false, DeliveryStatus.PENDING));
 
-        driverTripService.startTrip(tripId);
+        driverTripService.startTrip(tripId, new BigDecimal("5000"));
 
         assertThat(trip.getStatus()).isEqualTo(TripStatus.IN_PROGRESS);
+        assertThat(trip.getStartMeterKm()).isEqualByComparingTo("5000");
         verify(deliveryStateTransition).transition(order, DeliveryStatus.ASSIGNED, "Trip started", false);
         verify(deliveryService).recalculateDriverAvailability(userId);
         verify(eventPublisher).publishEvent(any(DeliveryStatusChangedEvent.class));

@@ -39,7 +39,9 @@ import com.ebee.trip.event.TripOrdersChangedEvent;
 import com.ebee.trip.event.TripStatusChangedEvent;
 import com.ebee.trip.mapper.TripMapper;
 import com.ebee.trip.repository.TripRepository;
+import com.ebee.trip.service.TripMeters;
 import com.ebee.trip.service.TripOrderLifecycle;
+import com.ebee.expense.service.ReceiptRules;
 import com.ebee.user.entity.User;
 import com.ebee.user.enums.RoleType;
 import com.ebee.user.repository.UserRepository;
@@ -88,14 +90,17 @@ public class DriverTripService {
         Driver driver = driverContext.getCurrentDriver();
         List<Trip> trips = tripRepository.findByDriverIdAndStatusIn(
                 driver.getId(),
-                List.of(TripStatus.PLANNED, TripStatus.IN_PROGRESS));
+                List.of(TripStatus.PLANNED, TripStatus.IN_PROGRESS, TripStatus.ADMIN_COMPLETED));
         return trips.stream().map(tripViews::toTripResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public TripResponse getMyInProgressTrip() {
         Driver driver = driverContext.getCurrentDriver();
-        return tripRepository.findByDriverIdAndStatus(driver.getId(), TripStatus.IN_PROGRESS)
+        // A trip the office has confirmed stays "mine" until I close it with the end meter.
+        return tripRepository.findByDriverIdAndStatusIn(driver.getId(),
+                        List.of(TripStatus.IN_PROGRESS, TripStatus.ADMIN_COMPLETED)).stream()
+                .findFirst()
                 .map(tripViews::toTripResponse)
                 .orElse(null);
     }
@@ -114,7 +119,7 @@ public class DriverTripService {
     }
 
     @Transactional
-    public TripResponse startTrip(UUID tripId) {
+    public TripResponse startTrip(UUID tripId, BigDecimal startMeterKm) {
         Driver driver = driverContext.getCurrentDriver();
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
@@ -126,11 +131,13 @@ public class DriverTripService {
             throw new IllegalStateException("Only PLANNING trips can be started");
         }
 
-        tripRepository.findByDriverIdAndStatus(driver.getId(), TripStatus.IN_PROGRESS)
+        tripRepository.findByDriverIdAndStatusIn(driver.getId(),
+                        List.of(TripStatus.IN_PROGRESS, TripStatus.ADMIN_COMPLETED)).stream().findFirst()
                 .ifPresent(existing -> {
                     throw new IllegalStateException("You already have an active trip: " + existing.getName());
                 });
 
+        trip.setStartMeterKm(TripMeters.reading(startMeterKm, "Start meter"));
         trip.setStatus(TripStatus.IN_PROGRESS);
         trip = tripRepository.save(trip);
 
@@ -155,6 +162,30 @@ public class DriverTripService {
         return tripViews.toTripResponse(trip);
     }
 
+    /** The office starts the trip; the driver then records the odometer before the first stop. */
+    @Transactional
+    public TripResponse recordStartMeter(UUID tripId, BigDecimal startMeterKm) {
+        Driver driver = driverContext.getCurrentDriver();
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
+
+        if (trip.getDriver() == null || !trip.getDriver().getId().equals(driver.getId())) {
+            throw new AccessDeniedException("This trip is not assigned to you");
+        }
+        if (trip.getStatus() != TripStatus.IN_PROGRESS) {
+            throw new IllegalStateException("The start meter can only be set on a running trip");
+        }
+        if (trip.getStartMeterKm() != null) {
+            throw new IllegalStateException("The start meter is already set");
+        }
+        trip.setStartMeterKm(TripMeters.reading(startMeterKm, "Start meter"));
+        trip = tripRepository.save(trip);
+
+        auditLogService.record(AuditAction.UPDATE, "Trip", trip.getId(),
+                "Start meter " + startMeterKm + " km on trip '" + trip.getName() + "'");
+        return tripViews.toTripResponse(trip);
+    }
+
     @Transactional
     public TripResponse addOrdersToTrip(UUID tripId, AddOrdersToTripRequest request) {
         Driver driver = driverContext.getCurrentDriver();
@@ -164,7 +195,7 @@ public class DriverTripService {
         if (trip.getDriver() == null || !trip.getDriver().getId().equals(driver.getId())) {
             throw new AccessDeniedException("This trip is not assigned to you");
         }
-        if (trip.getStatus() == TripStatus.COMPLETED || trip.getStatus() == TripStatus.CANCELLED) {
+        if (trip.getStatus() == TripStatus.ADMIN_COMPLETED || trip.getStatus().isTerminal()) {
             throw new IllegalStateException("Cannot modify orders on a " + trip.getStatus() + " trip");
         }
 
@@ -267,8 +298,12 @@ public class DriverTripService {
         return tripViews.toTripResponse(trip);
     }
 
+    /**
+     * The driver closes a trip the office has already confirmed (ADMIN_COMPLETED). The end meter reading
+     * is what gives the trip its mileage. DONE is final.
+     */
     @Transactional
-    public TripResponse completeTrip(UUID tripId) {
+    public TripResponse finishTrip(UUID tripId, BigDecimal endMeterKm) {
         Driver driver = driverContext.getCurrentDriver();
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
@@ -276,47 +311,24 @@ public class DriverTripService {
         if (trip.getDriver() == null || !trip.getDriver().getId().equals(driver.getId())) {
             throw new AccessDeniedException("This trip is not assigned to you");
         }
-        if (trip.getStatus() != TripStatus.IN_PROGRESS) {
-            throw new IllegalStateException("Only IN_PROGRESS trips can be completed");
+        if (trip.getStatus() != TripStatus.ADMIN_COMPLETED) {
+            throw new IllegalStateException(trip.getStatus() == TripStatus.IN_PROGRESS
+                    ? "The office has not confirmed this trip yet"
+                    : "Only a trip the office has confirmed can be finished");
         }
-
-        List<Order> orders = tripOrderLifecycle.getTripOrders(trip.getId());
-        List<Order> notCompletable = orders.stream()
-                .filter(order -> !tripOrderLifecycle.isCompletableForTrip(order))
-                .toList();
-
-        if (!notCompletable.isEmpty()) {
-            String orderNumbers = notCompletable.stream()
-                    .map(Order::getOrderNumber)
-                    .collect(Collectors.joining(", "));
-            throw new IllegalStateException("Cannot complete trip '" + trip.getName() + "': " + notCompletable.size()
-                    + " order(s) not yet delivered (" + orderNumbers
-                    + "). All orders must be DELIVERED, FAILED_PERMANENT, or FAILED.");
-        }
-
-        deliveryService.recalculateDriverAvailability(driver.getUser().getId());
+        TripMeters.close(trip, endMeterKm);
 
         TripStatus previousStatus = trip.getStatus();
-        trip.setStatus(TripStatus.COMPLETED);
+        trip.setStatus(TripStatus.DONE);
         trip = tripRepository.save(trip);
 
-        for (Order order : orders) {
-            if (tripOrderLifecycle.isRetryableFailed(order)) {
-                DeliveryStatus previousDeliveryStatus = order.getDeliveryStatus();
-                tripOrderLifecycle.detachAndReset(order);
-                eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
-                        this, order, previousDeliveryStatus,
-                        "Trip completed — order released for retry", LocalDateTime.now()));
-            }
-        }
-
         auditLogService.record(AuditAction.UPDATE, "Trip", trip.getId(),
-                "Trip '" + trip.getName() + "' completed by driver");
+                "Trip '" + trip.getName() + "' finished by driver, end meter " + endMeterKm + " km");
 
-        eventPublisher.publishEvent(new TripStatusChangedEvent(this, trip, previousStatus, orders.size()));
-        eventPublisher.publishEvent(new TripOrdersChangedEvent(this, trip, List.of()));
+        eventPublisher.publishEvent(new TripStatusChangedEvent(this, trip, previousStatus,
+                tripOrderLifecycle.getTripOrders(trip.getId()).size()));
 
-        return tripMapper.toResponse(trip);
+        return tripViews.toTripResponse(trip);
     }
 
     @Transactional
@@ -328,9 +340,14 @@ public class DriverTripService {
         if (trip.getDriver() == null || !trip.getDriver().getId().equals(driver.getId())) {
             throw new AccessDeniedException("This trip is not assigned to you");
         }
-        if (trip.getStatus() == TripStatus.COMPLETED || trip.getStatus() == TripStatus.CANCELLED) {
+        if (trip.getStatus().isTerminal()) {
             throw new IllegalStateException("Cannot add expenses to a " + trip.getStatus() + " trip");
         }
+
+        if (ReceiptRules.requiresReceipt(request.getCategory()) && (receipt == null || receipt.isEmpty())) {
+            throw new IllegalStateException("Add a photo of the receipt");
+        }
+        ReceiptRules.checkImage(receipt);
 
         User currentUser = driverContext.getCurrentUser();
 
@@ -338,6 +355,7 @@ public class DriverTripService {
                 .category(request.getCategory())
                 .amount(request.getAmount())
                 .description(request.getDescription())
+                .litres(request.getCategory() == com.ebee.expense.enums.ExpenseCategory.PETROL ? request.getLitres() : null)
                 .dateIncurred(request.getDateIncurred())
                 .createdBy(currentUser)
                 .driver(driver)

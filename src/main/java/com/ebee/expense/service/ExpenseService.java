@@ -55,6 +55,9 @@ public class ExpenseService {
 
     @Transactional
     public ExpenseResponse createExpense(ExpenseRequest request, MultipartFile receipt) {
+        if (request.getCategory() == ExpenseCategory.DISCOUNT) {
+            throw new IllegalStateException("A discount is given on an order, not added as an expense");
+        }
         User currentUser = userRepository.findById(securityService.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", securityService.getCurrentUserId()));
 
@@ -304,6 +307,9 @@ public class ExpenseService {
         Expense expense = findExpense(id);
         if (expense.getStatus() != ExpenseStatus.APPROVED) {
             throw new IllegalStateException("Only an approved expense can be cancelled (current: " + expense.getStatus() + ")");
+        }
+        if (expense.getCategory() == ExpenseCategory.DISCOUNT) {
+            throw new IllegalStateException("A discount cannot be cancelled. Record a payment on the order instead.");
         }
         User admin = userRepository.findById(securityService.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", securityService.getCurrentUserId()));

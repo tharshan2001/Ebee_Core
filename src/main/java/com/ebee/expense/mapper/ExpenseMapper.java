@@ -17,6 +17,8 @@ public interface ExpenseMapper {
     @Mapping(target = "driverName", expression = "java(expense.getDriver() != null ? expense.getDriver().getUser().getFirstName() + \" \" + expense.getDriver().getUser().getLastName() : null)")
     @Mapping(target = "approvedById", source = "approvedBy.id")
     @Mapping(target = "approvedByName", expression = "java(expense.getApprovedBy() != null ? expense.getApprovedBy().getFirstName() + \" \" + expense.getApprovedBy().getLastName() : null)")
+    @Mapping(target = "orderId", expression = "java(expense.getOrder() != null ? expense.getOrder().getId() : null)")
+    @Mapping(target = "orderNumber", expression = "java(expense.getOrder() != null ? expense.getOrder().getOrderNumber() : null)")
     @Mapping(target = "tripId", expression = "java(expense.getTrip() != null ? expense.getTrip().getId() : null)")
     @Mapping(target = "tripName", expression = "java(expense.getTrip() != null ? expense.getTrip().getName() : null)")
     @Mapping(target = "distanceKm", source = "distanceKm")

@@ -103,6 +103,11 @@ public class Expense implements LiveFeed {
     @JoinColumn(name = "trip_id")
     private com.ebee.trip.entity.Trip trip;
 
+    /** Set on a DISCOUNT expense: the bill it was given on. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_id")
+    private com.ebee.order.entity.Order order;
+
     @Column(name = "distance_km", precision = 10, scale = 2)
     private BigDecimal distanceKm;
 

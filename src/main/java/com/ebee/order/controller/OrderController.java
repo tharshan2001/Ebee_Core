@@ -43,6 +43,7 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final com.ebee.order.service.OrderDiscountService orderDiscountService;
     private final OrderLocationService orderLocationService;
 
     @PostMapping
@@ -202,6 +203,16 @@ public class OrderController {
             @Valid @RequestBody RecordPaymentRequest request) {
         OrderResponse response = orderService.recordPayment(id, request);
         return ResponseEntity.ok(ApiResponse.success("Payment recorded successfully", response));
+    }
+
+    /** The office only: a flat discount on the bill, booked as an expense. */
+    @PostMapping("/{id}/discount")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<OrderResponse>> giveDiscount(
+            @PathVariable UUID id,
+            @Valid @RequestBody com.ebee.order.dto.GiveDiscountRequest request) {
+        OrderResponse response = orderDiscountService.giveDiscount(id, request);
+        return ResponseEntity.ok(ApiResponse.success("Discount given", response));
     }
 
     @GetMapping("/{id}/payments")

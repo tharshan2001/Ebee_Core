@@ -290,7 +290,7 @@ class TripServiceTest {
 
     @Test
     void startTrip_notPlanned_throws() {
-        trip.setStatus(TripStatus.COMPLETED);
+        trip.setStatus(TripStatus.DONE);
         when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
 
         assertThatThrownBy(() -> tripService.startTrip(tripId))
@@ -406,7 +406,7 @@ class TripServiceTest {
 
     @Test
     void addOrdersToTrip_completedTrip_throws() {
-        trip.setStatus(TripStatus.COMPLETED);
+        trip.setStatus(TripStatus.DONE);
         when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
 
         AddOrdersToTripRequest request = new AddOrdersToTripRequest();
@@ -414,7 +414,7 @@ class TripServiceTest {
 
         assertThatThrownBy(() -> tripService.addOrdersToTrip(tripId, request))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Cannot modify orders on a COMPLETED trip");
+                .hasMessageContaining("Cannot modify orders on a DONE trip");
     }
 
     // ----- removeOrdersFromTrip -----
@@ -525,12 +525,12 @@ class TripServiceTest {
 
     @Test
     void cancelTrip_completed_throws() {
-        trip.setStatus(TripStatus.COMPLETED);
+        trip.setStatus(TripStatus.DONE);
         when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
 
         assertThatThrownBy(() -> tripService.cancelTrip(tripId))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Cannot cancel a COMPLETED trip");
+                .hasMessageContaining("Cannot cancel a DONE trip");
     }
 
     // ----- completeTrip -----
@@ -545,7 +545,7 @@ class TripServiceTest {
 
         var result = tripService.completeTrip(tripId);
 
-        assertThat(trip.getStatus()).isEqualTo(TripStatus.COMPLETED);
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ADMIN_COMPLETED);
     }
 
     @Test
@@ -555,7 +555,32 @@ class TripServiceTest {
 
         assertThatThrownBy(() -> tripService.completeTrip(tripId))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Only IN_PROGRESS trips can be completed");
+                .hasMessageContaining("Only IN_PROGRESS trips can be confirmed");
+    }
+
+    @Test
+    void finishTrip_confirmedTrip_becomesDone() {
+        trip.setStatus(TripStatus.ADMIN_COMPLETED);
+        trip.setStartMeterKm(new java.math.BigDecimal("100"));
+        when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+        when(tripRepository.save(any(Trip.class))).thenReturn(trip);
+        when(tripMapper.toResponse(trip)).thenReturn(tripResponse);
+        when(orderRepository.findByTripId(tripId)).thenReturn(List.of());
+
+        tripService.finishTrip(tripId, new java.math.BigDecimal("160"));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.DONE);
+        assertThat(trip.getMileageKm()).isEqualByComparingTo("60");
+    }
+
+    @Test
+    void finishTrip_notConfirmed_throws() {
+        trip.setStatus(TripStatus.IN_PROGRESS);
+        when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+
+        assertThatThrownBy(() -> tripService.finishTrip(tripId, new java.math.BigDecimal("160")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Only a confirmed trip");
     }
 
     // ----- deleteTrip -----
@@ -867,7 +892,7 @@ class TripServiceTest {
         var result = tripService.completeTrip(tripId);
 
         assertThat(result).isEqualTo(tripResponse);
-        assertThat(trip.getStatus()).isEqualTo(TripStatus.COMPLETED);
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ADMIN_COMPLETED);
     }
 
     @Test
@@ -903,7 +928,7 @@ class TripServiceTest {
         var result = tripService.completeTrip(tripId);
 
         assertThat(result).isEqualTo(tripResponse);
-        assertThat(trip.getStatus()).isEqualTo(TripStatus.COMPLETED);
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ADMIN_COMPLETED);
         assertThat(order.getTrip()).isNull();
         assertThat(order.getDeliveryAssignedTo()).isNull();
         assertThat(order.getDeliveryStatus()).isEqualTo(DeliveryStatus.PENDING);

@@ -106,6 +106,10 @@ public class Expense implements LiveFeed {
     @Column(name = "distance_km", precision = 10, scale = 2)
     private BigDecimal distanceKm;
 
+    /** Petrol only: litres bought. */
+    @Column(name = "litres", precision = 8, scale = 2)
+    private BigDecimal litres;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

@@ -122,7 +122,7 @@ class ActiveTripsSnapshotListenerTest {
 
     @Test
     void skipsBroadcastWhenDeliveryChangesOnNonActiveTrip() {
-        when(orderRepository.findTripStatusByOrderId(any())).thenReturn(TripStatus.COMPLETED);
+        when(orderRepository.findTripStatusByOrderId(any())).thenReturn(TripStatus.DONE);
 
         listener.onDeliveryStatusChanged(new DeliveryStatusChangedEvent(
                 "source", order(), DeliveryStatus.IN_TRANSIT, null, LocalDateTime.now()));

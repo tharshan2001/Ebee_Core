@@ -56,6 +56,12 @@ public class Trip {
     @Column(name = "mileage_km", precision = 10, scale = 2)
     private BigDecimal mileageKm;
 
+    @Column(name = "start_meter_km", precision = 10, scale = 1)
+    private BigDecimal startMeterKm;
+
+    @Column(name = "end_meter_km", precision = 10, scale = 1)
+    private BigDecimal endMeterKm;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "driver_id")
     private Driver driver;

@@ -32,4 +32,7 @@ public class ExpenseRequest {
     private UUID tripId;
 
     private BigDecimal distanceKm;
+
+    /** Petrol: litres bought. */
+    private BigDecimal litres;
 }

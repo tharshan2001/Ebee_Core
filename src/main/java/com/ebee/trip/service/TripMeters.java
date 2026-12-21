@@ -1,0 +1,36 @@
+package com.ebee.trip.service;
+
+import com.ebee.trip.entity.Trip;
+
+import java.math.BigDecimal;
+
+/** Odometer rules shared by the driver app and the office. */
+public final class TripMeters {
+
+    private TripMeters() {
+    }
+
+    /** A meter reading must be given and cannot be negative. */
+    public static BigDecimal reading(BigDecimal value, String label) {
+        if (value == null) {
+            throw new IllegalStateException(label + " reading is required");
+        }
+        if (value.signum() < 0) {
+            throw new IllegalStateException(label + " reading cannot be negative");
+        }
+        return value;
+    }
+
+    /** Records the end meter and works the mileage out as end minus start. */
+    public static void close(Trip trip, BigDecimal endMeterKm) {
+        reading(endMeterKm, "End meter");
+        BigDecimal start = trip.getStartMeterKm();
+        if (start != null) {
+            if (endMeterKm.compareTo(start) < 0) {
+                throw new IllegalStateException("End meter cannot be below the start meter (" + start.stripTrailingZeros().toPlainString() + ")");
+            }
+            trip.setMileageKm(endMeterKm.subtract(start));
+        }
+        trip.setEndMeterKm(endMeterKm);
+    }
+}

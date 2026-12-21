@@ -46,6 +46,7 @@ public class ExpenseResponse {
     private UUID tripId;
     private String tripName;
     private BigDecimal distanceKm;
+    private BigDecimal litres;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

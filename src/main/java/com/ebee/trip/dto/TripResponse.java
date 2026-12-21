@@ -21,6 +21,8 @@ public class TripResponse {
     private TripStatus status;
     private String notes;
     private BigDecimal mileageKm;
+    private BigDecimal startMeterKm;
+    private BigDecimal endMeterKm;
 
     private UUID driverId;
     private String driverName;

@@ -165,9 +165,17 @@ public class DriverAppController {
     }
 
     @PatchMapping("/trips/{id}/start")
-    public ResponseEntity<ApiResponse<TripResponse>> startTrip(@PathVariable UUID id) {
-        TripResponse response = driverTripService.startTrip(id);
+    public ResponseEntity<ApiResponse<TripResponse>> startTrip(@PathVariable UUID id,
+            @RequestParam(required = false) BigDecimal startMeterKm) {
+        TripResponse response = driverTripService.startTrip(id, startMeterKm);
         return ResponseEntity.ok(ApiResponse.success("Trip started successfully", response));
+    }
+
+    @PatchMapping("/trips/{id}/start-meter")
+    public ResponseEntity<ApiResponse<TripResponse>> recordStartMeter(@PathVariable UUID id,
+            @RequestParam BigDecimal startMeterKm) {
+        TripResponse response = driverTripService.recordStartMeter(id, startMeterKm);
+        return ResponseEntity.ok(ApiResponse.success("Start meter saved", response));
     }
 
     @PatchMapping("/trips/{id}/orders")
@@ -187,9 +195,10 @@ public class DriverAppController {
     }
 
     @PatchMapping("/trips/{id}/complete")
-    public ResponseEntity<ApiResponse<TripResponse>> completeTrip(@PathVariable UUID id) {
-        TripResponse response = driverTripService.completeTrip(id);
-        return ResponseEntity.ok(ApiResponse.success("Trip completed successfully", response));
+    public ResponseEntity<ApiResponse<TripResponse>> completeTrip(@PathVariable UUID id,
+            @RequestParam(required = false) BigDecimal endMeterKm) {
+        TripResponse response = driverTripService.finishTrip(id, endMeterKm);
+        return ResponseEntity.ok(ApiResponse.success("Trip finished successfully", response));
     }
 
     @PostMapping(value = "/trips/{id}/expenses", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

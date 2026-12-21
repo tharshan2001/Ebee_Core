@@ -37,6 +37,9 @@ class OrderControllerPrintTest {
     private com.ebee.order.service.OrderLocationService orderLocationService;
 
     @MockBean
+    private com.ebee.order.service.OrderDiscountService orderDiscountService;
+
+    @MockBean
     private JwtService jwtService;
 
     @MockBean

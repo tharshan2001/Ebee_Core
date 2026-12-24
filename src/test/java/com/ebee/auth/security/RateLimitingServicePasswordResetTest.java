@@ -13,7 +13,7 @@ class RateLimitingServicePasswordResetTest {
     @BeforeEach
     void setUp() {
         // 3 per email, 5 per IP, 15-minute window
-        service = new RateLimitingService(new RateLimitingProperties(null, null, null,
+        service = new RateLimitingService(new RateLimitingProperties(null, null, null, null,
                 new RateLimitingProperties.PasswordReset(3, 5, 15)));
     }
 

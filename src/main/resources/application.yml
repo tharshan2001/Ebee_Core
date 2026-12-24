@@ -198,6 +198,9 @@ rate-limiting:
   ip:
     max-requests: 200
     window-minutes: 1
+  read:
+    max-requests: 600
+    window-minutes: 1
   password-reset:
     max-per-email: 3
     max-per-ip: 5

@@ -9,13 +9,15 @@ public class RateLimitingProperties {
     private final Login login;
     private final Generic generic;
     private final Ip ip;
+    private final Read read;
     private final PasswordReset passwordReset;
 
     @ConstructorBinding
-    public RateLimitingProperties(Login login, Generic generic, Ip ip, PasswordReset passwordReset) {
+    public RateLimitingProperties(Login login, Generic generic, Ip ip, Read read, PasswordReset passwordReset) {
         this.login = login != null ? login : new Login(5, 15);
         this.generic = generic != null ? generic : new Generic(20, 15);
         this.ip = ip != null ? ip : new Ip(100, 1);
+        this.read = read != null ? read : new Read(600, 1);
         this.passwordReset = passwordReset != null ? passwordReset : new PasswordReset(3, 5, 15);
     }
 
@@ -29,6 +31,10 @@ public class RateLimitingProperties {
 
     public Ip getIp() {
         return ip;
+    }
+
+    public Read getRead() {
+        return read;
     }
 
     public PasswordReset getPasswordReset() {
@@ -80,6 +86,26 @@ public class RateLimitingProperties {
         @ConstructorBinding
         public Ip(Integer maxRequests, Integer windowMinutes) {
             this.maxRequests = maxRequests != null ? maxRequests : 100;
+            this.windowMinutes = windowMinutes != null ? windowMinutes : 1;
+        }
+
+        public int getMaxRequests() {
+            return maxRequests;
+        }
+
+        public int getWindowMinutes() {
+            return windowMinutes;
+        }
+    }
+
+    /** A generous cap on reads from one IP; it stops scraping and floods, not normal browsing. */
+    public static class Read {
+        private final int maxRequests;
+        private final int windowMinutes;
+
+        @ConstructorBinding
+        public Read(Integer maxRequests, Integer windowMinutes) {
+            this.maxRequests = maxRequests != null ? maxRequests : 600;
             this.windowMinutes = windowMinutes != null ? windowMinutes : 1;
         }
 

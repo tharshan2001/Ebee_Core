@@ -26,7 +26,6 @@ public class RateLimitingService {
     private final Map<String, SlidingWindow> readLimiters = new ConcurrentHashMap<>();
     private final Map<String, SlidingWindow> applicationLimiters = new ConcurrentHashMap<>();
 
-    private static final int READS_PER_MINUTE = 600;
     private static final int APPLICATIONS_PER_HOUR = 3;
 
     private final ScheduledExecutorService cleaner = Executors.newSingleThreadScheduledExecutor();
@@ -68,7 +67,10 @@ public class RateLimitingService {
 
     /** A generous cap on reads from one IP; it stops scraping and floods, not normal browsing. */
     public boolean isReadAllowed(String ip) {
-        return readLimiters.computeIfAbsent(ip, k -> new SlidingWindow(READS_PER_MINUTE, 1)).tryAcquire();
+        SlidingWindow window = readLimiters.computeIfAbsent(ip,
+                k -> new SlidingWindow(rateLimitingProperties.getRead().getMaxRequests(),
+                        rateLimitingProperties.getRead().getWindowMinutes()));
+        return window.tryAcquire();
     }
 
     /** The public agent application form emails the applicant and alerts every admin. */

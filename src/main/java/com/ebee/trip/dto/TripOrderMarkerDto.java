@@ -5,6 +5,7 @@ import com.ebee.order.enums.OrderStatus;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 public record TripOrderMarkerDto(
@@ -21,7 +22,12 @@ public record TripOrderMarkerDto(
         DeliveryStatus deliveryStatus,
         OrderStatus orderStatus,
         BigDecimal totalAmount,
-        String formattedAddress
+        String formattedAddress,
+        LocalDateTime deliveredAt,
+        BigDecimal outstandingBalance,
+        // Where it was handed over, else the order's own pin, else the one saved on the address.
+        Double latitude,
+        Double longitude
 ) {
     @JsonProperty("status")
     public String getStatus() {

@@ -130,8 +130,9 @@ class TripServiceTest {
         tripResponse.setName("Jaffna Morning Route");
         tripResponse.setStatus(TripStatus.PLANNED);
 
-        ReflectionTestUtils.setField(tripService, "tripOrderLifecycle",
-                new TripOrderLifecycle(orderRepository));
+        TripOrderLifecycle lifecycle = new TripOrderLifecycle(orderRepository);
+        ReflectionTestUtils.setField(tripService, "tripOrderLifecycle", lifecycle);
+        ReflectionTestUtils.setField(tripViews, "tripOrderLifecycle", lifecycle);
     }
 
     // ----- createTrip -----
@@ -811,6 +812,59 @@ class TripServiceTest {
         assertThat(tripResponse.getFailedOrderCount()).isEqualTo(1);
         assertThat(tripResponse.getTotalExpenses()).isEqualByComparingTo(new BigDecimal("100.00"));
         assertThat(tripResponse.getNetAmount()).isEqualByComparingTo(new BigDecimal("-100.00"));
+    }
+
+    @Test
+    void toTripResponse_countsRetryableFailuresAsFailedAndOnlyUnfinishedOrdersAsOpen() {
+        Order failed = Order.builder().id(UUID.randomUUID()).status(OrderStatus.SHIPPED)
+                .totalAmount(new BigDecimal("1000.00")).deliveryStatus(DeliveryStatus.FAILED).build();
+        Order onTheWay = Order.builder().id(UUID.randomUUID()).status(OrderStatus.SHIPPED)
+                .totalAmount(new BigDecimal("1000.00")).deliveryStatus(DeliveryStatus.IN_TRANSIT).build();
+        Order cancelled = Order.builder().id(UUID.randomUUID()).status(OrderStatus.CANCELLED)
+                .totalAmount(new BigDecimal("1000.00")).deliveryStatus(DeliveryStatus.ASSIGNED).build();
+        order.setDeliveryStatus(DeliveryStatus.DELIVERED);
+
+        when(securityService.isAdmin()).thenReturn(true);
+        when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+        when(orderRepository.findByTripId(tripId)).thenReturn(List.of(order, failed, onTheWay, cancelled));
+        when(expenseRepository.findByTripIdWithRelations(tripId)).thenReturn(List.of());
+        when(tripMapper.toResponse(trip)).thenReturn(tripResponse);
+
+        tripService.getTripById(tripId);
+
+        assertThat(tripResponse.getDeliveredOrderCount()).isEqualTo(1);
+        assertThat(tripResponse.getFailedOrderCount()).isEqualTo(1);
+        assertThat(tripResponse.getOpenOrderCount()).isEqualTo(1);
+    }
+
+    @Test
+    void orderMarkers_carryWhenEachOrderWasDelivered() {
+        java.time.LocalDateTime deliveredAt = java.time.LocalDateTime.of(2026, 7, 29, 9, 19);
+        order.setDeliveryStatus(DeliveryStatus.DELIVERED);
+        order.setDeliveredAt(deliveredAt);
+        when(orderRepository.findByTripId(tripId)).thenReturn(List.of(order));
+
+        assertThat(tripViews.buildOrderMarkers(trip)).singleElement()
+                .satisfies(marker -> assertThat(marker.deliveredAt()).isEqualTo(deliveredAt));
+    }
+
+    @Test
+    void orderMarkers_useTheHandoverSpotThenTheOrdersPinThenTheAddress() {
+        com.ebee.customer.entity.Address address = new com.ebee.customer.entity.Address();
+        address.setLatitude(9.1);
+        address.setLongitude(80.1);
+        order.setCustomer(com.ebee.customer.entity.Customer.builder().firstName("Priya").lastName("Mohan").address(address).build());
+        when(orderRepository.findByTripId(tripId)).thenReturn(List.of(order));
+
+        assertThat(tripViews.buildOrderMarkers(trip).getFirst().latitude()).isEqualTo(9.1);
+
+        order.setDeliveryLatitude(9.2);
+        order.setDeliveryLongitude(80.2);
+        assertThat(tripViews.buildOrderMarkers(trip).getFirst().latitude()).isEqualTo(9.2);
+
+        order.setDeliveredLatitude(9.3);
+        order.setDeliveredLongitude(80.3);
+        assertThat(tripViews.buildOrderMarkers(trip).getFirst().longitude()).isEqualTo(80.3);
     }
 
     @Test

@@ -62,6 +62,7 @@ public class TripViews {
     private final TripMapper tripMapper;
     private final ExpenseMapper expenseMapper;
     private final SecurityService securityService;
+    private final TripOrderLifecycle tripOrderLifecycle;
 
     private static final Set<OrderStatus> EXCLUDED_FROM_SETTLEMENT = Set.of(
             OrderStatus.CANCELLED, OrderStatus.RETURNED, OrderStatus.RETURN_EXCHANGE);
@@ -101,6 +102,8 @@ public class TripViews {
         String postalCode = null;
         String district = null;
         String country = null;
+        Double latitude = null;
+        Double longitude = null;
 
         if (order.getCustomer() != null) {
             customerName = order.getCustomer().getFirstName() + " " + order.getCustomer().getLastName();
@@ -113,7 +116,16 @@ public class TripViews {
                 postalCode = addr.getPostalCode();
                 district = addr.getDistrict() != null ? addr.getDistrict().getDisplayName() : null;
                 country = addr.getCountry();
+                latitude = addr.getLatitude();
+                longitude = addr.getLongitude();
             }
+        }
+        if (order.getDeliveredLatitude() != null) {
+            latitude = order.getDeliveredLatitude();
+            longitude = order.getDeliveredLongitude();
+        } else if (order.getDeliveryLatitude() != null) {
+            latitude = order.getDeliveryLatitude();
+            longitude = order.getDeliveryLongitude();
         }
 
         String formattedAddress = buildFormattedAddress(street, addressLine2, city, postalCode, district, country);
@@ -132,7 +144,11 @@ public class TripViews {
                 order.getDeliveryStatus(),
                 order.getStatus(),
                 order.getTotalAmount(),
-                formattedAddress
+                formattedAddress,
+                order.getDeliveredAt(),
+                order.getOutstandingBalance(),
+                latitude,
+                longitude
         );
     }
 
@@ -175,14 +191,18 @@ public class TripViews {
         int unpaidCount = 0;
         int deliveredCount = 0;
         int failedCount = 0;
+        int openCount = 0;
         BigDecimal expected = BigDecimal.ZERO;
         BigDecimal collected = BigDecimal.ZERO;
 
         for (Order order : orders) {
             if (order.getDeliveryStatus() == DeliveryStatus.DELIVERED) {
                 deliveredCount++;
-            } else if (order.getDeliveryStatus() == DeliveryStatus.FAILED_PERMANENT) {
+            } else if (order.getDeliveryStatus() == DeliveryStatus.FAILED_PERMANENT || tripOrderLifecycle.isRetryableFailed(order)) {
                 failedCount++;
+            }
+            if (!tripOrderLifecycle.isCompletableForTrip(order)) {
+                openCount++;
             }
             boolean saleable = !EXCLUDED_FROM_SETTLEMENT.contains(order.getStatus())
                     && order.getDeliveryStatus() != DeliveryStatus.FAILED_PERMANENT;
@@ -210,6 +230,7 @@ public class TripViews {
         response.setUnpaidOrderCount(unpaidCount);
         response.setDeliveredOrderCount(deliveredCount);
         response.setFailedOrderCount(failedCount);
+        response.setOpenOrderCount(openCount);
 
         response.setExpectedAmount(expected);
         response.setCollectedAmount(collected);

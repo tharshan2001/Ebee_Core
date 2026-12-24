@@ -138,6 +138,7 @@ class DriverAppServiceTest {
 
         ReflectionTestUtils.setField(driverTripService, "tripOrderLifecycle",
                 new TripOrderLifecycle(orderRepository));
+        ReflectionTestUtils.setField(tripViews, "tripOrderLifecycle", new TripOrderLifecycle(orderRepository));
         lenient().when(tripMapper.toResponse(any(Trip.class))).thenAnswer(call -> new TripResponse());
     }
 

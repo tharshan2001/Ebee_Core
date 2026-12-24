@@ -33,6 +33,8 @@ public class TripResponse {
     private int unpaidOrderCount;
     private int deliveredOrderCount;
     private int failedOrderCount;
+    /** Orders that still keep the trip from being confirmed: not delivered, not failed, sale not closed. */
+    private int openOrderCount;
 
     private BigDecimal expectedAmount;
     private BigDecimal collectedAmount;

@@ -715,6 +715,11 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    public Page<OrderResponse> searchOrders(OrderStatus status, java.time.LocalDate from, String search, Pageable pageable) {
+        return orderQueryService.searchOrders(status, from, search, pageable);
+    }
+
+    @Override
     public Page<OrderResponse> getCustomerOrdersPaginated(UUID customerId, Pageable pageable) {
         return orderQueryService.getCustomerOrdersPaginated(customerId, pageable);
     }

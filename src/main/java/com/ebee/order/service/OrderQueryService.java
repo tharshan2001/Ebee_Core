@@ -187,6 +187,15 @@ public class OrderQueryService {
     }
 
     @Transactional(readOnly = true)
+    public Page<OrderResponse> searchOrders(OrderStatus status, java.time.LocalDate from, String search, Pageable pageable) {
+        List<OrderStatus> statuses = status != null ? List.of(status) : List.of(OrderStatus.values());
+        java.time.LocalDateTime start = (from != null ? from : java.time.LocalDate.EPOCH).atStartOfDay();
+        String words = search == null ? "" : search.trim().toLowerCase(java.util.Locale.ROOT)
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return orderRepository.searchWithDetails(statuses, start, "%" + words + "%", pageable).map(orderMapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
     public Page<OrderResponse> getCustomerOrdersPaginated(UUID customerId, Pageable pageable) {
         customerService.getCustomerById(customerId);
         // Filtered in the query, so the page counts do not include other agents' sales.

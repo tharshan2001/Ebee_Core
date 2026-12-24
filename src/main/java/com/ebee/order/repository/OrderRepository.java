@@ -72,6 +72,21 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy WHERE o.status = :status")
     Page<Order> findByStatusWithDetails(@Param("status") com.ebee.order.enums.OrderStatus status, Pageable pageable);
 
+    /**
+     * The office's order list. {@code q} is a lower-case LIKE pattern matched against the order number, the
+     * customer's name and phone numbers, and the agent's name ("%" for every order).
+     */
+    @Query(value = "SELECT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user u LEFT JOIN FETCH o.customer c LEFT JOIN FETCH o.createdBy WHERE " + LIST_FILTER,
+            countQuery = "SELECT COUNT(o) FROM Order o LEFT JOIN o.agent a LEFT JOIN a.user u LEFT JOIN o.customer c WHERE " + LIST_FILTER)
+    Page<Order> searchWithDetails(@Param("statuses") java.util.Collection<com.ebee.order.enums.OrderStatus> statuses,
+                                  @Param("from") LocalDateTime from, @Param("q") String q, Pageable pageable);
+
+    String LIST_FILTER = "o.status IN :statuses AND o.createdAt >= :from "
+            + "AND (LOWER(o.orderNumber) LIKE :q ESCAPE '!' "
+            + "OR LOWER(CONCAT(c.firstName, ' ', c.lastName)) LIKE :q ESCAPE '!' "
+            + "OR c.phoneNumber LIKE :q ESCAPE '!' OR c.phoneNumber2 LIKE :q ESCAPE '!' "
+            + "OR LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE :q ESCAPE '!')";
+
     @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy WHERE o.agent.id = :agentId")
     Page<Order> findByAgentIdWithDetails(@Param("agentId") UUID agentId, Pageable pageable);
 

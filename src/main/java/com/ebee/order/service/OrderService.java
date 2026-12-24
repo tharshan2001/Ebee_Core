@@ -63,6 +63,9 @@ public interface OrderService {
 
     Page<OrderResponse> getOrdersByStatusPaginated(OrderStatus status, Pageable pageable);
 
+    /** Orders matching every filter given: status, first day, and words to find. Each may be null. */
+    Page<OrderResponse> searchOrders(OrderStatus status, java.time.LocalDate from, String search, Pageable pageable);
+
     Page<OrderResponse> getCustomerOrdersPaginated(UUID customerId, Pageable pageable);
 
     OrderResponse updateOrderStatus(UUID id, OrderStatus status);

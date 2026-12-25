@@ -38,8 +38,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collection;
@@ -68,6 +66,7 @@ public class AuthServiceImpl implements AuthService {
     private final IpWhitelistService ipWhitelistService;
     private final ApplicationEventPublisher eventPublisher;
     private final LoginDeviceService loginDeviceService;
+    private final SessionService sessionService;
 
     @Override
     public AuthResponse login(LoginRequest request, String clientIp) {
@@ -113,11 +112,9 @@ public class AuthServiceImpl implements AuthService {
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        String token = jwtService.generateToken(authentication);
         String refreshToken = jwtService.generateRefreshToken(authentication);
-
-        user.setRefreshTokenHash(sha256Hex(refreshToken));
-        userRepository.save(user);
+        UUID sessionId = sessionService.start(user.getId(), refreshToken, jwtService.getExpirationDate(refreshToken));
+        String token = jwtService.generateToken(authentication, sessionId);
 
         sendLoginAlert(user, userAgent, deviceId);
 
@@ -197,11 +194,6 @@ public class AuthServiceImpl implements AuthService {
             throw new AccessDeniedException("Your account is suspended");
         }
 
-        String refreshTokenHash = sha256Hex(refreshToken);
-        if (!refreshTokenHash.equals(user.getRefreshTokenHash())) {
-            throw new AccessDeniedException("Session expired. Log in again.");
-        }
-
         Collection<? extends GrantedAuthority> authorities =
             java.util.Collections.singletonList(
                 new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + user.getRole().name())
@@ -211,11 +203,11 @@ public class AuthServiceImpl implements AuthService {
                 user.getEmail(), null, authorities
         );
 
-        String newToken = jwtService.generateToken(authentication);
         String newRefreshToken = jwtService.generateRefreshToken(authentication);
-
-        user.setRefreshTokenHash(sha256Hex(newRefreshToken));
-        userRepository.save(user);
+        UUID sessionId = sessionService.renew(user.getId(), refreshToken, newRefreshToken,
+                        jwtService.getExpirationDate(newRefreshToken))
+                .orElseThrow(() -> new AccessDeniedException("Session expired. Log in again."));
+        String newToken = jwtService.generateToken(authentication, sessionId);
 
         return AuthResponse.builder()
                 .token(newToken)
@@ -253,11 +245,14 @@ public class AuthServiceImpl implements AuthService {
 
     @Transactional
     @Override
-    public void logout(String email) {
+    public void logout(String email, UUID sessionId) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
-        user.setRefreshTokenHash(null);
-        userRepository.save(user);
+        if (sessionId != null) {
+            sessionService.end(user.getId(), sessionId);
+        } else {
+            sessionService.endAll(user.getId());
+        }
         agentRepository.clearFcmTokenOfUser(user.getId());
         auditLogService.record(AuditAction.LOGOUT, "User", user.getId(),
                 "User " + user.getEmail() + " logged out");
@@ -276,8 +271,8 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
         user.setPasswordChangedAt(java.time.LocalDateTime.now());
-        user.setRefreshTokenHash(null);
         userRepository.save(user);
+        sessionService.endAll(user.getId());
 
         auditLogService.record(AuditAction.PASSWORD_CHANGE, "User", user.getId(),
                 "User " + user.getEmail() + " changed their password");
@@ -325,8 +320,8 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
         user.setPasswordChangedAt(LocalDateTime.now());
-        user.setRefreshTokenHash(null);
         userRepository.save(user);
+        sessionService.endAll(user.getId());
 
         auditLogService.record(AuditAction.PASSWORD_RESET, "User", user.getId(),
                 "Password reset completed for " + user.getEmail());
@@ -339,20 +334,5 @@ public class AuthServiceImpl implements AuthService {
 
     private String extractEmailFromResetToken(String token) {
         return jwtService.extractEmailFromResetToken(token);
-    }
-
-    private static String sha256Hex(String value) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder hexString = new StringBuilder();
-            for (byte b : hash) {
-                String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) hexString.append('0');
-                hexString.append(hex);
-            }
-            return hexString.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException("SHA-256 not available", e);
-        }
     }
 }

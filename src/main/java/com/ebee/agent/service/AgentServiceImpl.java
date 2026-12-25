@@ -1,5 +1,6 @@
 package com.ebee.agent.service;
 
+import com.ebee.auth.service.SessionService;
 import com.ebee.agent.dto.AgentRequest;
 import com.ebee.agent.dto.AgentResponse;
 import com.ebee.agent.dto.AgentUpdateRequest;
@@ -59,6 +60,7 @@ public class AgentServiceImpl implements AgentService {
     private final AuditLogService auditLogService;
     private final CodeGenerationService codeGenerationService;
     private final SecurityService securityService;
+    private final SessionService sessionService;
 
 
     @Transactional
@@ -449,6 +451,7 @@ public class AgentServiceImpl implements AgentService {
         user.setMustChangePassword(true);
         user.setPasswordChangedAt(null);
         userRepository.save(user);
+        sessionService.endAll(user.getId());
 
         auditLogService.record(AuditAction.PASSWORD_RESET, "Agent", id,
                 "Password reset for agent " + agent.getAgentCode());

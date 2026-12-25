@@ -30,8 +30,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -58,6 +56,7 @@ class AuthServiceTest {
     @Mock private IpWhitelistService ipWhitelistService;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private LoginDeviceService loginDeviceService;
+    @Mock private SessionService sessionService;
 
     @InjectMocks private AuthServiceImpl authService;
 
@@ -93,7 +92,7 @@ class AuthServiceTest {
                 .thenReturn(authentication);
         when(rateLimitingService.isLoginAllowed(anyString())).thenReturn(true);
         when(ipWhitelistService.isAllowed(any(), anyString())).thenReturn(true);
-        when(jwtService.generateToken(any(Authentication.class))).thenReturn("access-token");
+        when(jwtService.generateToken(any(Authentication.class), any())).thenReturn("access-token");
         when(jwtService.generateRefreshToken(any(Authentication.class))).thenReturn("refresh-token");
 
         var response = authService.login(request, "127.0.0.1");
@@ -205,26 +204,12 @@ class AuthServiceTest {
         when(authenticationManager.authenticate(any())).thenReturn(authentication);
         when(rateLimitingService.isLoginAllowed(anyString())).thenReturn(true);
         when(ipWhitelistService.isAllowed(any(), anyString())).thenReturn(true);
-        when(jwtService.generateToken(any())).thenReturn("token");
+        when(jwtService.generateToken(any(), any())).thenReturn("token");
         when(jwtService.generateRefreshToken(any())).thenReturn("refresh");
 
         var response = authService.login(request, "127.0.0.1");
 
         assertThat(response.getMustChangePassword()).isTrue();
-    }
-
-    private String sha256Hex(String value) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest(value.getBytes());
-            StringBuilder sb = new StringBuilder();
-            for (byte b : digest) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException(e);
-        }
     }
 
     @Test
@@ -248,7 +233,11 @@ class AuthServiceTest {
         User user = createUser(email, RoleType.ADMIN, false);
         when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
 
-        authService.logout(email);
+        UUID session = UUID.randomUUID();
+        authService.logout(email, session);
+
+        verify(sessionService).end(user.getId(), session);
+        verify(sessionService, never()).endAll(any());
 
         verify(auditLogService).record(eq(AuditAction.LOGOUT), eq("User"), eq(user.getId()), anyString());
     }
@@ -268,6 +257,7 @@ class AuthServiceTest {
 
         assertThat(user.getMustChangePassword()).isFalse();
         verify(userRepository).save(user);
+        verify(sessionService).endAll(user.getId());
         verify(auditLogService).record(eq(AuditAction.PASSWORD_CHANGE), eq("User"), eq(user.getId()), anyString());
         verify(eventPublisher).publishEvent(any(com.ebee.auth.event.PasswordChangedEvent.class));
     }
@@ -290,10 +280,11 @@ class AuthServiceTest {
         User user = createUser(email, RoleType.ADMIN, false);
         when(jwtService.extractEmailFromToken(refreshToken)).thenReturn(email);
         when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
-        when(jwtService.generateToken(any(Authentication.class))).thenReturn("new-access-token");
+        when(jwtService.generateToken(any(Authentication.class), any())).thenReturn("new-access-token");
         when(jwtService.generateRefreshToken(any(Authentication.class))).thenReturn("new-refresh-token");
 
-        user.setRefreshTokenHash(sha256Hex(refreshToken));
+        when(sessionService.renew(eq(user.getId()), eq(refreshToken), eq("new-refresh-token"), any()))
+                .thenReturn(Optional.of(UUID.randomUUID()));
 
         var response = authService.refreshToken(refreshToken);
 
@@ -307,7 +298,6 @@ class AuthServiceTest {
         String email = "driver@ebee.com";
         String refreshToken = "valid-refresh-token";
         User user = createUser(email, RoleType.DRIVER, false);
-        user.setRefreshTokenHash(sha256Hex(refreshToken));
         when(jwtService.extractEmailFromToken(refreshToken)).thenReturn(email);
         when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
         when(driverRepository.findByUserId(user.getId())).thenReturn(Optional.of(

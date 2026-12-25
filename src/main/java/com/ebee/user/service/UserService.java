@@ -1,5 +1,6 @@
 package com.ebee.user.service;
 
+import com.ebee.auth.service.SessionService;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.security.SecurityService;
 import com.ebee.common.util.PasswordGenerator;
@@ -37,6 +38,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final NotificationPort notificationPort;
     private final SecurityService securityService;
+    private final SessionService sessionService;
 
     @Transactional
     public UserResponse createUser(UserRequest request) {
@@ -181,7 +183,6 @@ public class UserService {
         }
         if (newPassword) {
             user.setPasswordChangedAt(java.time.LocalDateTime.now());
-            user.setRefreshTokenHash(null);
         }
     }
 
@@ -189,6 +190,7 @@ public class UserService {
         if (rawPassword != null && !rawPassword.isEmpty()) {
             user.setPassword(passwordEncoder.encode(rawPassword));
             user.setMustChangePassword(false);
+            sessionService.endAll(user.getId());
         }
     }
 }

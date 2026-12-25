@@ -32,10 +32,11 @@ class DriverSuspensionTest {
     @Mock private NotificationPort notificationPort;
     @Mock private AuditLogService auditLogService;
     @Mock private SecurityService securityService;
+    @Mock private com.ebee.auth.service.SessionService sessionService;
     @InjectMocks private DriverService driverService;
 
     private final User user = User.builder().id(UUID.randomUUID()).email("driver@ebee.lk")
-            .refreshTokenHash("hash").build();
+            .build();
 
     private Driver driver(DriverAvailability availability, boolean asAdmin) {
         Driver driver = Driver.builder().id(UUID.randomUUID()).user(user).availability(availability).build();
@@ -71,6 +72,6 @@ class DriverSuspensionTest {
 
         driverService.updateAvailability(driver.getId(), new AvailabilityRequest(DriverAvailability.SUSPENDED));
 
-        assertThat(user.getRefreshTokenHash()).isNull();
+        org.mockito.Mockito.verify(sessionService).endAll(user.getId());
     }
 }

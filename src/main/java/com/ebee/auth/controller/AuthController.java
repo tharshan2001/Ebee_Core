@@ -6,6 +6,7 @@ import com.ebee.auth.service.JwtService;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.util.RequestUtils;
 import com.ebee.user.dto.UserResponse;
+import com.ebee.user.enums.RoleType;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -17,6 +18,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 @RestController
@@ -37,6 +39,7 @@ public class AuthController {
                 servletRequest.getHeader("User-Agent"), servletRequest.getHeader("X-Device-Id"));
 
         addAuthCookies(response, servletRequest, authResponse.getToken(), authResponse.getRefreshToken());
+        keepRefreshTokenFromScripts(authResponse);
 
         return ResponseEntity.ok(ApiResponse.success("Login successful", authResponse));
     }
@@ -56,14 +59,16 @@ public class AuthController {
             HttpServletRequest request,
             HttpServletResponse response) {
         String email = null;
+        UUID sessionId = null;
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
             email = jwtService.extractEmailFromToken(token);
+            sessionId = jwtService.extractSessionId(token);
         }
 
         if (email != null) {
-            authService.logout(email);
+            authService.logout(email, sessionId);
         }
 
         clearAuthCookies(response);
@@ -102,6 +107,7 @@ public class AuthController {
         AuthResponse authResponse = authService.refreshToken(refreshToken);
 
         addAuthCookies(response, request, authResponse.getToken(), authResponse.getRefreshToken());
+        keepRefreshTokenFromScripts(authResponse);
 
         return ResponseEntity.ok(ApiResponse.success("Token refreshed successfully", authResponse));
     }
@@ -141,6 +147,16 @@ public class AuthController {
             @Valid @RequestBody ResetPasswordRequest request) {
         authService.resetPassword(request.getResetToken(), request.getNewPassword());
         return ResponseEntity.ok(ApiResponse.success("Password reset successfully"));
+    }
+
+    /**
+     * A browser has the refresh token in a cookie that page scripts can't read, so it isn't repeated in the answer.
+     * The drivers' app has no cookies and keeps its own copy in the phone's secure storage.
+     */
+    private static void keepRefreshTokenFromScripts(AuthResponse authResponse) {
+        if (authResponse.getRole() != RoleType.DRIVER) {
+            authResponse.setRefreshToken(null);
+        }
     }
 
     private void addAuthCookies(HttpServletResponse response, HttpServletRequest request, String token, String refreshToken) {

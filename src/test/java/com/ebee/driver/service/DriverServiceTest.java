@@ -40,6 +40,8 @@ class DriverServiceTest {
     @Mock private AuditLogService auditLogService;
     @Mock private SecurityService securityService;
 
+    @Mock private com.ebee.auth.service.SessionService sessionService;
+
     @InjectMocks private DriverService driverService;
 
     @Test

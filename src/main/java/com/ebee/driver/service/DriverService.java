@@ -1,5 +1,6 @@
 package com.ebee.driver.service;
 
+import com.ebee.auth.service.SessionService;
 import com.ebee.alert.enums.AlertType;
 import com.ebee.audit.enums.AuditAction;
 import com.ebee.audit.service.AuditLogService;
@@ -46,6 +47,7 @@ public class DriverService {
     private final NotificationPort notificationPort;
     private final AuditLogService auditLogService;
     private final SecurityService securityService;
+    private final SessionService sessionService;
 
 
     @Transactional
@@ -178,8 +180,7 @@ public class DriverService {
             throw new IllegalArgumentException("On trip is set automatically when a delivery is assigned");
         }
         if (request.getAvailability() == DriverAvailability.SUSPENDED) {
-            driver.getUser().setRefreshTokenHash(null);
-            userRepository.save(driver.getUser());
+            sessionService.endAll(driver.getUser().getId());
         }
         driver.setAvailability(request.getAvailability());
         Driver savedDriver = driverRepository.save(driver);

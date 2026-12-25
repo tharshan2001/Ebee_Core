@@ -37,6 +37,8 @@ class UserServiceTest {
     @Mock private NotificationPort notificationPort;
     @Mock private SecurityService securityService;
 
+    @Mock private com.ebee.auth.service.SessionService sessionService;
+
     @InjectMocks private UserService userService;
 
     private final UUID id = UUID.randomUUID();

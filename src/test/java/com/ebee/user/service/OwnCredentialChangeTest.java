@@ -33,11 +33,12 @@ class OwnCredentialChangeTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private NotificationPort notificationPort;
     @Mock private SecurityService securityService;
+    @Mock private com.ebee.auth.service.SessionService sessionService;
     @InjectMocks private UserService userService;
 
     private final UUID id = UUID.randomUUID();
     private final User user = User.builder().id(id).email("agent@ebee.lk").password("stored")
-            .role(RoleType.AGENT).refreshTokenHash("hash").build();
+            .role(RoleType.AGENT).build();
 
     @BeforeEach
     void setUp() {
@@ -80,7 +81,7 @@ class OwnCredentialChangeTest {
         userService.updateUser(id, request("agent@ebee.lk", "NewPassword1!", "Current1!"));
 
         assertThat(user.getPassword()).isEqualTo("encoded");
-        assertThat(user.getRefreshTokenHash()).isNull();
+        org.mockito.Mockito.verify(sessionService).endAll(user.getId());
     }
 
     @Test

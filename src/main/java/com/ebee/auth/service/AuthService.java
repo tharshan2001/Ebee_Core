@@ -5,6 +5,8 @@ import com.ebee.auth.dto.LoginRequest;
 import com.ebee.auth.dto.RegisterRequest;
 import com.ebee.user.dto.UserResponse;
 
+import java.util.UUID;
+
 public interface AuthService {
 
     AuthResponse login(LoginRequest request, String clientIp);
@@ -18,7 +20,8 @@ public interface AuthService {
 
     AuthResponse refreshToken(String refreshToken);
 
-    void logout(String email);
+    /** Signs out the device the session belongs to, or every device when the session isn't known. */
+    void logout(String email, UUID sessionId);
 
     void changePassword(String email, String currentPassword, String newPassword);
 

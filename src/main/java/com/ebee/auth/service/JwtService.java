@@ -35,6 +35,11 @@ public class JwtService {
     }
 
     public String generateToken(Authentication authentication) {
+        return generateToken(authentication, null);
+    }
+
+    /** An access token that remembers which session it belongs to, so signing out ends only that one. */
+    public String generateToken(Authentication authentication, UUID sessionId) {
         String email = authentication.getName();
         String role = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
@@ -45,6 +50,7 @@ public class JwtService {
                 .setSubject(email)
                 .claim("role", role)
                 .claim("type", "access")
+                .claim("sid", sessionId == null ? null : sessionId.toString())
                 .setId(UUID.randomUUID().toString())
                 .setIssuedAt(new Date())
                 .setNotBefore(new Date(System.currentTimeMillis() - 30_000))
@@ -105,6 +111,12 @@ public class JwtService {
     public LocalDateTime getExpirationDate(String token) {
         Date expiration = extractExpiration(token);
         return LocalDateTime.ofInstant(expiration.toInstant(), ZoneId.systemDefault());
+    }
+
+    /** Null for a token issued before sessions were kept per device. */
+    public UUID extractSessionId(String token) {
+        String sessionId = extractAllClaims(token).get("sid", String.class);
+        return sessionId == null ? null : UUID.fromString(sessionId);
     }
 
     public String extractEmailFromToken(String token) {

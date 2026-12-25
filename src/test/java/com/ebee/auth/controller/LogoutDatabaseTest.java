@@ -2,6 +2,7 @@ package com.ebee.auth.controller;
 
 import com.ebee.agent.entity.Agent;
 import com.ebee.auth.service.JwtService;
+import com.ebee.auth.service.SessionService;
 import com.ebee.support.RealDatabaseTest;
 import com.ebee.user.entity.User;
 import org.junit.jupiter.api.AfterEach;
@@ -12,6 +13,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,6 +29,7 @@ class LogoutDatabaseTest extends RealDatabaseTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtService jwtService;
+    @Autowired private SessionService sessions;
 
     private Agent agent;
 
@@ -45,15 +48,15 @@ class LogoutDatabaseTest extends RealDatabaseTest {
         agent.setFcmToken("phone-" + suffix);
         agentRepository.save(agent);
         User user = userRepository.findById(agent.getUser().getId()).orElseThrow();
-        user.setRefreshTokenHash("session-" + suffix);
-        userRepository.save(user);
+        sessions.start(user.getId(), "session-" + suffix, LocalDateTime.now().plusDays(7));
 
         String jwt = jwtService.generateToken(new UsernamePasswordAuthenticationToken(
                 user.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_AGENT"))));
         mockMvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isOk());
 
-        assertThat(userRepository.findById(user.getId()).orElseThrow().getRefreshTokenHash()).isNull();
+        // This token is from before sessions were kept per device, so it ends them all
+        assertThat(sessions.renew(user.getId(), "session-" + suffix, "next", LocalDateTime.now().plusDays(7))).isEmpty();
         assertThat(agentRepository.findById(agent.getId()).orElseThrow().getFcmToken()).isNull();
     }
 }

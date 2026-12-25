@@ -73,7 +73,7 @@ Optionally validate the user's role matches by including `role`:
   "message": "Login successful",
   "data": {
     "token": "eyJhbGci...",
-    "refreshToken": "eyJhbGci...",
+    "refreshToken": null,
     "userId": "uuid",
     "email": "admin@ebee.com",
     "firstName": "Admin",
@@ -96,7 +96,7 @@ Optionally validate the user's role matches by including `role`:
   "message": "Login successful",
   "data": {
     "token": "eyJhbGci...",
-    "refreshToken": "eyJhbGci...",
+    "refreshToken": null,
     "userId": "uuid",
     "email": "super@ebee.lk",
     "firstName": "Super",
@@ -166,6 +166,12 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
 
 Uses the `refresh_token` HTTP-only cookie (set on login) to issue a new access token.
 
+- Each device that signs in has its own session. Signing in or out on one does not affect the others.
+- Every refresh replaces the refresh token. The replaced one keeps working for 60 seconds, so two tabs can refresh at once.
+- `refreshToken` is only in the answer for a DRIVER, whose app has no cookies and sends it back as `{"refreshToken": "..."}`. For everyone else it is `null` and travels in the cookie alone.
+- Changing or resetting the password, or suspending a driver, ends every session of the account.
+- A refresh token that no longer counts gets `403`.
+
 **Response:** Same as login response — includes `mustChangePassword`, and driver fields (`driverId`, `licenseNumber`, `contactNumber`, `driverAvailability`) when the user is a DRIVER:
 
 ```json
@@ -174,7 +180,7 @@ Uses the `refresh_token` HTTP-only cookie (set on login) to issue a new access t
   "message": "Token refreshed successfully",
   "data": {
     "token": "eyJhbGci...",
-    "refreshToken": "eyJhbGci...",
+    "refreshToken": null,
     "userId": "uuid",
     "email": "admin@ebee.com",
     "firstName": "Admin",

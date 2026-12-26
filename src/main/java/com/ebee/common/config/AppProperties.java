@@ -37,14 +37,28 @@ public class AppProperties {
 
     public static class Backup {
         private final String dir;
+        private final boolean nightly;
+        private final int keepDays;
 
         @ConstructorBinding
-        public Backup(String dir) {
+        public Backup(String dir, Boolean nightly, Integer keepDays) {
             this.dir = dir;
+            this.nightly = Boolean.TRUE.equals(nightly);
+            this.keepDays = keepDays != null ? keepDays : 14;
         }
 
         public Backup() {
-            this.dir = null;
+            this(null, null, null);
+        }
+
+        /** Whether the database is dumped every night. */
+        public boolean isNightly() {
+            return nightly;
+        }
+
+        /** How long a nightly dump is kept. */
+        public int getKeepDays() {
+            return keepDays;
         }
 
         public String getDir() {

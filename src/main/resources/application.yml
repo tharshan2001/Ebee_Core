@@ -74,8 +74,10 @@ spring:
           auth: true
           starttls:
             enable: true
-          ssl:
-            trust: smtp.gmail.com
+          # Without these a silent mail server holds its thread for ever.
+          connectiontimeout: 10000
+          timeout: 15000
+          writetimeout: 15000
 
   flyway:
     enabled: true
@@ -165,6 +167,9 @@ app:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}
   backup:
     dir: ${BACKUP_DIR:${user.dir}/backups}
+    # A dump every night at 01:30. Only these are cleared after keep-days; ones made or uploaded by hand stay.
+    nightly: ${BACKUP_NIGHTLY:false}
+    keep-days: ${BACKUP_KEEP_DAYS:14}
   print:
     company-name: ${PRINT_COMPANY_NAME:}
     company-address: ${PRINT_COMPANY_ADDRESS:}

@@ -111,4 +111,24 @@ class BackupRestoreTest {
         }
         return -1;
     }
+
+    @Test
+    void theNightlyBackupClearsOnlyOldNightlyOnes() throws IOException {
+        var longAgo = java.nio.file.attribute.FileTime.from(java.time.Instant.now().minus(Duration.ofDays(20)));
+        for (String name : List.of("ebee_nightly_20260101_013000.dump", "ebee_db_20260101_100000.dump", "old.dump")) {
+            Files.writeString(backups.resolve(name), "dump");
+            Files.setLastModifiedTime(backups.resolve(name), longAgo);
+        }
+        Files.writeString(backups.resolve("ebee_nightly_20990101_013000.dump"), "dump");
+
+        service.nightlyBackup(14);
+
+        assertThat(backups.resolve("ebee_nightly_20260101_013000.dump")).doesNotExist();
+        assertThat(backups.resolve("ebee_nightly_20990101_013000.dump")).exists();
+        assertThat(backups.resolve("ebee_db_20260101_100000.dump")).exists();
+        assertThat(backups.resolve("old.dump")).exists();
+        try (var files = Files.list(backups)) {
+            assertThat(files.filter(f -> f.getFileName().toString().startsWith("ebee_nightly_"))).hasSize(2);
+        }
+    }
 }

@@ -11,7 +11,8 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends curl postgresql-client && \
     rm -rf /var/lib/apt/lists/* && \
     groupadd --system app && \
-    useradd --system --gid app --create-home app
+    useradd --system --gid app --create-home app && \
+    mkdir -p /app/backups && chown -R app:app /app
 USER app
 WORKDIR /app
 COPY --from=builder /build/target/*.jar app.jar

@@ -51,6 +51,13 @@ public class RateLimitingService {
         return window.tryAcquire();
     }
 
+    /** Counts one try at an account from anywhere. True once guesses spread over many addresses pass a far higher cap. */
+    public boolean isLoginFlooded(String account) {
+        return !loginAttempts.computeIfAbsent("account:" + account,
+                k -> new SlidingWindow(rateLimitingProperties.getLogin().getMaxAttempts() * 10,
+                        rateLimitingProperties.getLogin().getWindowMinutes())).tryAcquire();
+    }
+
     public boolean isAllowed(String key) {
         SlidingWindow window = genericRateLimiters.computeIfAbsent(key,
                 k -> new SlidingWindow(rateLimitingProperties.getGeneric().getMaxRequests(),

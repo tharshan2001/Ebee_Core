@@ -32,7 +32,6 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -40,7 +39,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -76,9 +74,11 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public AuthResponse login(LoginRequest request, String clientIp, String userAgent, String deviceId) {
         String email = request.getEmail();
-        String loginKey = "login:" + email;
+        String account = email.trim().toLowerCase(java.util.Locale.ROOT);
+        // Per address, so someone else's wrong guesses do not lock the owner out of their own account.
+        String loginKey = "login:" + account + "|" + clientIp;
 
-        if (!rateLimitingService.isLoginAllowed(loginKey)) {
+        if (!rateLimitingService.isLoginAllowed(loginKey) || rateLimitingService.isLoginFlooded(account)) {
             log.warn("Login rate limit exceeded for: {}", email);
             throw new IllegalStateException("Too many attempts. Try again later.");
         }
@@ -171,6 +171,21 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    public AuthResponse startSession(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+        Authentication authentication = authenticationOf(user);
+        String refreshToken = jwtService.generateRefreshToken(authentication);
+        UUID sessionId = sessionService.start(user.getId(), refreshToken, jwtService.getExpirationDate(refreshToken));
+        return sessionResponse(user, jwtService.generateToken(authentication, sessionId), refreshToken);
+    }
+
+    private static Authentication authenticationOf(User user) {
+        return new UsernamePasswordAuthenticationToken(user.getEmail(), null, List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
+    }
+
+    @Override
     public AuthResponse refreshToken(String refreshToken) {
         final String email;
         try {
@@ -194,31 +209,26 @@ public class AuthServiceImpl implements AuthService {
             throw new AccessDeniedException("Your account is suspended");
         }
 
-        Collection<? extends GrantedAuthority> authorities =
-            java.util.Collections.singletonList(
-                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + user.getRole().name())
-            );
-
-        Authentication authentication = new UsernamePasswordAuthenticationToken(
-                user.getEmail(), null, authorities
-        );
+        Authentication authentication = authenticationOf(user);
 
         String newRefreshToken = jwtService.generateRefreshToken(authentication);
         UUID sessionId = sessionService.renew(user.getId(), refreshToken, newRefreshToken,
                         jwtService.getExpirationDate(newRefreshToken))
                 .orElseThrow(() -> new AccessDeniedException("Session expired. Log in again."));
-        String newToken = jwtService.generateToken(authentication, sessionId);
+        return sessionResponse(user, jwtService.generateToken(authentication, sessionId), newRefreshToken);
+    }
 
+    private AuthResponse sessionResponse(User user, String token, String refreshToken) {
         return AuthResponse.builder()
-                .token(newToken)
-                .refreshToken(newRefreshToken)
+                .token(token)
+                .refreshToken(refreshToken)
                 .userId(user.getId())
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
                 .role(user.getRole())
                 .mustChangePassword(user.getMustChangePassword())
-                .expiresAt(jwtService.getExpirationDate(newToken))
+                .expiresAt(jwtService.getExpirationDate(token))
                 .driverId(driverId(user))
                 .licenseNumber(licenseNumber(user))
                 .driverAvailability(driverAvailability(user))

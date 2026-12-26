@@ -113,8 +113,10 @@ public class AuthController {
     }
 
     @PostMapping("/change-password")
-    public ResponseEntity<ApiResponse<Void>> changePassword(
+    public ResponseEntity<ApiResponse<AuthResponse>> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest servletRequest,
+            HttpServletResponse response,
             @RequestHeader("Authorization") String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -123,7 +125,11 @@ public class AuthController {
         String token = authHeader.substring(7);
         String email = jwtService.extractEmailFromToken(token);
         authService.changePassword(email, request.getCurrentPassword(), request.getNewPassword());
-        return ResponseEntity.ok(ApiResponse.success("Password changed successfully"));
+        // Every session has just ended, stolen ones included; this device goes on with a new one.
+        AuthResponse session = authService.startSession(email);
+        addAuthCookies(response, servletRequest, session.getToken(), session.getRefreshToken());
+        keepRefreshTokenFromScripts(session);
+        return ResponseEntity.ok(ApiResponse.success("Password changed successfully", session));
     }
 
     @PostMapping("/forgot-password")

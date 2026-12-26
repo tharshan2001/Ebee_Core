@@ -20,9 +20,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *
  * <p>Topic access is enforced by
  * {@link com.ebee.driver.config.WebSocketAuthInterceptor}. The
- * {@code /topic/deliveries} topic is available to ADMIN, SUPER_ADMIN, AGENT,
- * and DRIVER roles — the same roles that interact with deliveries through the
- * REST API.
+ * {@code /topic/deliveries} topic is for ADMIN and SUPER_ADMIN only: it carries
+ * every order's customer and driver names.
  */
 @Slf4j
 @Component

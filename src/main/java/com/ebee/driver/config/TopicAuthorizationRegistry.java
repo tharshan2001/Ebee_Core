@@ -27,7 +27,8 @@ public class TopicAuthorizationRegistry {
 
     private final List<TopicAuthorization> authorizations = List.of(
             new TopicAuthorization("/topic/deliveries",
-                    Set.of(RoleType.ADMIN, RoleType.SUPER_ADMIN, RoleType.AGENT, RoleType.DRIVER)),
+                    // Names every customer and driver, so it is for the office only.
+                    Set.of(RoleType.ADMIN, RoleType.SUPER_ADMIN)),
             new TopicAuthorization("/topic/expenses",
                     Set.of(RoleType.ADMIN, RoleType.SUPER_ADMIN)),
             new TopicAuthorization("/topic/order-changes",

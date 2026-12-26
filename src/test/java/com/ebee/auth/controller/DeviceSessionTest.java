@@ -171,6 +171,39 @@ class DeviceSessionTest extends RealDatabaseTest {
         }
     }
 
+    private int meStatus(String access) throws Exception {
+        // Only the token may sign this in, not the admin who set the test up.
+        org.springframework.security.test.context.TestSecurityContextHolder.clearContext();
+        return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/users/me")
+                .header("Authorization", "Bearer " + access)).andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    void signingOutStopsTheAccessTokenAtOnce() throws Exception {
+        Device office = signIn();
+        Device home = signIn();
+        assertThat(meStatus(office.access())).isEqualTo(200);
+
+        send("/api/auth/logout", null, office.access(), null);
+
+        assertThat(meStatus(office.access())).isEqualTo(401);
+        assertThat(meStatus(home.access())).isEqualTo(200);
+    }
+
+    @Test
+    void changingThePasswordStopsEveryAccessTokenButTheDeviceCarriesOn() throws Exception {
+        Device office = signIn();
+        Device stolen = new Device(office.access(), office.refresh(), office.body());
+
+        Device after = device(send("/api/auth/change-password",
+                "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Another!Pass456\"}", office.access(), null));
+
+        assertThat(meStatus(stolen.access())).isEqualTo(401);
+        assertThat(meStatus(after.access())).isEqualTo(200);
+        assertThat(renewStatus(after.refresh())).isEqualTo(200);
+        assertThat(after.body().hasNonNull("refreshToken")).isFalse();
+    }
+
     @Test
     void theOfficeResettingAnAgentsPasswordEndsEveryDevice() throws Exception {
         Device phone = signIn();

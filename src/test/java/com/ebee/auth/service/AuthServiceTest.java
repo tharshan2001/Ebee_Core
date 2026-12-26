@@ -102,7 +102,7 @@ class AuthServiceTest {
         assertThat(response.getEmail()).isEqualTo(email);
         assertThat(response.getRole()).isEqualTo(RoleType.ADMIN);
 
-        verify(rateLimitingService).resetLoginAttempts("login:" + email);
+        verify(rateLimitingService).resetLoginAttempts("login:" + email + "|127.0.0.1");
         verify(auditLogService).record(eq(AuditAction.LOGIN), eq("User"), eq(user.getId()), anyString());
     }
 

@@ -23,6 +23,9 @@ public interface AuthService {
     /** Signs out the device the session belongs to, or every device when the session isn't known. */
     void logout(String email, UUID sessionId);
 
+    /** A fresh session for someone who has just proved their password, on the device they proved it on. */
+    AuthResponse startSession(String email);
+
     void changePassword(String email, String currentPassword, String newPassword);
 
     void forgotPassword(String email, String clientIp);

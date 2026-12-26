@@ -62,10 +62,28 @@ public class BackupService {
         return result;
     }
 
+    static final String NIGHTLY_PREFIX = "ebee_nightly_";
+
+    /** The night's dump, then clears nightly ones older than {@code keepDays}. Never touches any other file. */
+    public void nightlyBackup(int keepDays) {
+        createBackup(NIGHTLY_PREFIX);
+        long oldest = System.currentTimeMillis() - java.time.Duration.ofDays(Math.max(1, keepDays)).toMillis();
+        File[] old = new File(getBackupDir()).listFiles((dir, name) -> name.startsWith(NIGHTLY_PREFIX) && name.endsWith(".dump"));
+        for (File file : old == null ? new File[0] : old) {
+            if (file.lastModified() < oldest && !file.delete()) {
+                log.warn("Could not delete the old backup {}", file.getName());
+            }
+        }
+    }
+
     public Map<String, Object> createBackup() {
+        return createBackup("ebee_db_");
+    }
+
+    private Map<String, Object> createBackup(String prefix) {
         ensureDir();
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-        String filename = "ebee_db_" + timestamp + ".dump";
+        String filename = prefix + timestamp + ".dump";
         Path filePath = Paths.get(getBackupDir(), filename);
 
         Map<String, String> db = parseDbUrl();
@@ -97,7 +115,9 @@ public class BackupService {
             result.put("size", Files.size(filePath));
             result.put("path", filePath.toAbsolutePath().toString());
             result.put("verified", true);
-            auditRecorder.recordCreate(filename);
+            if (!NIGHTLY_PREFIX.equals(prefix)) {
+                auditRecorder.recordCreate(filename); // the audit names a person, and nobody asked for the nightly one
+            }
             return result;
         } catch (IOException | InterruptedException e) {
             throw new RuntimeException("Backup failed: " + e.getMessage(), e);

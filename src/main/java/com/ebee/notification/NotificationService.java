@@ -29,6 +29,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Sends the messages, off the caller's thread. Nothing here opens a transaction around a send: it would hold a
+ * database connection for as long as the mail or SMS server takes. Callers get {@link AfterCommitNotifications}.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -45,7 +49,6 @@ public class NotificationService implements NotificationPort {
 
     @Override
     @Async
-    @Transactional(readOnly = true)
     public void sendEmail(EmailRequest request) {
         try {
             emailSender.send(request);
@@ -56,7 +59,6 @@ public class NotificationService implements NotificationPort {
 
     @Override
     @Async
-    @Transactional(readOnly = true)
     public void sendSms(SmsRequest request) {
         try {
             smsSender.send(request);
@@ -77,7 +79,6 @@ public class NotificationService implements NotificationPort {
 
     @Override
     @Async
-    @Transactional(readOnly = true)
     public void notifyAgent(Agent agent, String subject, String message) {
         try {
             if (agent.getUser() != null && agent.getUser().getEmail() != null) {
@@ -108,7 +109,6 @@ public class NotificationService implements NotificationPort {
 
     @Override
     @Async
-    @Transactional(readOnly = true)
     public void notifyAgent(Agent agent, String subject, String templateName, Map<String, String> placeholders, Set<String> unescapedKeys) {
         placeholders = withPreferencesLink(PreferenceOwner.AGENT, agent.getId(), templateName, placeholders);
         try {
@@ -144,7 +144,6 @@ public class NotificationService implements NotificationPort {
 
     @Override
     @Async
-    @Transactional(readOnly = true)
     public void notifyUser(User user, String subject, String message) {
         try {
             if (user.getEmail() != null) {
@@ -175,7 +174,6 @@ public class NotificationService implements NotificationPort {
 
     @Override
     @Async
-    @Transactional(readOnly = true)
     public void notifyUser(User user, String subject, String templateName, Map<String, String> placeholders, Set<String> unescapedKeys) {
         placeholders = withPreferencesLink(PreferenceOwner.USER, user.getId(), templateName, placeholders);
         try {
@@ -211,7 +209,6 @@ public class NotificationService implements NotificationPort {
 
     @Override
     @Async
-    @Transactional(readOnly = true)
     public void sendHtmlEmail(String to, String subject, String template, Map<String, String> placeholders) {
         try {
             String body = templateService.resolve(template, placeholders);
@@ -233,7 +230,6 @@ public class NotificationService implements NotificationPort {
 
     @Override
     @Async
-    @Transactional(readOnly = true)
     public void notifyCustomer(Customer customer, String subject, String message) {
         try {
             if (customer.getPhoneNumber() != null) {
@@ -264,7 +260,6 @@ public class NotificationService implements NotificationPort {
 
     @Override
     @Async
-    @Transactional(readOnly = true)
     public void notifyCustomer(Customer customer, String subject, String templateName, Map<String, String> placeholders, Set<String> unescapedKeys) {
         placeholders = withPreferencesLink(PreferenceOwner.CUSTOMER, customer.getId(), templateName, placeholders);
         try {
@@ -300,7 +295,7 @@ public class NotificationService implements NotificationPort {
 
     @Override
     @Async
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public void createInternalAlert(User recipient, String title, String message,
                                      AlertType alertType, UUID referenceId, String referenceType) {
         try {

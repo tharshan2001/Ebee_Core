@@ -35,9 +35,13 @@ services:
       REDIS_HOST: redis
       ASSISTANT_EMBEDDING_DIR: /models/assistant
       MYLLM_BASE_URL: http://myllm-api:8080
+      BACKUP_DIR: /app/backups
+      BACKUP_NIGHTLY: "true"
     volumes:
       - ./.firebase-service-account.json:/app/.firebase-service-account.json
       - ./models/assistant:/models/assistant:ro
+      # Outside the container, or every deploy would delete the backups.
+      - backup_data:/app/backups
     depends_on:
       db:
         condition: service_healthy
@@ -100,3 +104,4 @@ networks:
 volumes:
   postgres_data:
   minio_data:
+  backup_data:

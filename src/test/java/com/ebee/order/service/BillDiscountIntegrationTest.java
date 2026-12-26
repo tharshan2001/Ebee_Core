@@ -50,6 +50,7 @@ class BillDiscountIntegrationTest extends RealDatabaseTest {
     @Autowired private OrderService orders;
     @Autowired private OrderDiscountService discounts;
     @Autowired private OrderPdfService pdfs;
+    @Autowired private ReturnExchangeService exchanges;
     @Autowired private InventoryService inventory;
     @Autowired private LedgerService ledger;
     @Autowired private PaymentRepository payments;
@@ -220,6 +221,31 @@ class BillDiscountIntegrationTest extends RealDatabaseTest {
         assertThat(found.getOrderDiscount()).isEqualByComparingTo("3000");
         assertThat(found.getDiscountLeft()).isEqualByComparingTo("3000");
         assertThat(expenseService.getExpenseById(found.getId()).getDiscountLeft()).isEqualByComparingTo("3000");
+    }
+
+    @Test
+    void anApprovedReturnRequestReadsTheOrderAfterLockingIt() {
+        UUID id = order("11400");
+        give(id, "3000", "Regular customer");
+        delivered(id);
+        UUID line = orderRepository.findById(id).orElseThrow().getItems().get(0).getId();
+        UUID request = exchanges.initiateReturnExchange(id, new com.ebee.order.dto.InitiateReturnExchangeRequest(
+                List.of(new ReturnItemRequest(line, BigDecimal.ONE)), "Damaged")).id();
+        em.flush();
+        em.clear();
+        var statistics = em.getEntityManagerFactory().unwrap(org.hibernate.SessionFactory.class);
+        var pending = em.find(com.ebee.order.entity.ReturnExchangeRequest.class, request);
+        // Still a proxy, so the order is read only after the lock is held
+        pending.getOrder().getId();
+        assertThat(statistics.getPersistenceUnitUtil().isLoaded(pending.getOrder())).isFalse();
+
+        exchanges.reviewReturnExchange(request, new com.ebee.order.dto.ReviewReturnExchangeRequest(
+                new BigDecimal("3600.00"), com.ebee.order.enums.ReturnExchangeResolution.CASH, null), agent.getUser().getId());
+
+        Order after = orderRepository.findById(id).orElseThrow();
+        assertThat(after.getBillDiscount()).isEqualByComparingTo("2250");
+        assertThat(after.getPaidAmount()).isEqualByComparingTo("10800");
+        assertThat(after.getOutstandingBalance()).isEqualByComparingTo("0");
     }
 
     @Test

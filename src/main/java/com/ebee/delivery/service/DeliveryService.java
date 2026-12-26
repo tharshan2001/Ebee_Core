@@ -69,6 +69,8 @@ public class DeliveryService {
 
     @Transactional
     public DeliveryResponse updateDeliveryStatus(UUID orderId, DeliveryStatusUpdateRequest request) {
+        // A permanent failure settles the money
+        orderRepository.lock(orderId);
         Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
 

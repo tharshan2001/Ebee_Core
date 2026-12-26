@@ -134,6 +134,7 @@ public class ReturnExchangeService {
         User reviewedBy = userRepository.findById(reviewedByUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", reviewedByUserId));
 
+        orderRepository.lock(returnRequest.getOrder().getId());
         Order order = returnRequest.getOrder();
         Customer customer = order.getCustomer();
         if (customer == null) {

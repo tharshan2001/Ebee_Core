@@ -46,6 +46,19 @@ public class ExpenseResponse {
     private UUID tripId;
     private UUID orderId;
     private String orderNumber;
+    private String orderStatus;
+    private String customerName;
+    private BigDecimal orderTotal;
+    /** Money received on the order, without its discount. */
+    private BigDecimal orderPaid;
+    private BigDecimal orderDiscount;
+    private BigDecimal orderOutstanding;
+    /** A discount's reason, or why it was taken back. */
+    private String discountNote;
+    /** What is left of a discount after the parts taken back; null on every other expense. */
+    private BigDecimal discountLeft;
+    /** Set when this takes back (part of) the discount with this id. */
+    private UUID correctsId;
     private String tripName;
     private BigDecimal distanceKm;
     private BigDecimal litres;

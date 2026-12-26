@@ -52,6 +52,8 @@ public class OrderDiscountService {
     private final SecurityService securityService;
     private final OrderMapper orderMapper;
     private final OrderPaymentService orderPaymentService;
+    private final BillDiscounts billDiscounts;
+    private final com.ebee.expense.service.ExpenseService expenseService;
 
     @Transactional
     public OrderResponse giveDiscount(UUID orderId, GiveDiscountRequest request) {
@@ -92,6 +94,7 @@ public class OrderDiscountService {
             order.setPaidAmount(newPaid);
             order.setOutstandingBalance(order.getTotalAmount().subtract(newPaid));
         }
+        order.setBillDiscount(order.getBillDiscount().add(amount));
         order.setPaidAt(LocalDateTime.now());
         order = orderRepository.save(order);
 
@@ -124,6 +127,46 @@ public class OrderDiscountService {
         auditLogService.record(AuditAction.UPDATE, "Order", order.getId(),
                 "Discount of LKR " + amount + " given on order " + order.getOrderNumber() + ": " + reason
                         + " (expense " + expense.getId() + ")");
+        return orderMapper.toResponse(order);
+    }
+
+    /** The discounts on an order that still count, with what is left of each. */
+    @Transactional(readOnly = true)
+    public java.util.List<com.ebee.expense.dto.ExpenseResponse> activeDiscounts(UUID orderId) {
+        return expenseService.withDiscountLeft(expenseRepository.findDiscountsByOrderId(orderId)).stream()
+                .filter(d -> d.getDiscountLeft().signum() > 0).toList();
+    }
+
+    /** Takes a discount back (wrong amount, wrong order): the customer owes it again. */
+    @Transactional
+    public OrderResponse undoDiscount(UUID orderId, UUID discountId, String reason) {
+        Order order = orderRepository.findByIdForUpdateWithDetails(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
+        Expense discount = expenseRepository.findById(discountId)
+                .filter(e -> e.getCategory() == ExpenseCategory.DISCOUNT && e.getCorrectsId() == null
+                        && e.getOrder() != null && orderId.equals(e.getOrder().getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Discount", "id", discountId));
+        if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.RETURNED) {
+            throw new IllegalArgumentException("The order is " + order.getStatus().name().toLowerCase()
+                    + ", so its discount no longer counts");
+        }
+        accountingPeriodService.requireOpenCurrentPeriod("Discount");
+
+        String why = reason.trim();
+        BigDecimal amount = billDiscounts.undo(order, discount, why, securityService.getCurrentUserId());
+        order.setOutstandingBalance(order.getTotalAmount().subtract(order.getPaidAmount()).max(BigDecimal.ZERO));
+        if (order.getPaidAmount().signum() == 0) {
+            order.setPaymentStatus(PaymentStatus.UNPAID);
+            order.setPaidAt(null);
+        } else {
+            order.setPaymentStatus(order.getOutstandingBalance().signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIALLY_PAID);
+        }
+        order = orderRepository.save(order);
+        orderPaymentService.syncCustomerOutstanding(order.getCustomer());
+        customerRepository.save(order.getCustomer());
+
+        auditLogService.record(AuditAction.UPDATE, "Order", order.getId(),
+                "Discount of LKR " + amount + " undone on order " + order.getOrderNumber() + ": " + why);
         return orderMapper.toResponse(order);
     }
 }

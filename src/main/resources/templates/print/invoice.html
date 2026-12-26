@@ -113,9 +113,25 @@
       <td>VAT</td>
       <td class="right" th:text="${#numbers.formatDecimal(taxTotal, 1, 2)}">0.00</td>
     </tr>
+    <tr th:if="${returnedTotal > 0}">
+      <td>Returned</td>
+      <td class="right" th:text="'-' + ${#numbers.formatDecimal(returnedTotal, 1, 2)}">0.00</td>
+    </tr>
     <tr class="grand-total">
       <td>Total</td>
       <td class="right" th:text="${#numbers.formatDecimal(totalAmount, 1, 2)}">0.00</td>
+    </tr>
+    <tr th:if="${billDiscount > 0}">
+      <td>Bill discount</td>
+      <td class="right" th:text="'-' + ${#numbers.formatDecimal(billDiscount, 1, 2)}">0.00</td>
+    </tr>
+    <tr th:if="${paidMoney > 0}">
+      <td>Paid</td>
+      <td class="right" th:text="'-' + ${#numbers.formatDecimal(paidMoney, 1, 2)}">0.00</td>
+    </tr>
+    <tr class="grand-total" th:if="${showBalance}">
+      <td>Balance</td>
+      <td class="right" th:text="${#numbers.formatDecimal(balance, 1, 2)}">0.00</td>
     </tr>
   </table>
 </div>

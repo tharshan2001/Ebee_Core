@@ -160,7 +160,7 @@ public class ExpenseService {
         // Not findExpense: Postgres refuses a row lock in a read-only transaction.
         Expense expense = expenseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense", "id", id));
-        return expenseMapper.toResponse(expense);
+        return withDiscountLeft(List.of(expense)).get(0);
     }
 
     @Transactional(readOnly = true)
@@ -189,10 +189,29 @@ public class ExpenseService {
                 ? Sort.by("dateIncurred", "createdAt", "id")
                 : Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"));
         UUID creator = mine ? securityService.getCurrentUserId() : new UUID(0, 0);
-        return expenseRepository.search(status == null, status != null ? status : ExpenseStatus.PENDING,
+        Page<Expense> found = expenseRepository.search(status == null, status != null ? status : ExpenseStatus.PENDING,
                         category == null, category != null ? category : ExpenseCategory.OTHER,
-                        !mine, creator, SearchPatterns.contains(search), PageRequest.of(page, size, sort))
-                .map(expenseMapper::toResponse);
+                        !mine, creator, SearchPatterns.contains(search), PageRequest.of(page, size, sort));
+        return new org.springframework.data.domain.PageImpl<>(withDiscountLeft(found.getContent()), found.getPageable(), found.getTotalElements());
+    }
+
+    /** Responses with {@code discountLeft} filled in, reading every discount's corrections at once. */
+    public List<ExpenseResponse> withDiscountLeft(List<Expense> expenses) {
+        List<UUID> discounts = expenses.stream()
+                .filter(e -> e.getCategory() == ExpenseCategory.DISCOUNT && e.getCorrectsId() == null)
+                .map(Expense::getId).toList();
+        java.util.Map<UUID, java.math.BigDecimal> corrections = new java.util.HashMap<>();
+        if (!discounts.isEmpty()) {
+            expenseRepository.sumCorrectionsByDiscount(discounts)
+                    .forEach(row -> corrections.put((UUID) row[0], (java.math.BigDecimal) row[1]));
+        }
+        return expenses.stream().map(e -> {
+            ExpenseResponse response = expenseMapper.toResponse(e);
+            if (discounts.contains(e.getId())) {
+                response.setDiscountLeft(e.getAmount().add(corrections.getOrDefault(e.getId(), java.math.BigDecimal.ZERO)));
+            }
+            return response;
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -309,7 +328,7 @@ public class ExpenseService {
             throw new IllegalStateException("Only an approved expense can be cancelled (current: " + expense.getStatus() + ")");
         }
         if (expense.getCategory() == ExpenseCategory.DISCOUNT) {
-            throw new IllegalStateException("A discount cannot be cancelled. Record a payment on the order instead.");
+            throw new IllegalStateException("A discount is undone on its order, not cancelled.");
         }
         User admin = userRepository.findById(securityService.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", securityService.getCurrentUserId()));

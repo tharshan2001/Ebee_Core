@@ -110,6 +110,11 @@ public class Order implements LiveFeed {
     @Builder.Default
     private BigDecimal paidAmount = BigDecimal.ZERO;
 
+    /** The part of {@link #paidAmount} that is a bill discount, not money received. */
+    @Column(name = "bill_discount", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal billDiscount = BigDecimal.ZERO;
+
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
 

@@ -37,6 +37,8 @@ public class OrderResponse {
     private PaymentMethod paymentMethod;
     private PaymentStatus paymentStatus;
     private BigDecimal paidAmount;
+    /** The part of paidAmount that is a bill discount, not money received. */
+    private BigDecimal billDiscount;
     private LocalDateTime paidAt;
     private BigDecimal outstandingBalance;
     private String notes;

@@ -69,6 +69,8 @@ public class DeliveryService {
 
     @Transactional
     public DeliveryResponse updateDeliveryStatus(UUID orderId, DeliveryStatusUpdateRequest request) {
+        // A permanent failure settles the money
+        orderRepository.lock(orderId);
         Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
 
@@ -105,10 +107,10 @@ public class DeliveryService {
         User previousDriver = order.getDeliveryAssignedTo();
 
         if (newStatus == DeliveryStatus.FAILED_PERMANENT
-                && OrderSettlementService.wouldReturnMoney(order, java.math.BigDecimal.ZERO)
+                && OrderSettlementService.cancelReturnsMoney(order)
                 && request.getRefundChoice() == null) {
             throw new IllegalArgumentException("refundChoice (REFUND or CREDIT_ADVANCE) is required: customer has paid "
-                    + order.getPaidAmount() + " for order " + order.getOrderNumber());
+                    + order.getPaidAmount().subtract(order.getBillDiscount()) + " for order " + order.getOrderNumber());
         }
 
         DeliveryStateTransition.TransitionResult result = deliveryStateTransition.transition(
@@ -352,7 +354,8 @@ public class DeliveryService {
         response.setDeliveryPhotoUrl(order.getDeliveryPhotoUrl());
         response.setDeliverySignatureUrl(order.getDeliverySignatureUrl());
         response.setTotalAmount(order.getTotalAmount());
-        response.setPaidAmount(order.getPaidAmount());
+        // Money only: a bill discount is never given back.
+        response.setPaidAmount(order.getPaidAmount().subtract(order.getBillDiscount()));
         response.setOutstandingBalance(order.getOutstandingBalance());
         response.setPaymentStatus(order.getPaymentStatus());
         response.setCreatedAt(order.getCreatedAt());

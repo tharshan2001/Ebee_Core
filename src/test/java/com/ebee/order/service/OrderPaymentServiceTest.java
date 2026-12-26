@@ -46,6 +46,7 @@ class OrderPaymentServiceTest {
     @Mock private com.ebee.accounting.service.LedgerService ledgerService;
 
     @org.mockito.Mock private com.ebee.finance.service.MoneyAccountService moneyAccountService;
+    @Mock private com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
     @InjectMocks private OrderPaymentService orderPaymentService;
 
     @Captor private ArgumentCaptor<Order> orderCaptor;
@@ -75,6 +76,70 @@ class OrderPaymentServiceTest {
     @org.junit.jupiter.api.BeforeEach
     void actAsAdmin() {
         org.mockito.Mockito.lenient().when(securityService.isAdmin()).thenReturn(true);
+    }
+
+    @Test
+    void collectCashOnDelivery_takesTheOutstandingAmountAsCash_evenForADriver() {
+        Order order = unpaidOrder(new BigDecimal("2000.00"), PaymentMethod.COD);
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
+        when(ledgerService.getCustomerBalance(customer.getId())).thenReturn(BigDecimal.ZERO);
+        when(securityService.getCurrentUserId()).thenReturn(UUID.randomUUID());
+        when(securityService.getCurrentUserEmail()).thenReturn("driver@ebee.lk");
+
+        orderPaymentService.collectCashOnDelivery(order.getId());
+
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(order.getPaidAmount()).isEqualByComparingTo("2000.00");
+        verify(ledgerService).recordCustomerPayment(eq(customer.getId()), any(), eq(new BigDecimal("2000.00")), anyString(), any());
+        verify(moneyAccountService).recordMovement(any(), eq(new BigDecimal("2000.00")), eq("CASH"), any(), any(), eq("PAYMENT"), any(), anyString());
+    }
+
+    @Test
+    void collectCashOnDelivery_onlyTakesWhatIsStillOwed() {
+        Order order = unpaidOrder(new BigDecimal("2000.00"), PaymentMethod.COD);
+        order.setPaidAmount(new BigDecimal("500.00"));
+        order.setOutstandingBalance(new BigDecimal("1500.00"));
+        order.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(orderMapper.toResponse(any())).thenReturn(new OrderResponse());
+        when(ledgerService.getCustomerBalance(customer.getId())).thenReturn(BigDecimal.ZERO);
+        when(securityService.getCurrentUserId()).thenReturn(UUID.randomUUID());
+        when(securityService.getCurrentUserEmail()).thenReturn("driver@ebee.lk");
+
+        orderPaymentService.collectCashOnDelivery(order.getId());
+
+        verify(ledgerService).recordCustomerPayment(any(), any(), eq(new BigDecimal("1500.00")), anyString(), any());
+        assertThat(order.getPaidAmount()).isEqualByComparingTo("2000.00");
+    }
+
+    @Test
+    void collectCashOnDelivery_doesNothingWhenAlreadyPaidOrNotCod() {
+        Order paid = unpaidOrder(new BigDecimal("2000.00"), PaymentMethod.COD);
+        paid.setPaymentStatus(PaymentStatus.PAID);
+        paid.setOutstandingBalance(BigDecimal.ZERO);
+        when(orderRepository.findByIdForUpdateWithDetails(paid.getId())).thenReturn(Optional.of(paid));
+        orderPaymentService.collectCashOnDelivery(paid.getId());
+
+        Order bank = unpaidOrder(new BigDecimal("900.00"), PaymentMethod.BANK_TRANSFER);
+        when(orderRepository.findByIdForUpdateWithDetails(bank.getId())).thenReturn(Optional.of(bank));
+        orderPaymentService.collectCashOnDelivery(bank.getId());
+
+        verifyNoInteractions(ledgerService, moneyAccountService, paymentRepository);
+    }
+
+    @Test
+    void collectCashOnDelivery_leavesThePaymentForAnAdminWhenTheMonthIsClosed() {
+        Order order = unpaidOrder(new BigDecimal("2000.00"), PaymentMethod.COD);
+        when(orderRepository.findByIdForUpdateWithDetails(order.getId())).thenReturn(Optional.of(order));
+        when(accountingPeriodService.isCurrentPeriodBlocked()).thenReturn(true);
+
+        orderPaymentService.collectCashOnDelivery(order.getId());
+
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.UNPAID);
+        verifyNoInteractions(ledgerService, moneyAccountService, paymentRepository);
     }
 
     @Test

@@ -63,6 +63,7 @@ public class DeliveryService {
     private final DeliveryStateTransition deliveryStateTransition;
     private final ApplicationEventPublisher eventPublisher;
     private final OrderSettlementService orderSettlementService;
+    private final com.ebee.order.service.OrderPaymentService orderPaymentService;
 
     public static final String PROOF_REQUIRED =
             "Complete the delivery with a photo and the customer's signature";
@@ -126,6 +127,7 @@ public class DeliveryService {
                 recalculateDriverAvailability(previousDriver.getId());
             }
             commissionLifecycleService.approveCommissionForOrder(order.getId());
+            orderPaymentService.collectCashOnDelivery(order.getId());
         }
 
         if (result.wasFailedPermanent()) {

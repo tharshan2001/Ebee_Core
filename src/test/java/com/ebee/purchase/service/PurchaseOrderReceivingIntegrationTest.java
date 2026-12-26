@@ -56,7 +56,8 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
     private PurchaseOrderResponse orderedPo(int qty, String unitCost, PurchasePaymentMethod method, String paid) {
         PurchaseOrderResponse po = purchaseOrders.createOrder(new PurchaseOrderRequest(supplier.getId(), "test",
                 List.of(new PurchaseOrderItemRequest(oil.getId(), BigDecimal.valueOf(qty), new BigDecimal(unitCost), null)),
-                method, paid == null ? null : new BigDecimal(paid)), admin.getId());
+                method, paid == null ? null : new BigDecimal(paid), null,
+                method == PurchasePaymentMethod.CREDIT && paid != null ? PurchasePaymentMethod.CASH : null), admin.getId());
         return po;
     }
 

@@ -284,8 +284,9 @@ public class SupplierServiceImpl implements SupplierService {
         }
     }
 
+    /** Never negative, like PurchaseOrderPaymentService: a prepaid supplier shows 0 and the ledger holds the rest. */
     public void syncSupplierOutstanding(Supplier supplier) {
-        BigDecimal actual = supplierLedgerRepository.calculateBalance(supplier.getId());
+        BigDecimal actual = supplierLedgerRepository.calculateBalance(supplier.getId()).max(BigDecimal.ZERO);
         supplier.setOutstandingBalance(actual);
     }
 }

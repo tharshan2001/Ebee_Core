@@ -257,8 +257,9 @@ class BillDiscountIntegrationTest extends RealDatabaseTest {
         give(id, "3000", "Regular customer");
         em.flush();
 
-        // Only the money collected was ever in the profit, so the discount takes nothing more off
-        assertThat(reports.getSummary(today, today).getFinance().getNetProfit()).isEqualByComparingTo(before);
+        // The sale counts in full and the discount is an expense, so it comes off exactly once
+        assertThat(reports.getSummary(today, today).getFinance().getNetProfit())
+                .isEqualByComparingTo(before.subtract(new BigDecimal("3000")));
     }
 
     @Test

@@ -51,6 +51,13 @@ public class PurchaseOrderPaymentService {
         if (paidMethod == PurchasePaymentMethod.CREDIT) {
             requireRealMethod(paidMethod);
         }
+        if (paidAmount != null && paidAmount.signum() < 0) {
+            throw new IllegalArgumentException("Paid amount must not be negative");
+        }
+        if (paymentMethod == PurchasePaymentMethod.CREDIT && paidMethod == null
+                && paidAmount != null && paidAmount.signum() > 0) {
+            throw new IllegalArgumentException("Say how the money was paid: cash, bank transfer or card");
+        }
         // A credit order names how its upfront money was paid; without it no account can be charged.
         PurchasePaymentMethod paidBy = paymentMethod == PurchasePaymentMethod.CREDIT && paidMethod != null
                 ? paidMethod : paymentMethod;

@@ -125,7 +125,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     boolean existsByOrderNumber(String orderNumber);
 
-    @Query("SELECT MAX(o.orderNumber) FROM Order o WHERE o.orderNumber LIKE :pattern")
+    /** Held until the transaction ends; see OrderNumberService. */
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtext(:key)) AS text)", nativeQuery = true)
+    String lockNumbering(@Param("key") String key);
+
+    /** The longest number wins, so 1000 follows 999. */
+    @Query(value = "SELECT order_number FROM orders WHERE order_number LIKE :pattern "
+            + "ORDER BY LENGTH(order_number) DESC, order_number DESC LIMIT 1", nativeQuery = true)
     String findMaxOrderNumberByPattern(@Param("pattern") String pattern);
 
     /**

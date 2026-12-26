@@ -51,9 +51,16 @@ public class OrderPaymentService {
     private final ApplicationEventPublisher eventPublisher;
     private final LedgerService ledgerService;
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
+    private final com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
 
 
     public void initPayment(Order order, PaymentMethod paymentMethod, BigDecimal paidAmount, String chequeNumber, String proofFileUrl) {
+        if (paymentMethod == PaymentMethod.DISCOUNT) {
+            throw new IllegalArgumentException("A discount is given with Give discount, not as a payment");
+        }
+        if (paidAmount != null && paidAmount.signum() < 0) {
+            throw new IllegalArgumentException("Paid amount must not be negative");
+        }
         if (paymentMethod != PaymentMethod.COD && paidAmount != null
                 && paidAmount.compareTo(order.getTotalAmount()) > 0) {
             throw new IllegalArgumentException("Paid amount " + paidAmount
@@ -124,15 +131,16 @@ public class OrderPaymentService {
     }
 
     /**
-     * How money taken with a new order was paid. A credit order names it separately; without it
-     * nothing can be put into a cash or bank account.
+     * How money taken with a new order was paid. A credit order must name it separately: without it the
+     * order would count as paid while nothing reached a cash or bank account.
      */
     public PaymentMethod upfrontMethod(OrderRequest request) {
         PaymentMethod paidMethod = request.getPaidMethod();
-        if (request.getPaymentMethod() != PaymentMethod.CREDIT || paidMethod == null) {
+        if (request.getPaymentMethod() != PaymentMethod.CREDIT) {
             return request.getPaymentMethod();
         }
-        if (paidMethod == PaymentMethod.CREDIT || paidMethod == PaymentMethod.COD) {
+        if (paidMethod == null || paidMethod == PaymentMethod.CREDIT || paidMethod == PaymentMethod.COD
+                || paidMethod == PaymentMethod.DISCOUNT) {
             throw new IllegalArgumentException("Say how the money was paid: cash, bank transfer, card or cheque");
         }
         if (paidMethod == PaymentMethod.CHEQUE
@@ -157,7 +165,31 @@ public class OrderPaymentService {
         Order order = orderRepository.findByIdForUpdateWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
         OrderAccess.require(order, securityService);
+        return applyPayment(order, request, syncCustomer);
+    }
 
+    /**
+     * Cash on delivery: when the order is handed over, the money still owed on a COD order is taken as a
+     * cash receipt. The caller has already checked that this person may complete the delivery.
+     */
+    @Transactional
+    public void collectCashOnDelivery(UUID orderId) {
+        Order order = orderRepository.findByIdForUpdateWithDetails(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
+        if (order.getPaymentMethod() != PaymentMethod.COD || order.getCustomer() == null
+                || order.getPaymentStatus() == PaymentStatus.PAID
+                || order.getOutstandingBalance().signum() <= 0) {
+            return;
+        }
+        // A closed month must not stop a driver finishing a delivery: the office records the payment then.
+        if (accountingPeriodService.isCurrentPeriodBlocked()) {
+            log.warn("Accounting period is closed: COD cash for order {} was not recorded automatically", order.getOrderNumber());
+            return;
+        }
+        applyPayment(order, new RecordPaymentRequest(order.getOutstandingBalance(), PaymentMethod.CASH, null, null), true);
+    }
+
+    private OrderResponse applyPayment(Order order, RecordPaymentRequest request, boolean syncCustomer) {
         if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.RETURNED) {
             throw new IllegalArgumentException(
                     "Cannot take a payment on a " + order.getStatus().name().toLowerCase() + " order");

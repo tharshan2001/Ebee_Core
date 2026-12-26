@@ -51,6 +51,7 @@ public class ReportsService {
     private final CustomerLedgerRepository customerLedgerRepository;
     private final SupplierLedgerRepository supplierLedgerRepository;
     private final AgentLedgerRepository agentLedgerRepository;
+    private final FinancialReportService financialReports;
 
     public ReportSummaryResponse getSummary(LocalDate startDate, LocalDate endDate) {
         if (startDate == null && endDate == null) {
@@ -146,17 +147,10 @@ public class ReportsService {
         BigDecimal outstandingRevenue = orderRepository.sumOutstandingByDateRange(curStart, curEnd);
         BigDecimal expenses = expenseRepository.sumApprovedByDateRange(startDate, endDate);
 
-        BigDecimal commissions = commissionRepository.sumCommissionLockedByDateRange(curStart, curEnd);
         List<Object[]> categoryRows = expenseRepository.sumApprovedGroupByCategory(startDate, endDate);
-        BigDecimal discounts = categoryRows.stream()
-                .filter(row -> row[0] == com.ebee.expense.enums.ExpenseCategory.DISCOUNT)
-                .map(row -> (BigDecimal) row[1])
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal netProfit = (collectedRevenue != null ? collectedRevenue : BigDecimal.ZERO)
-                .subtract(commissions != null ? commissions : BigDecimal.ZERO)
-                .subtract(expenses != null ? expenses : BigDecimal.ZERO)
-                // Collected money is already without bill discounts, so they must not come off twice.
-                .add(discounts);
+        // The profit-and-loss figure, so both screens agree: it also takes off the cost of the goods.
+        BigDecimal netProfit = financialReports.getProfitLoss(
+                new com.ebee.report.dto.PeriodRange(startDate, endDate)).getNetProfit();
 
         List<CategoryBreakdown> expenseByCategory = categoryRows.stream()
                 .map(row -> CategoryBreakdown.builder()
@@ -193,6 +187,13 @@ public class ReportsService {
         List<SupplierLedger> supplierEntries = supplierLedgerRepository.findAll();
         List<AgentLedger> agentEntries = agentLedgerRepository.findAll();
 
+        Map<java.util.UUID, String> customerCodes = customerRepository.findAllById(customerEntries.stream()
+                        .map(CustomerLedger::getCustomerId).collect(java.util.stream.Collectors.toSet())).stream()
+                .collect(java.util.stream.Collectors.toMap(Customer::getId, c -> c.getCustomerCode() != null ? c.getCustomerCode() : "N/A"));
+        Map<java.util.UUID, String> agentCodes = agentRepository.findAllById(agentEntries.stream()
+                        .map(AgentLedger::getAgentId).collect(java.util.stream.Collectors.toSet())).stream()
+                .collect(java.util.stream.Collectors.toMap(Agent::getId, a -> a.getAgentCode() != null ? a.getAgentCode() : "N/A"));
+
         BigDecimal totalCustomerDebit = BigDecimal.ZERO;
         BigDecimal totalCustomerCredit = BigDecimal.ZERO;
         List<LedgerEntry> customerLedgerEntries = new ArrayList<>();
@@ -205,8 +206,7 @@ public class ReportsService {
             totalCustomerDebit = totalCustomerDebit.add(debit);
             totalCustomerCredit = totalCustomerCredit.add(credit);
 
-            String entityCode = customerRepository.findById(l.getCustomerId())
-                    .map(Customer::getCustomerCode).orElse("N/A");
+            String entityCode = customerCodes.getOrDefault(l.getCustomerId(), "N/A");
 
             customerLedgerEntries.add(LedgerEntry.builder()
                     .entityId(l.getCustomerId().toString())
@@ -260,8 +260,7 @@ public class ReportsService {
             totalAgentDebit = totalAgentDebit.add(debit);
             totalAgentCredit = totalAgentCredit.add(credit);
 
-            String entityCode = agentRepository.findById(l.getAgentId())
-                    .map(Agent::getAgentCode).orElse("N/A");
+            String entityCode = agentCodes.getOrDefault(l.getAgentId(), "N/A");
 
             agentLedgerEntries.add(LedgerEntry.builder()
                     .entityId(l.getAgentId().toString())

@@ -57,6 +57,7 @@ class DeliveryServiceTest {
     @Mock private com.ebee.notification.DriverNotifier pushNotifier;
     @Mock private InventoryService inventoryService;
     @Mock private CommissionLifecycleService commissionLifecycleService;
+    @Mock private com.ebee.order.service.OrderPaymentService orderPaymentService;
     @Mock private AuditLogService auditLogService;
     @Mock private DeliveryStateTransition deliveryStateTransition;
     @Mock private ApplicationEventPublisher eventPublisher;

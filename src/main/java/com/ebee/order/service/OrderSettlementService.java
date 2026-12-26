@@ -106,10 +106,13 @@ public class OrderSettlementService {
      */
     public Settlement returnLines(Order order, List<ReturnLine> lines, RefundChoice refundChoice, String reason) {
         BigDecimal returnedValue = BigDecimal.ZERO;
+        // The same line can be listed more than once, so what counts is its total.
+        java.util.Map<OrderItem, BigDecimal> asked = new java.util.IdentityHashMap<>();
         for (ReturnLine line : lines) {
             OrderItem item = line.item();
-            if (line.quantity().signum() <= 0 || line.quantity().compareTo(item.getReturnableQuantity()) > 0) {
-                throw new IllegalArgumentException("Cannot return " + line.quantity() + " of "
+            BigDecimal total = asked.merge(item, line.quantity(), BigDecimal::add);
+            if (line.quantity().signum() <= 0 || total.compareTo(item.getReturnableQuantity()) > 0) {
+                throw new IllegalArgumentException("Cannot return " + total + " of "
                         + lineName(item) + ". Returnable: " + item.getReturnableQuantity());
             }
             returnedValue = returnedValue.add(item.getUnitPrice().multiply(line.quantity()).setScale(2, java.math.RoundingMode.HALF_UP));

@@ -80,6 +80,7 @@ public class DriverDeliveryService {
     private final ApplicationEventPublisher eventPublisher;
     private final TripRepository tripRepository;
     private final DriverContext driverContext;
+    private final com.ebee.order.service.OrderPaymentService orderPaymentService;
 
     @Transactional(readOnly = true)
     public Page<DriverDeliveryResponse> getMyDeliveries(DeliveryStatus status, Pageable pageable) {
@@ -123,6 +124,8 @@ public class DriverDeliveryService {
 
     @Transactional
     public DriverDeliveryResponse updateDeliveryStatus(UUID orderId, DriverDeliveryStatusRequest request) {
+        // Before the order is read, so a payment the office is recording is not lost or refused.
+        orderRepository.lock(orderId);
         Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
 
@@ -162,6 +165,8 @@ public class DriverDeliveryService {
     @Transactional
     public DriverDeliveryResponse completeDelivery(UUID orderId, MultipartFile photo,
                                                     MultipartFile signature, String driverNotes, GeoPoint location) {
+        // Before the order is read, so a payment the office is recording is not lost or refused.
+        orderRepository.lock(orderId);
         Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
 
@@ -188,7 +193,8 @@ public class DriverDeliveryService {
             recordHandover(order, location);
         }
 
-        DeliveryStateTransition.TransitionResult result = deliveryStateTransition.transition(
+        com.ebee.order.enums.OrderStatus previousOrderStatus = order.getStatus();
+        deliveryStateTransition.transition(
                 order, DeliveryStatus.DELIVERED, null, false);
 
         Order savedOrder = orderRepository.save(order);
@@ -196,6 +202,7 @@ public class DriverDeliveryService {
         driverContext.recalculateDriverAvailability(securityService.getCurrentUserId());
 
         commissionLifecycleService.approveCommissionForOrder(savedOrder.getId());
+        orderPaymentService.collectCashOnDelivery(savedOrder.getId());
 
         auditLogService.record(AuditAction.DELIVERY_STATUS_CHANGE, "Order", savedOrder.getId(),
                 "Driver completed delivery for order " + savedOrder.getOrderNumber());
@@ -204,6 +211,8 @@ public class DriverDeliveryService {
 
         eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
                 this, savedOrder, DeliveryStatus.IN_TRANSIT, null, LocalDateTime.now()));
+        eventPublisher.publishEvent(new com.ebee.order.event.OrderStatusChangedEvent(
+                this, savedOrder, previousOrderStatus, LocalDateTime.now()));
 
         return toDriverDeliveryResponse(savedOrder);
     }

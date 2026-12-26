@@ -47,8 +47,10 @@ class SupplierBulkPaymentTest {
     void setUp() {
         PurchaseOrderPaymentService poPayments = new PurchaseOrderPaymentService(
                 purchaseOrderRepository, supplierRepository, ledgerService, securityService, moneyAccountService);
+        SupplierLedgerRepository supplierLedger = mock(SupplierLedgerRepository.class);
+        when(supplierLedger.calculateBalance(any())).thenReturn(BigDecimal.ZERO);
         service = new SupplierServiceImpl(supplierRepository, mock(SupplierMapper.class), purchaseOrderRepository,
-                mock(SupplierLedgerRepository.class), ledgerService, securityService, moneyAccountService, poPayments);
+                supplierLedger, ledgerService, securityService, moneyAccountService, poPayments);
         supplier = new Supplier();
         supplier.setId(UUID.randomUUID());
         supplier.setName("Acme");

@@ -287,6 +287,9 @@ public class CustomerAccountService {
             throw new IllegalArgumentException(
                     "Credit is not a way of paying. Choose how the money was paid, or use the customer's advance.");
         }
+        if (request.paymentMethod() == com.ebee.order.enums.PaymentMethod.DISCOUNT) {
+            throw new IllegalArgumentException("A discount is given with Give discount, not as a payment");
+        }
 
         List<Order> unpaidOrders = orderRepository.findByCustomerIdAndPaymentStatusInWithDetails(
                 customerId, List.of(PaymentStatus.UNPAID, PaymentStatus.PARTIALLY_PAID));

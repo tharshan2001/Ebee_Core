@@ -75,7 +75,11 @@ public class ReturnExchangeService {
         List<ReturnRequestItem> returnItems = new ArrayList<>();
         BigDecimal totalRequestedAmount = BigDecimal.ZERO;
 
+        java.util.Set<UUID> listed = new java.util.HashSet<>();
         for (ReturnItemRequest itemReq : request.items()) {
+            if (!listed.add(itemReq.orderItemId())) {
+                throw new IllegalArgumentException("Each item can be listed only once in a return request");
+            }
             OrderItem orderItem = orderItemMap.get(itemReq.orderItemId());
             if (orderItem == null) {
                 throw new IllegalArgumentException("Order item " + itemReq.orderItemId() + " does not belong to this order");

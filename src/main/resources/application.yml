@@ -107,6 +107,9 @@ minio:
 
 server:
   port: ${SERVER_PORT:8085}
+  # nginx ends HTTPS and says so in X-Forwarded-Proto. Without this, cookies are not marked Secure and
+  # browsers are never told to insist on HTTPS. Only proxies on private addresses are believed.
+  forward-headers-strategy: native
 
 jwt:
   secret: ${JWT_SECRET}
@@ -206,11 +209,11 @@ rate-limiting:
     max-per-ip: 5
     window-minutes: 15
 
-  # Blocks IPs that keep hitting limits on public endpoints. Starts in log-only mode: it logs
-  # "WOULD be blocked" and blocks nothing. Set log-only to false once the logs look right.
+  # Blocks IPs that keep hitting limits on public endpoints. With IP_BLOCK_LOG_ONLY=true it only logs
+  # "WOULD be blocked" and blocks nothing.
   block:
     enabled: true
-    log-only: true
+    log-only: ${IP_BLOCK_LOG_ONLY:false}
     strikes-to-block: 5
     strike-window-minutes: 60
     failed-logins-to-block: 20

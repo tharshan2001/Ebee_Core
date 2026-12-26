@@ -59,6 +59,7 @@ public class BackupController {
     }
 
     @GetMapping("/backups/{filename}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<InputStreamResource> downloadBackup(
             Authentication authentication,
             @PathVariable String filename,
@@ -80,6 +81,7 @@ public class BackupController {
     }
 
     @PostMapping("/backups/upload")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> uploadBackup(
             Authentication authentication,
             @RequestParam("file") MultipartFile file,
@@ -90,6 +92,7 @@ public class BackupController {
     }
 
     @PostMapping("/restore")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> restoreBackup(
             Authentication authentication,
             @RequestParam String filename,

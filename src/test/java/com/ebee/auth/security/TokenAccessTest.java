@@ -41,7 +41,8 @@ class TokenAccessTest {
     @InjectMocks private UserDetailsServiceImpl userDetailsService;
 
     private final JwtService jwtService = new JwtService(new JwtProperties(
-            "test-secret-that-is-long-enough-for-hs256-signing", "unused", 60_000L, 600_000L));
+            "test-secret-that-is-long-enough-for-hs256-signing", "unused", 60_000L, 600_000L),
+            mock(com.ebee.auth.repository.RefreshTokenRepository.class));
 
     @AfterEach
     void clear() {

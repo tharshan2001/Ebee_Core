@@ -64,7 +64,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             return message;
         }
 
-        log.info("WebSocket preSend: command={} dest={} user={}",
+        log.debug("WebSocket preSend: command={} dest={} user={}",
             accessor.getCommand(),
             accessor.getDestination(),
             accessor.getUser());

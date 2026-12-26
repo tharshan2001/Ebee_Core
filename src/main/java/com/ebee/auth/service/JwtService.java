@@ -1,6 +1,8 @@
 package com.ebee.auth.service;
 
 import com.ebee.auth.config.JwtProperties;
+import com.ebee.auth.repository.RefreshTokenRepository;
+import com.ebee.auth.security.UserPrincipal;
 import com.ebee.user.enums.RoleType;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -25,9 +27,11 @@ import java.util.function.Function;
 public class JwtService {
 
     private final JwtProperties jwtProperties;
+    private final RefreshTokenRepository sessions;
 
-    public JwtService(JwtProperties jwtProperties) {
+    public JwtService(JwtProperties jwtProperties, RefreshTokenRepository sessions) {
         this.jwtProperties = jwtProperties;
+        this.sessions = sessions;
     }
 
     private Key getSigningKey() {
@@ -129,10 +133,29 @@ public class JwtService {
             // A refresh token is signed with the same key; it may only be exchanged at /api/auth/refresh.
             return "access".equals(claims.get("type", String.class))
                     && claims.getSubject().equals(userDetails.getUsername())
-                    && !claims.getExpiration().before(new Date());
+                    && !claims.getExpiration().before(new Date())
+                    && !issuedBeforePasswordChange(claims, userDetails)
+                    && sessionStillOpen(claims);
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /** Token times are whole seconds, so a token from the same second as the change still counts. */
+    private static boolean issuedBeforePasswordChange(Claims claims, UserDetails userDetails) {
+        if (!(userDetails instanceof UserPrincipal principal) || principal.getUser().getPasswordChangedAt() == null) {
+            return false;
+        }
+        var changed = principal.getUser().getPasswordChangedAt().atZone(ZoneId.systemDefault()).toInstant()
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        return claims.getIssuedAt().toInstant().isBefore(changed);
+    }
+
+    /** Signing out must work at once, not when the token runs out. Tokens from before sessions carry no id. */
+    private boolean sessionStillOpen(Claims claims) {
+        String sessionId = claims.get("sid", String.class);
+        return sessionId == null
+                || sessions.existsBySessionIdAndExpiresAtAfter(UUID.fromString(sessionId), LocalDateTime.now());
     }
 
     public boolean isRefreshTokenValid(String refreshToken, UserDetails userDetails) {

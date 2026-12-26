@@ -36,7 +36,7 @@ class JwtServiceTest {
     @BeforeEach
     void setUp() {
         JwtProperties properties = new JwtProperties(SECRET, RESET_SECRET, EXPIRATION, REFRESH_EXPIRATION);
-        jwtService = new JwtService(properties);
+        jwtService = new JwtService(properties, org.mockito.Mockito.mock(com.ebee.auth.repository.RefreshTokenRepository.class));
     }
 
     private Authentication createAuthentication(String email, String role) {
@@ -143,5 +143,16 @@ class JwtServiceTest {
         assertThatThrownBy(() -> jwtService.extractEmailFromResetToken("invalid.token.here"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid or expired reset link");
+    }
+
+    @Test
+    void isTokenValid_issuedBeforeThePasswordChanged_returnsFalse() {
+        String token = jwtService.generateToken(createAuthentication("agent@ebee.lk", "ROLE_AGENT"));
+        com.ebee.user.entity.User user = com.ebee.user.entity.User.builder().email("agent@ebee.lk").build();
+
+        user.setPasswordChangedAt(java.time.LocalDateTime.now().minusMinutes(1));
+        assertThat(jwtService.isTokenValid(token, new com.ebee.auth.security.UserPrincipal(user))).isTrue();
+        user.setPasswordChangedAt(java.time.LocalDateTime.now().plusSeconds(2));
+        assertThat(jwtService.isTokenValid(token, new com.ebee.auth.security.UserPrincipal(user))).isFalse();
     }
 }

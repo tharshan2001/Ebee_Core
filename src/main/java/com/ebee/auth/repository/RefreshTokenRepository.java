@@ -14,6 +14,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
 
     Optional<RefreshToken> findByTokenHashAndUserIdAndExpiresAtAfter(String tokenHash, UUID userId, LocalDateTime now);
 
+    /** Whether the session is still signed in: signing out and changing the password delete its rows. */
+    boolean existsBySessionIdAndExpiresAtAfter(UUID sessionId, LocalDateTime now);
+
     /** Makes renewing a session and ending it take turns, so a renewal can't outlive a password change. */
     @Query(value = "SELECT CAST(id AS varchar) FROM users WHERE id = :userId FOR NO KEY UPDATE", nativeQuery = true)
     String lockUser(@Param("userId") UUID userId);

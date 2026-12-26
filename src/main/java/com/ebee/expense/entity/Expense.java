@@ -108,6 +108,10 @@ public class Expense implements LiveFeed {
     @JoinColumn(name = "order_id")
     private com.ebee.order.entity.Order order;
 
+    /** Set when this takes back (part of) a discount: the discount it corrects. Its amount is negative. */
+    @Column(name = "corrects_id")
+    private UUID correctsId;
+
     @Column(name = "distance_km", precision = 10, scale = 2)
     private BigDecimal distanceKm;
 

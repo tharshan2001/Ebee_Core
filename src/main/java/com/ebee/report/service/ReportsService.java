@@ -147,11 +147,17 @@ public class ReportsService {
         BigDecimal expenses = expenseRepository.sumApprovedByDateRange(startDate, endDate);
 
         BigDecimal commissions = commissionRepository.sumCommissionLockedByDateRange(curStart, curEnd);
+        List<Object[]> categoryRows = expenseRepository.sumApprovedGroupByCategory(startDate, endDate);
+        BigDecimal discounts = categoryRows.stream()
+                .filter(row -> row[0] == com.ebee.expense.enums.ExpenseCategory.DISCOUNT)
+                .map(row -> (BigDecimal) row[1])
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal netProfit = (collectedRevenue != null ? collectedRevenue : BigDecimal.ZERO)
                 .subtract(commissions != null ? commissions : BigDecimal.ZERO)
-                .subtract(expenses != null ? expenses : BigDecimal.ZERO);
+                .subtract(expenses != null ? expenses : BigDecimal.ZERO)
+                // Collected money is already without bill discounts, so they must not come off twice.
+                .add(discounts);
 
-        List<Object[]> categoryRows = expenseRepository.sumApprovedGroupByCategory(startDate, endDate);
         List<CategoryBreakdown> expenseByCategory = categoryRows.stream()
                 .map(row -> CategoryBreakdown.builder()
                         .category(row[0] instanceof Enum ? ((Enum<?>) row[0]).name() : String.valueOf(row[0]))

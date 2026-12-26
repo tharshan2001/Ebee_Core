@@ -47,12 +47,14 @@ public class OrderSettlementService {
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
     private final com.ebee.order.repository.OrderItemLotRepository orderItemLotRepository;
     private final com.ebee.order.repository.OrderReturnRepository orderReturnRepository;
+    private final BillDiscounts billDiscounts;
 
     public OrderSettlementService(InventoryService inventoryService, LedgerService ledgerService,
                                   CustomerService customerService, SecurityService securityService,
                                   VatService vatService, com.ebee.finance.service.MoneyAccountService moneyAccountService,
                                   com.ebee.order.repository.OrderItemLotRepository orderItemLotRepository,
-                                  com.ebee.order.repository.OrderReturnRepository orderReturnRepository) {
+                                  com.ebee.order.repository.OrderReturnRepository orderReturnRepository,
+                                  BillDiscounts billDiscounts) {
         this.inventoryService = inventoryService;
         this.ledgerService = ledgerService;
         this.customerService = customerService;
@@ -61,6 +63,7 @@ public class OrderSettlementService {
         this.moneyAccountService = moneyAccountService;
         this.orderItemLotRepository = orderItemLotRepository;
         this.orderReturnRepository = orderReturnRepository;
+        this.billDiscounts = billDiscounts;
     }
 
     /** A quantity of one order line being taken back. */
@@ -143,9 +146,9 @@ public class OrderSettlementService {
                 netValue.max(BigDecimal.ZERO), cost.setScale(2, java.math.RoundingMode.HALF_UP)));
     }
 
-    /** Whether settling to {@code effectiveTotal} would give money back (so a refund choice is required). */
-    public static boolean wouldReturnMoney(Order order, BigDecimal effectiveTotal) {
-        return order.getPaidAmount().compareTo(effectiveTotal) > 0;
+    /** Whether cancelling would give money back (so a refund choice is required). A discount is not money. */
+    public static boolean cancelReturnsMoney(Order order) {
+        return order.getPaidAmount().compareTo(order.getBillDiscount()) > 0;
     }
 
     // ── Core ───────────────────────────────────────────────────────────
@@ -162,6 +165,12 @@ public class OrderSettlementService {
 
         if (valueRemoved.signum() > 0) {
             ledgerService.recordCustomerCreditNote(customer.getId(), order.getId(), valueRemoved, label, actor);
+        }
+
+        // The discount on the goods goes back with them: only money the customer really paid is returned.
+        BigDecimal discountBack = BillDiscounts.shareOf(order, valueRemoved, effectiveTotal.add(valueRemoved));
+        if (discountBack.signum() > 0) {
+            billDiscounts.takeBack(order, discountBack, reason, actor);
         }
 
         BigDecimal paid = order.getPaidAmount();

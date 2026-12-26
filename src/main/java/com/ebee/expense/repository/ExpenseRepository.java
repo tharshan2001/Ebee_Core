@@ -40,14 +40,16 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
     BigDecimal sumPending();
 
     @Query(value = "SELECT e FROM Expense e LEFT JOIN FETCH e.createdBy u LEFT JOIN FETCH e.driver d "
-            + "LEFT JOIN FETCH d.user LEFT JOIN FETCH e.approvedBy "
+            + "LEFT JOIN FETCH d.user LEFT JOIN FETCH e.approvedBy LEFT JOIN FETCH e.order o LEFT JOIN FETCH o.customer c "
             + "WHERE (:anyStatus = true OR e.status = :status) AND (:anyCategory = true OR e.category = :category) "
             + "AND (:anyCreator = true OR u.id = :creator) "
-            + "AND (LOWER(e.description) LIKE :q OR LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE :q)",
-           countQuery = "SELECT COUNT(e) FROM Expense e LEFT JOIN e.createdBy u "
+            + "AND (LOWER(e.description) LIKE :q OR LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE :q "
+            + "OR LOWER(CONCAT(c.firstName, ' ', COALESCE(c.lastName, ''))) LIKE :q)",
+           countQuery = "SELECT COUNT(e) FROM Expense e LEFT JOIN e.createdBy u LEFT JOIN e.order o LEFT JOIN o.customer c "
             + "WHERE (:anyStatus = true OR e.status = :status) AND (:anyCategory = true OR e.category = :category) "
             + "AND (:anyCreator = true OR u.id = :creator) "
-            + "AND (LOWER(e.description) LIKE :q OR LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE :q)")
+            + "AND (LOWER(e.description) LIKE :q OR LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE :q "
+            + "OR LOWER(CONCAT(c.firstName, ' ', COALESCE(c.lastName, ''))) LIKE :q)")
     Page<Expense> search(@Param("anyStatus") boolean anyStatus, @Param("status") ExpenseStatus status,
                          @Param("anyCategory") boolean anyCategory, @Param("category") ExpenseCategory category,
                          @Param("anyCreator") boolean anyCreator, @Param("creator") UUID creator,
@@ -58,6 +60,18 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
 
     @Query("SELECT e.category, COALESCE(SUM(e.amount), 0) FROM Expense e WHERE e.status = 'APPROVED' AND e.dateIncurred >= :start AND e.dateIncurred <= :end GROUP BY e.category")
     List<Object[]> sumApprovedGroupByCategory(@Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    /** The discounts given on an order, without the entries that take them back. */
+    @Query("SELECT e FROM Expense e LEFT JOIN FETCH e.createdBy LEFT JOIN FETCH e.approvedBy WHERE e.order.id = :orderId "
+            + "AND e.category = com.ebee.expense.enums.ExpenseCategory.DISCOUNT AND e.correctsId IS NULL ORDER BY e.createdAt")
+    List<Expense> findDiscountsByOrderId(@Param("orderId") UUID orderId);
+
+    /** Zero or negative: how much of a discount has been taken back. */
+    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM Expense e WHERE e.correctsId = :discountId")
+    BigDecimal sumCorrections(@Param("discountId") UUID discountId);
+
+    @Query("SELECT e.correctsId, SUM(e.amount) FROM Expense e WHERE e.correctsId IN :discountIds GROUP BY e.correctsId")
+    List<Object[]> sumCorrectionsByDiscount(@Param("discountIds") java.util.Collection<UUID> discountIds);
 
     List<Expense> findByTripId(UUID tripId);
 

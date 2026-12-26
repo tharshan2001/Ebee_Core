@@ -209,8 +209,9 @@ public class TripViews {
             if (!saleable) {
                 continue;
             }
-            expected = expected.add(order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO);
-            collected = collected.add(order.getPaidAmount() != null ? order.getPaidAmount() : BigDecimal.ZERO);
+            // A bill discount is not money the driver brings back.
+            expected = expected.add(order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO).subtract(order.getBillDiscount());
+            collected = collected.add(order.getPaidAmount() != null ? order.getPaidAmount() : BigDecimal.ZERO).subtract(order.getBillDiscount());
 
             if (order.getPaidAmount() != null && order.getTotalAmount() != null) {
                 if (order.getPaidAmount().compareTo(BigDecimal.ZERO) == 0) {

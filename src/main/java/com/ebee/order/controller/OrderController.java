@@ -221,6 +221,22 @@ public class OrderController {
         return ResponseEntity.ok(ApiResponse.success("Discount given", response));
     }
 
+    @GetMapping("/{id}/discounts")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<List<com.ebee.expense.dto.ExpenseResponse>>> getDiscounts(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success("Discounts retrieved", orderDiscountService.activeDiscounts(id)));
+    }
+
+    /** The office only: takes a bill discount back, so the customer owes it again. */
+    @PostMapping("/{id}/discounts/{discountId}/undo")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<OrderResponse>> undoDiscount(
+            @PathVariable UUID id, @PathVariable UUID discountId,
+            @Valid @RequestBody com.ebee.order.dto.UndoDiscountRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Discount undone",
+                orderDiscountService.undoDiscount(id, discountId, request.reason())));
+    }
+
     @GetMapping("/{id}/payments")
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
     public ResponseEntity<ApiResponse<List<PaymentResponse>>> getPaymentHistory(@PathVariable UUID id) {

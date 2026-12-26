@@ -73,6 +73,13 @@ public class LedgerService {
                 debit, BigDecimal.ZERO, description, effectiveDate, reference, "ADJUSTMENT", null, recordedBy);
     }
 
+    /** A bill discount taken back: the customer owes that part again. Not a refund, no money moves. */
+    @Transactional
+    public CustomerLedger recordCustomerDiscountTakenBack(UUID customerId, UUID orderId, BigDecimal debit, String description, UUID recordedBy) {
+        return postCustomer(customerId, orderId, null, LedgerTransactionType.ADJUSTMENT,
+                debit, BigDecimal.ZERO, description, null, null, "ADJUSTMENT", orderId, recordedBy);
+    }
+
     /** Manual decrease of what the customer owes (e.g. reconciliation corrections). */
     @Transactional
     public CustomerLedger recordCustomerCreditAdjustment(UUID customerId, UUID orderId, BigDecimal credit, String description, UUID recordedBy) {

@@ -82,6 +82,7 @@ public class OrderPdfService {
         );
 
         Map<String, Object> vars = toMap(data);
+        addMoneyLines(vars, order);
         var settings = taxService.getSettings();
         if (settings.isVatRegistered() || order.getTaxTotal().signum() > 0) {
             // Tax invoice: seller and buyer VAT numbers, net amount and VAT shown separately.
@@ -154,7 +155,9 @@ public class OrderPdfService {
                 order.getNotes()
         );
 
-        return printTemplateService.renderToPdf("receipt", toMap(data));
+        Map<String, Object> vars = toMap(data);
+        addMoneyLines(vars, order);
+        return printTemplateService.renderToPdf("receipt", vars);
     }
 
     @Transactional(readOnly = true)
@@ -180,6 +183,18 @@ public class OrderPdfService {
         );
 
         return printTemplateService.renderToPdf("shipping-label", toMap(data));
+    }
+
+    /** What came off the bill and what is left to pay, under the total. */
+    private static void addMoneyLines(Map<String, Object> vars, Order order) {
+        BigDecimal paid = order.getPaidAmount().subtract(order.getBillDiscount());
+        vars.put("returnedTotal", order.getItems().stream()
+                .map(i -> i.getUnitPrice().multiply(i.getReturnedQuantity()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        vars.put("billDiscount", order.getBillDiscount());
+        vars.put("paidMoney", paid);
+        vars.put("balance", order.getOutstandingBalance());
+        vars.put("showBalance", order.getPaidAmount().signum() > 0);
     }
 
     /** Combo lines have no product; name them after the combo. */

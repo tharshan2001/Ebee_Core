@@ -361,28 +361,27 @@ Staff must open `admin.ebee.lk`, sign in again, and reinstall the app if they ha
 
 To roll back nginx, check out the previous backend commit and repeat the nginx rebuild command.
 
+## Changing files on the server
+
+The server's checkout is **not** a clean copy of `main`: `docker-compose.yml`, `nginx/Dockerfile` and
+`nginx/entrypoint.sh` have local edits that serve rajananthlaw.com, a separate site behind the same nginx. Do not
+run `git pull` there or rebuild nginx from `main`; that site would go down. Copy the one file you mean to change,
+edit it, check it (`docker exec ebee-core-nginx-1 nginx -t`) and reload nginx instead of recreating it.
+
 ## Backups
 
-The app dumps the database every night at 01:30 (Sri Lanka time) into the `backup_data` volume and keeps the last
-14 days. Backups made in the admin go to the same volume. A failed night raises an in-app alert for admins.
+- **On the server (running since 27 December 2026):** the systemd timer `ebee-backup.timer` runs
+  `/usr/local/sbin/ebee-backup` at 01:30 Sri Lanka time. It dumps every Ebee database into `/opt/backups/ebee`,
+  checks each dump and keeps 14 days. It restarts nothing. See the last run with `journalctl -u ebee-backup -n 20`.
+- **From the admin:** kept in `/app/backups` inside the app container. Until the server's `docker-compose.yml` has the
+  `backup_data` volume from this repository, every deploy deletes them. The app's own nightly dump (`BACKUP_NIGHTLY`)
+  is not needed while the timer above runs.
+- **Still to do:** a copy off the server. Until then, losing the server loses the backups too. Uploaded files (MinIO)
+  are not backed up yet.
 
-- The volume and settings are in `docker-compose.yml`, which a normal deploy does not update. On the server, once,
-  after the release that adds this has been deployed:
-  ```bash
-  cd /opt/ebee-core
-  docker cp ebee-core-app-1:/app/backups ./backups-before-volume
-  git pull origin main
-  docker compose up -d --force-recreate --no-deps app
-  ```
-  The `docker cp` keeps backups that exist only inside the old container.
-- The volume is on the same server as the database, so copy it elsewhere too, for example from another machine:
-  ```bash
-  ssh <server> 'docker run --rm -v ebee-core_backup_data:/b alpine tar -C /b -cf - .' > ebee-backups.tar
-  ```
-- Try a restore on a scratch database now and then. An untested backup is a guess.
+To check a dump, restore it into a throwaway container, never into the live database.
 
 ## Storage console
 
-The MinIO console is no longer served at `storage.ebee.lk`. Use `ssh -L 9001:127.0.0.1:9001 <server>` and open
-`http://localhost:9001`. This takes effect when nginx is rebuilt:
-`docker compose up -d --build --force-recreate --no-deps nginx`.
+The MinIO console is not served at `storage.ebee.lk` (closed on the server on 27 December 2026). Use
+`ssh -L 9001:127.0.0.1:9001 <server>` and open `http://localhost:9001`.

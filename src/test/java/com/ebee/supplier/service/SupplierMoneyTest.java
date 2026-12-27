@@ -122,4 +122,13 @@ class SupplierMoneyTest {
         assertThat(response.orders()).hasSize(1);
         assertThat(response.orders().get(0).outstandingBalance()).isEqualByComparingTo("300.00");
     }
+
+    @Test
+    void aDeactivatedSupplierCanBeTurnedBackOn() {
+        service.deactivateSupplier(supplier.getId());
+        assertThat(supplier.isActive()).isFalse();
+
+        service.activateSupplier(supplier.getId());
+        assertThat(supplier.isActive()).isTrue();
+    }
 }

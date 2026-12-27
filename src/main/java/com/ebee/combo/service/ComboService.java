@@ -14,7 +14,11 @@ public interface ComboService {
 
     ComboResponse updateCombo(UUID id, ComboRequest request);
 
+    /** Takes a combo off sale. Orders that already have it keep it. */
     void deleteCombo(UUID id);
+
+    /** Puts a combo that was taken off sale back on sale. */
+    void activateCombo(UUID id);
 
     Result<ComboResponse> getComboById(UUID id);
 

@@ -85,6 +85,12 @@ public class SupplierController {
         return ResponseEntity.ok(ApiResponse.success("Supplier deactivated successfully"));
     }
 
+    @PatchMapping("/{id}/activate")
+    public ResponseEntity<ApiResponse<Void>> activateSupplier(@PathVariable UUID id) {
+        supplierService.activateSupplier(id);
+        return ResponseEntity.ok(ApiResponse.success("Supplier activated successfully"));
+    }
+
     @GetMapping("/with-outstandings")
     public ResponseEntity<ApiResponse<List<SupplierResponse>>> getSuppliersWithDues() {
         List<SupplierResponse> responses = supplierService.getSuppliersWithDues();

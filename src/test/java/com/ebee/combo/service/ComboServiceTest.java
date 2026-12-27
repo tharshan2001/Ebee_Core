@@ -8,7 +8,6 @@ import com.ebee.combo.entity.Combo;
 import com.ebee.combo.entity.ComboItem;
 import com.ebee.combo.entity.ComboRule;
 import com.ebee.combo.enums.ComboRuleType;
-import com.ebee.combo.exception.ComboImmutabilityException;
 import com.ebee.combo.mapper.ComboMapper;
 import com.ebee.combo.repository.ComboRepository;
 import com.ebee.common.enums.DiscountType;
@@ -303,7 +302,6 @@ class ComboServiceTest {
     void deleteCombo_noOrders_deactivates() {
         UUID comboId = combo.getId();
         when(comboRepository.findById(comboId)).thenReturn(Optional.of(combo));
-        when(orderItemRepository.existsByComboId(comboId)).thenReturn(false);
 
         comboService.deleteCombo(comboId);
 
@@ -312,14 +310,45 @@ class ComboServiceTest {
     }
 
     @Test
-    void deleteCombo_hasOrders_throwsImmutabilityException() {
-        UUID comboId = combo.getId();
-        when(comboRepository.findById(comboId)).thenReturn(Optional.of(combo));
-        when(orderItemRepository.existsByComboId(comboId)).thenReturn(true);
+    void deleteCombo_soldBefore_deactivates() {
+        when(comboRepository.findById(combo.getId())).thenReturn(Optional.of(combo));
 
-        assertThatThrownBy(() -> comboService.deleteCombo(comboId))
-                .isInstanceOf(ComboImmutabilityException.class)
-                .hasMessageContaining("has been used in orders");
+        comboService.deleteCombo(combo.getId());
+
+        assertThat(combo.getIsActive()).isFalse();
+    }
+
+    @Test
+    void activateCombo_putsItBackOnSale() {
+        combo.setIsActive(false);
+        combo.setItemCode("CMB-1");
+        when(comboRepository.findById(combo.getId())).thenReturn(Optional.of(combo));
+
+        comboService.activateCombo(combo.getId());
+
+        assertThat(combo.getIsActive()).isTrue();
+    }
+
+    @Test
+    void activateCombo_olderVersion_isRefused() {
+        combo.setIsActive(false);
+        combo.setItemCode(null);
+        when(comboRepository.findById(combo.getId())).thenReturn(Optional.of(combo));
+
+        assertThatThrownBy(() -> comboService.activateCombo(combo.getId()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("older version");
+        assertThat(combo.getIsActive()).isFalse();
+    }
+
+    @Test
+    void activateCombo_withInactiveProduct_isRefused() {
+        combo.setIsActive(false);
+        combo.setItemCode("CMB-1");
+        combo.getItems().get(0).getProduct().setIsActive(false);
+        when(comboRepository.findById(combo.getId())).thenReturn(Optional.of(combo));
+
+        assertThatThrownBy(() -> comboService.activateCombo(combo.getId()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not active");
     }
 
     @Test

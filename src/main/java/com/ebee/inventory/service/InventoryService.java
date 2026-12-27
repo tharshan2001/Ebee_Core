@@ -222,6 +222,9 @@ public class InventoryService {
             addLayer(inventory, change, unitCost, new com.ebee.inventory.dto.LotInfo(request.getLotNumber(),
                     request.getExpiryDate(), request.getManufacturedDate()));
             recalculateAverageCost(inventory);
+            if (request.getUnitCost() != null) {
+                costFollowsStock(inventory);
+            }
         }
 
         inventory.setQuantity(quantityAfter);
@@ -390,15 +393,7 @@ public class InventoryService {
                                                List<String> notes) {
         List<StockResponse> results = applyMovements(locationId, productIds, quantities, StockMovementType.OPENING,
                 notes, unitCosts, lots, null, null);
-        // As with a purchase receipt, the product's cost follows the average cost of its stock.
-        List<Product> costed = new ArrayList<>();
-        for (Inventory inv : inventoryRepository.findByProductIdInAndLocationId(productIds, loc(locationId))) {
-            if (inv.getAverageCost() != null) {
-                inv.getProduct().setCostPrice(inv.getAverageCost().setScale(2, java.math.RoundingMode.HALF_UP));
-                costed.add(inv.getProduct());
-            }
-        }
-        productRepository.saveAll(costed);
+        costFollowsStock(locationId, productIds);
         return results;
     }
 
@@ -451,6 +446,27 @@ public class InventoryService {
                              com.ebee.inventory.dto.LotInfo lot, String note) {
         applyMovements(locationId, List.of(productId), List.of(quantity), StockMovementType.PRODUCTION_IN, List.of(note),
                 List.of(unitCost), List.of(lot), null, null, null);
+        costFollowsStock(locationId, List.of(productId));
+    }
+
+    /** Brings the cost price of these products in line with their stock at a location. */
+    @Transactional
+    public void costFollowsStock(UUID locationId, List<UUID> productIds) {
+        if (!productIds.isEmpty()) {
+            inventoryRepository.findByProductIdInAndLocationId(productIds, loc(locationId)).forEach(this::costFollowsStock);
+        }
+    }
+
+    /**
+     * As with a purchase receipt, a product's cost price follows the average cost of its stock, so combos and
+     * margins are worked out from what the stock really cost.
+     */
+    private void costFollowsStock(Inventory inventory) {
+        if (inventory.getAverageCost() != null && inventory.getAverageCost().signum() > 0) {
+            Product product = inventory.getProduct();
+            product.setCostPrice(inventory.getAverageCost().setScale(2, java.math.RoundingMode.HALF_UP));
+            productRepository.save(product);
+        }
     }
 
     /** Stock on hand at one location (default when null) for each product; 0 when it has no stock row there. */

@@ -50,6 +50,13 @@ public class ComboController {
         return ResponseEntity.ok(ApiResponse.success("Combo deactivated successfully", null));
     }
 
+    @PatchMapping("/admin/combos/{id}/activate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> activateCombo(@PathVariable UUID id) {
+        comboService.activateCombo(id);
+        return ResponseEntity.ok(ApiResponse.success("Combo activated successfully", null));
+    }
+
     @GetMapping("/combos/{id}")
     public ResponseEntity<ApiResponse<ComboResponse>> getComboById(@PathVariable UUID id) {
         var result = comboService.getComboById(id);

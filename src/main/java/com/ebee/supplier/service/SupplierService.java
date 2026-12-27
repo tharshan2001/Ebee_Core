@@ -26,6 +26,8 @@ public interface SupplierService {
 
     void deactivateSupplier(UUID id);
 
+    void activateSupplier(UUID id);
+
     List<SupplierResponse> getSuppliersWithDues();
 
     SupplierOutstandingOrdersResponse getSupplierOutstandingOrders(UUID supplierId);

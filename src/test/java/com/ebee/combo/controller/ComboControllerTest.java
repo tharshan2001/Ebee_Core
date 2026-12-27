@@ -9,7 +9,6 @@ import com.ebee.auth.service.UserDetailsServiceImpl;
 import com.ebee.combo.dto.ComboItemRequest;
 import com.ebee.combo.dto.ComboRequest;
 import com.ebee.combo.dto.ComboResponse;
-import com.ebee.combo.exception.ComboImmutabilityException;
 import com.ebee.combo.service.ComboService;
 import com.ebee.common.config.CommonPropertiesConfig;
 import com.ebee.common.exception.ResourceNotFoundException;
@@ -32,7 +31,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -149,13 +148,18 @@ class ComboControllerTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void deleteCombo_hasOrders_returns400() throws Exception {
+    void activateCombo_returns200() throws Exception {
         UUID id = UUID.randomUUID();
-        doThrow(new ComboImmutabilityException("Cannot delete combo — used in orders"))
-                .when(comboService).deleteCombo(id);
 
-        mockMvc.perform(delete("/api/admin/combos/{id}", id))
-                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/api/admin/combos/{id}/activate", id)).andExpect(status().isOk());
+
+        verify(comboService).activateCombo(id);
+    }
+
+    @Test
+    @WithMockUser(roles = "AGENT")
+    void activateCombo_asAgent_isForbidden() throws Exception {
+        mockMvc.perform(patch("/api/admin/combos/{id}/activate", UUID.randomUUID())).andExpect(status().isForbidden());
     }
 
     @Test

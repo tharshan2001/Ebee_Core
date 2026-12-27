@@ -17,6 +17,13 @@ if [ -f /etc/letsencrypt/live/ebee.lk/fullchain.pem ]; then
         echo "No certificate for buy.ebee.lk — the shop is not being served"
         rm -f /etc/nginx/conf.d/shop.conf
     fi
+
+    if [ -f /etc/letsencrypt/live/rajananthlaw.com/fullchain.pem ]; then
+        cp /etc/nginx/nginx.rajananthlaw.conf /etc/nginx/conf.d/rajananthlaw.conf
+    else
+        echo "No certificate for rajananthlaw.com — serving HTTP only (run certbot to enable HTTPS)"
+        cp /etc/nginx/nginx.rajananthlaw.http.conf /etc/nginx/conf.d/rajananthlaw.conf
+    fi
 else
     echo "No SSL certificates found — starting HTTP-only (run certbot to enable HTTPS)"
     cp /etc/nginx/nginx.http.conf /etc/nginx/conf.d/default.conf

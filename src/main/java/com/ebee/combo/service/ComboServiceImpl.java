@@ -8,7 +8,6 @@ import com.ebee.combo.entity.Combo;
 import com.ebee.combo.entity.ComboItem;
 import com.ebee.combo.entity.ComboRule;
 import com.ebee.combo.enums.ComboRuleType;
-import com.ebee.combo.exception.ComboImmutabilityException;
 import com.ebee.combo.mapper.ComboMapper;
 import com.ebee.combo.repository.ComboRepository;
 import com.ebee.common.exception.ResourceNotFoundException;
@@ -198,15 +197,34 @@ public class ComboServiceImpl implements ComboService {
         Combo combo = comboRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Combo", "id", id));
 
-        if (orderItemRepository.existsByComboId(id)) {
-            throw new ComboImmutabilityException(
-                    "Cannot delete combo '" + combo.getName()
-                            + "' — it has been used in orders. Deactivate it instead.");
-        }
-
         combo.setIsActive(false);
         comboRepository.save(combo);
         log.info("Deactivated combo '{}' (id={})", combo.getName(), id);
+    }
+
+    @Transactional
+    @Override
+    public void activateCombo(UUID id) {
+        Combo combo = comboRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Combo", "id", id));
+        // Editing a combo that has been sold retires the old version, which gives its code to the new one.
+        if (combo.getItemCode() == null) {
+            throw new IllegalArgumentException(
+                    "This is an older version of '" + combo.getName() + "', kept for past orders. Use the newer one.");
+        }
+        List<Product> products = new ArrayList<>(combo.getItems().stream().map(ComboItem::getProduct).toList());
+        if (combo.getRule() != null && combo.getRule().getFreeProduct() != null) {
+            products.add(combo.getRule().getFreeProduct());
+        }
+        for (Product product : products) {
+            if (!Boolean.TRUE.equals(product.getIsActive())) {
+                throw new IllegalArgumentException(
+                        "'" + product.getName() + "' in this combo is not active. Activate it first.");
+            }
+        }
+        combo.setIsActive(true);
+        comboRepository.save(combo);
+        log.info("Activated combo '{}' (id={})", combo.getName(), id);
     }
 
     @Transactional(readOnly = true)

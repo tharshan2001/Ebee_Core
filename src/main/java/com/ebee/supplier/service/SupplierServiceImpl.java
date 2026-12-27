@@ -125,6 +125,14 @@ public class SupplierServiceImpl implements SupplierService {
     }
 
     @Override
+    public void activateSupplier(UUID id) {
+        Supplier supplier = supplierRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Supplier", "id", id));
+        supplier.setActive(true);
+        supplierRepository.save(supplier);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<SupplierResponse> getSuppliersWithDues() {
         return supplierRepository.findAll(Sort.by(Sort.Direction.DESC, "outstandingBalance")).stream()

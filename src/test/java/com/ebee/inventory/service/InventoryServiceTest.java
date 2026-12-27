@@ -144,6 +144,26 @@ class InventoryServiceTest {
     }
 
     @Test
+    void adjustStock_withUnitCost_updatesTheProductCost() {
+        StockRequest request = new StockRequest();
+        request.setProductId(productId);
+        request.setQuantityChange(BigDecimal.valueOf(100));
+        request.setUnitCost(BigDecimal.valueOf(700));
+        request.setMovementType(StockMovementType.ADJUSTMENT);
+        inventory.setQuantity(BigDecimal.ZERO);
+        inventory.getProduct().setCostPrice(BigDecimal.ZERO);
+
+        when(inventoryRepository.findByProductIdWithLock(productId, MAIN_LOCATION_ID)).thenReturn(Optional.of(inventory));
+        when(inventoryLayerRepository.findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(any(), any()))
+                .thenReturn(List.of(new InventoryLayer(inventory, BigDecimal.valueOf(100), BigDecimal.valueOf(100),
+                        BigDecimal.valueOf(700), java.time.LocalDateTime.now())));
+
+        inventoryService.adjustStock(request);
+
+        assertThat(inventory.getProduct().getCostPrice()).isEqualByComparingTo("700");
+    }
+
+    @Test
     void adjustStock_insufficientStock_throws() {
         StockRequest request = new StockRequest();
         request.setProductId(productId);

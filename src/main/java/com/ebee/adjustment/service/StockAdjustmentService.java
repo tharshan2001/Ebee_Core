@@ -143,6 +143,8 @@ public class StockAdjustmentService {
             inventoryService.adjustIn(location.getId(), ids, increases.stream().map(LineRequest::quantity).toList(), unitCosts,
                     increases.stream().map(l -> new LotInfo(l.lotNumber(), l.expiryDate(), null)).toList(),
                     increases.stream().map(l -> note).toList());
+            inventoryService.costFollowsStock(location.getId(),
+                    increases.stream().filter(l -> l.unitCost() != null).map(LineRequest::productId).toList());
             for (int i = 0; i < increases.size(); i++) {
                 LineRequest l = increases.get(i);
                 rows.add(new LineRow(l, unitCosts.get(i), unitCosts.get(i).multiply(l.quantity()).setScale(2, RoundingMode.HALF_UP)));

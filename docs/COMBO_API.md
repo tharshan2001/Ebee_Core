@@ -34,7 +34,7 @@ A **combo** (product bundle) groups multiple products into a single sellable uni
 
 Once a combo has been used in an order, it **cannot be edited or deleted**:
 - **Update** clones a new combo with a fresh UUID and deactivates the old one.
-- **Delete** throws `ComboImmutabilityException` (HTTP 400).
+- **Delete** deactivates it: past orders keep the combo, new ones cannot use it. `PATCH /api/admin/combos/{id}/activate` puts it back on sale.
 
 ---
 

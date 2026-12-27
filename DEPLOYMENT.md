@@ -363,10 +363,14 @@ To roll back nginx, check out the previous backend commit and repeat the nginx r
 
 ## Changing files on the server
 
-The server's checkout is **not** a clean copy of `main`: `docker-compose.yml`, `nginx/Dockerfile` and
-`nginx/entrypoint.sh` have local edits that serve rajananthlaw.com, a separate site behind the same nginx. Do not
-run `git pull` there or rebuild nginx from `main`; that site would go down. Copy the one file you mean to change,
-edit it, check it (`docker exec ebee-core-nginx-1 nginx -t`) and reload nginx instead of recreating it.
+The server's checkout follows `main`, nginx files included. The same nginx also serves rajananthlaw.com, a separate
+site, so be careful with it:
+
+- Change files here first, merge, then on the server run `git status` (it must show no changed files) and
+  `git pull --ff-only`. Pulling only changes files; nothing restarts.
+- For an nginx change, copy the file into the running container, check it and reload:
+  `docker cp`, `docker exec ebee-core-nginx-1 nginx -t`, `docker exec ebee-core-nginx-1 nginx -s reload`.
+  Do not recreate the nginx container without checking afterwards that rajananthlaw.com still opens.
 
 ## Backups
 

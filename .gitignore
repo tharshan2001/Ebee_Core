@@ -61,3 +61,8 @@ graphify-out/
 .graphify_python
 .graphify_cache/
 site/
+
+# Only on the server: built sites, certificates and their keys
+/frontend/
+/rajananthlaw/
+/nginx/certbot/

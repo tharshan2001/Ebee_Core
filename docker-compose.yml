@@ -9,6 +9,7 @@ services:
       - ./nginx/certbot/www:/var/www/certbot
       - ./frontend/dist:/usr/share/nginx/html:ro
       - ./site/dist:/usr/share/nginx/site:ro
+      - ./rajananthlaw/dist:/usr/share/nginx/rajananthlaw:ro
     depends_on:
       - app
     restart: unless-stopped
@@ -36,7 +37,8 @@ services:
       ASSISTANT_EMBEDDING_DIR: /models/assistant
       MYLLM_BASE_URL: http://myllm-api:8080
       BACKUP_DIR: /app/backups
-      BACKUP_NIGHTLY: "true"
+      # The server dumps every night itself (ebee-backup.timer, see DEPLOYMENT.md).
+      BACKUP_NIGHTLY: "false"
     volumes:
       - ./.firebase-service-account.json:/app/.firebase-service-account.json
       - ./models/assistant:/models/assistant:ro

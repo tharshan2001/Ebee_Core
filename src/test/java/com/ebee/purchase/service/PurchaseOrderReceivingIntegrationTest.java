@@ -213,4 +213,49 @@ class PurchaseOrderReceivingIntegrationTest extends RealDatabaseTest {
         assertThat(purchaseOrders.listOrders(null, org.springframework.data.domain.PageRequest.of(0, 200)).getTotalElements())
                 .isEqualTo(before);
     }
+
+    private BigDecimal costPrice() {
+        return productRepository.findById(oil.getId()).orElseThrow().getCostPrice();
+    }
+
+    private void buy(String unitCost, String approvedCost) {
+        PurchaseOrderResponse po = orderedPo(10, unitCost, PurchasePaymentMethod.CREDIT, null);
+        purchaseOrders.receiveOrder(po.id(), new ReceiveOrderRequest(List.of(new ReceiveOrderRequest.ItemReceipt(
+                po.items().get(0).id(), BigDecimal.TEN, null, null, null,
+                approvedCost == null ? null : new BigDecimal(approvedCost)))));
+    }
+
+    @Test
+    void aProductWithoutACostPrice_takesItFromItsFirstPurchase() {
+        oil.setCostPrice(BigDecimal.ZERO);
+        productRepository.save(oil);
+        buy("100.00", null);
+        assertThat(costPrice()).isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    void anExistingCostPrice_isKeptUnlessANewOneIsApproved() {
+        oil.setCostPrice(new BigDecimal("100.00"));
+        productRepository.save(oil);
+        buy("100.00", null);
+
+        buy("120.00", null);
+        assertThat(stock().getAverageCost()).isEqualByComparingTo("110.00");
+        assertThat(costPrice()).isEqualByComparingTo("100.00");
+
+        buy("140.00", "120.00");
+        assertThat(stock().getAverageCost()).isEqualByComparingTo("120.00");
+        assertThat(costPrice()).isEqualByComparingTo("120.00");
+    }
+
+    @Test
+    void anApprovedCostPrice_isSavedWhenReceivingAsTheOrderIsCreated() {
+        oil.setCostPrice(new BigDecimal("90.00"));
+        productRepository.save(oil);
+        purchaseOrders.createOrder(new PurchaseOrderRequest(supplier.getId(), "test",
+                List.of(new PurchaseOrderItemRequest(oil.getId(), BigDecimal.TEN, new BigDecimal("100.00"), null,
+                        BigDecimal.TEN, null, null, null, new BigDecimal("100.00"))),
+                PurchasePaymentMethod.CREDIT, null), admin.getId());
+        assertThat(costPrice()).isEqualByComparingTo("100.00");
+    }
 }

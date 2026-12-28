@@ -25,9 +25,18 @@ public record PurchaseOrderItemRequest(
         /** Batch details for what is received now (expiryDate is required for products that track expiry). */
         String lotNumber,
         java.time.LocalDate expiryDate,
-        java.time.LocalDate manufacturedDate
+        java.time.LocalDate manufacturedDate,
+        /** For what is received now: the cost price the admin approved; null keeps the one the product has. */
+        @Positive(message = "Cost price must be positive")
+        @jakarta.validation.constraints.Digits(integer = 8, fraction = 2) BigDecimal newCostPrice
 ) {
     public PurchaseOrderItemRequest(UUID productId, BigDecimal quantity, BigDecimal unitPrice, BigDecimal sellingPrice) {
-        this(productId, quantity, unitPrice, sellingPrice, null, null, null, null);
+        this(productId, quantity, unitPrice, sellingPrice, null, null, null, null, null);
+    }
+
+    public PurchaseOrderItemRequest(UUID productId, BigDecimal quantity, BigDecimal unitPrice, BigDecimal sellingPrice,
+                                    BigDecimal receiveNow, String lotNumber, java.time.LocalDate expiryDate,
+                                    java.time.LocalDate manufacturedDate) {
+        this(productId, quantity, unitPrice, sellingPrice, receiveNow, lotNumber, expiryDate, manufacturedDate, null);
     }
 }

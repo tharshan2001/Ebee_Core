@@ -16,6 +16,7 @@ public class CommissionConfigResponse {
     private java.math.BigDecimal minAmount;
     private java.math.BigDecimal maxAmount;
     private String appliesTo;
+    private Integer holdDays;
     private Boolean isActive;
     private LocalDateTime effectiveFrom;
     private LocalDateTime effectiveTo;

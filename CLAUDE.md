@@ -57,7 +57,7 @@ Ebee Core: the Spring Boot backend (Java 21, Spring Boot 3.5, Maven, PostgreSQL 
   New money flows must go through these services, not straight to repositories.
 - **Stored balances are derived:** `customer.outstandingBalance` / `advanceBalance` are synced from the ledgers (`syncCustomerOutstanding`, `syncAdvanceBalance`). Don't do arithmetic on them directly.
 - **Inventory cost:** FIFO cost layers (`inventory_layers`) with a weighted average cost. `order_items.cost_price` snapshots cost at order time.
-- **Commission lifecycle** (`commission/service/*`): CALCULATED when the order is placed → APPROVED automatically when the order is delivered → PROCESSING by a nightly job after a 10-day hold → PAID via `pay`/`pay-batch`, which records money out and recovers clawbacks. Rejecting is only allowed from CALCULATED or APPROVED. Payouts (`payout/`) are statements (PDF) grouping already-PAID commissions; they don't move money.
+- **Commission lifecycle** (`commission/service/*`): CALCULATED when the order is placed → APPROVED automatically when the order is delivered → PROCESSING by a nightly job after a hold (`commission_configs.hold_days`, 10 days unless a super admin changes it) → PAID via `pay`/`pay-batch`, which records money out and recovers clawbacks. Rejecting is only allowed from CALCULATED or APPROVED. Payouts (`payout/`) are statements (PDF) grouping already-PAID commissions; they don't move money.
 
 **Async and realtime**
 - Domain events (`*/event/*Event` + `*Listener`, e.g. `OrderStatusChangedEvent`, `CustomerDuesChangedEvent`, `TripStatusChangedEvent`) fan out to notifications and STOMP topics (`/topic/...`) that the admin subscribes to.

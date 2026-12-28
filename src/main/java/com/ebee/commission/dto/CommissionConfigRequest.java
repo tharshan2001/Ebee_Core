@@ -28,6 +28,9 @@ public class CommissionConfigRequest {
     @NotNull
     private String appliesTo;
 
+    /** Only a super admin can set this, on the default config; null keeps it. */
+    private Integer holdDays;
+
     private Boolean isActive;
 
     private java.time.LocalDateTime effectiveFrom;

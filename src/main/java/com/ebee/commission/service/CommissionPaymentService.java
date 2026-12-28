@@ -39,6 +39,7 @@ public class CommissionPaymentService {
     private final SecurityService securityService;
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
     private final AgentRepository agentRepository;
+    private final CommissionHold hold;
 
     @Transactional
     public CommissionResponse markAsPaid(UUID commissionId) {
@@ -103,7 +104,8 @@ public class CommissionPaymentService {
 
     @Transactional
     public int processApprovedCommissions() {
-        LocalDateTime threshold = LocalDateTime.now().minusDays(10);
+        int holdDays = hold.days();
+        LocalDateTime threshold = LocalDateTime.now().minusDays(holdDays);
         List<Commission> commissions = commissionRepository.findApprovedCommissionsOlderThan(threshold);
         commissions.sort(Comparator.comparing(Commission::getApprovedAt,
                 Comparator.nullsLast(Comparator.naturalOrder())));
@@ -120,7 +122,7 @@ public class CommissionPaymentService {
             c.setStatus(CommissionStatus.PROCESSING);
             commissionRepository.save(c);
             commissionNotificationService.sendCommissionNotification(c, "Processing",
-                    "It has been automatically moved to processing after the 10-day holding period.");
+                    "It has been automatically moved to processing after the " + holdDays + "-day holding period.");
             count++;
         }
         return count;

@@ -199,7 +199,8 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             PurchaseOrderItemRequest itemRequest = request.items().get(i);
             if (itemRequest.receiveNow() != null && itemRequest.receiveNow().signum() > 0) {
                 arrived.add(new ReceiveOrderRequest.ItemReceipt(items.get(i).getId(), itemRequest.receiveNow(),
-                        itemRequest.lotNumber(), itemRequest.expiryDate(), itemRequest.manufacturedDate()));
+                        itemRequest.lotNumber(), itemRequest.expiryDate(), itemRequest.manufacturedDate(),
+                        itemRequest.newCostPrice()));
             }
         }
         if (!arrived.isEmpty()) {
@@ -340,6 +341,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         List<BigDecimal> unitCosts = new ArrayList<>();
         List<com.ebee.inventory.dto.LotInfo> lots = new ArrayList<>();
         List<String> notes = new ArrayList<>();
+        Map<UUID, BigDecimal> approvedCosts = new java.util.HashMap<>();
         BigDecimal receivedTotal = BigDecimal.ZERO;
         BigDecimal receivedTax = BigDecimal.ZERO;
         boolean allFullyReceived = true;
@@ -367,6 +369,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             quantities.add(receipt.receivedQuantity());
             BigDecimal uc = item.getUnitPrice() != null ? item.getUnitPrice() : ZERO;
             unitCosts.add(uc);
+            if (receipt.newCostPrice() != null) {
+                approvedCosts.put(item.getProduct().getId(), receipt.newCostPrice());
+            }
             lots.add(new com.ebee.inventory.dto.LotInfo(receipt.lotNumber(), receipt.expiryDate(), receipt.manufacturedDate()));
             notes.add("PO " + order.getPoNumber() + " - " + item.getProduct().getName());
 
@@ -380,7 +385,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             }
         }
 
-        recordStockReceipt(poLocationId(order), productIds, quantities, unitCosts, lots, notes, order.getPoNumber());
+        recordStockReceipt(poLocationId(order), productIds, quantities, unitCosts, lots, notes, approvedCosts);
         vatService.post(com.ebee.tax.entity.VatEntry.Direction.INPUT,
                 com.ebee.tax.entity.VatEntry.SourceType.PURCHASE_RECEIPT, order.getId(), order.getPoNumber(),
                 receivedTotal.subtract(receivedTax), receivedTax);
@@ -602,17 +607,27 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         return returned.compareTo(received) >= 0;
     }
 
+    /**
+     * Adds the stock. A product without a cost price gets the average cost of its stock; one that already has
+     * a cost price keeps it unless the admin approved a new one.
+     */
     private void recordStockReceipt(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                      List<BigDecimal> unitCosts, List<com.ebee.inventory.dto.LotInfo> lots,
-                                     List<String> notes, String poNumber) {
+                                     List<String> notes, Map<UUID, BigDecimal> approvedCosts) {
         inventoryService.recordPurchaseStocks(locationId, productIds, quantities, unitCosts, lots, notes);
 
         List<Inventory> inventories = inventoryRepository.findByProductIdInAndLocationId(productIds, locationId);
         List<Product> productsToUpdate = new ArrayList<>();
         for (Inventory inv : inventories) {
             Product product = inv.getProduct();
-            product.setCostPrice(inv.getAverageCost());
-            productsToUpdate.add(product);
+            BigDecimal cost = approvedCosts.get(product.getId());
+            if (cost == null && (product.getCostPrice() == null || product.getCostPrice().signum() == 0)) {
+                cost = money(inv.getAverageCost());
+            }
+            if (cost != null) {
+                product.setCostPrice(cost);
+                productsToUpdate.add(product);
+            }
         }
         productRepository.saveAll(productsToUpdate);
     }

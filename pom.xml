@@ -29,8 +29,8 @@
 		<jackson-bom.version>2.21.10</jackson-bom.version>
 		<postgresql.version>42.7.15</postgresql.version>
 		<commons-lang3.version>3.22.0</commons-lang3.version>
-		<spring-cloud.version>2026.0.0</spring-cloud.version>
-		<spring-ai.version>1.1.8</spring-ai.version>
+		<spring-cloud.version>2026.0.1</spring-cloud.version>
+		<spring-ai.version>2.1.1</spring-ai.version>
 		<onnxruntime.version>1.20.0</onnxruntime.version>
 		<djl.version>0.32.0</djl.version>
 		<mapstruct.version>1.6.3</mapstruct.version>

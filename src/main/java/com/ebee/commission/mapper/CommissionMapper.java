@@ -24,6 +24,7 @@ public interface CommissionMapper {
     @Mapping(target = "orderNumber", source = "order.orderNumber")
     CommissionResponse toResponse(Commission commission);
 
+    @Mapping(target = "holdDays", source = "holdDays", defaultValue = "10")
     CommissionConfig toConfigEntity(CommissionConfigRequest request);
 
     @Mapping(target = "id", ignore = true)

@@ -16,7 +16,7 @@ public class CommissionSchedulerService {
     @Scheduled(cron = "0 0 2 * * *")
     @SchedulerLock(name = "processApprovedCommissions")
     public void processApprovedCommissions() {
-        log.info("Running scheduled auto-processing of approved commissions (10-day hold)");
+        log.info("Running scheduled auto-processing of approved commissions past their hold");
         // Failures propagate to ScheduledJobMonitor, which logs them and alerts admins.
         int count = lifecycleService.processApprovedCommissions();
         if (count > 0) {

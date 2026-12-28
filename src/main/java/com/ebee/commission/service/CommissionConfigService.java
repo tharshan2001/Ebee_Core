@@ -11,6 +11,8 @@ import com.ebee.commission.repository.CommissionConfigRepository;
 import com.ebee.commission.repository.CommissionRepository;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.accounting.service.LedgerService;
+import com.ebee.audit.enums.AuditAction;
+import com.ebee.audit.service.AuditLogService;
 import com.ebee.common.security.SecurityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,10 +34,12 @@ public class CommissionConfigService {
     private final CommissionMapper mapper;
     private final LedgerService ledgerService;
     private final SecurityService securityService;
+    private final AuditLogService auditLogService;
 
     @Transactional
     public CommissionConfigResponse createConfig(CommissionConfigRequest request) {
         CommissionRates.require(request.getCommissionRate());
+        request.setHoldDays(null); // set through the default config, by a super admin
         if (request.getType() == CommissionType.DEFAULT &&
             configRepository.findFirstByTypeAndIsActiveTrue(CommissionType.DEFAULT).isPresent()) {
             throw new IllegalStateException("A default commission config already exists. Use PUT /api/commission-configs/default to update it.");
@@ -50,6 +54,7 @@ public class CommissionConfigService {
         if (request.getCommissionRate() != null) {
             CommissionRates.require(request.getCommissionRate());
         }
+        request.setHoldDays(null); // set through the default config, by a super admin
         CommissionConfig config = getConfigEntity(id);
         BigDecimal previousRate = config.getCommissionRate();
         mapper.updateConfigFromRequest(request, config);
@@ -106,15 +111,23 @@ public class CommissionConfigService {
         if (request.getCommissionRate() != null) {
             CommissionRates.require(request.getCommissionRate());
         }
+        if (request.getHoldDays() != null) {
+            CommissionHold.require(request.getHoldDays());
+        }
         Optional<CommissionConfig> existing = configRepository.findFirstByTypeAndIsActiveTrue(CommissionType.DEFAULT);
         CommissionConfig config;
         if (existing.isPresent()) {
             config = existing.get();
             BigDecimal previousRate = config.getCommissionRate();
+            Integer previousHold = config.getHoldDays();
             mapper.updateConfigFromRequest(request, config);
             config.setType(CommissionType.DEFAULT);
             if (config.getMinAmount() == null) config.setMinAmount(BigDecimal.ZERO);
             config = configRepository.save(config);
+            if (request.getHoldDays() != null && !request.getHoldDays().equals(previousHold)) {
+                auditLogService.record(AuditAction.UPDATE, "CommissionConfig", config.getId(),
+                        "Commission hold after delivery: " + previousHold + " to " + request.getHoldDays() + " days");
+            }
             if (rateChanged(previousRate, request.getCommissionRate())) {
                 recalculateLinkedCommissions(config);
             }
@@ -134,13 +147,11 @@ public class CommissionConfigService {
     }
 
     private boolean rateChanged(BigDecimal previousRate, BigDecimal newRate) {
-        if (previousRate == null && newRate == null) {
+        // No new rate given: the one it has is kept.
+        if (newRate == null) {
             return false;
         }
-        if (previousRate == null || newRate == null) {
-            return true;
-        }
-        return previousRate.compareTo(newRate) != 0;
+        return previousRate == null || previousRate.compareTo(newRate) != 0;
     }
 
     private void recalculateLinkedCommissions(CommissionConfig config) {

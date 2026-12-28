@@ -51,6 +51,11 @@ public class CommissionConfig {
     @Column(name = "applies_to", nullable = false)
     private String appliesTo;
 
+    /** Days a commission is held after delivery before it can be paid. Only the DEFAULT config's is used. */
+    @Column(name = "hold_days", nullable = false)
+    @Builder.Default
+    private Integer holdDays = 10;
+
     @Column(name = "is_active")
     @Builder.Default
     private Boolean isActive = true;

@@ -38,6 +38,7 @@ public class CommissionLifecycleService {
     private final LedgerService ledgerService;
     private final SecurityService securityService;
     private final AgentRepository agentRepository;
+    private final CommissionHold hold;
 
     @Transactional
     public CommissionResponse approveCommission(UUID commissionId) {
@@ -66,12 +67,12 @@ public class CommissionLifecycleService {
                     "Commission " + commissionId + " must be APPROVED to process (current: "
                     + commission.getStatus() + ")");
         }
-        if (commission.getApprovedAt() == null
-                || commission.getApprovedAt().plusDays(10).isAfter(LocalDateTime.now())) {
-            LocalDateTime releaseDate = commission.getApprovedAt() != null
-                    ? commission.getApprovedAt().plusDays(10) : null;
+        int holdDays = hold.days();
+        LocalDateTime releaseDate = commission.getApprovedAt() != null
+                ? commission.getApprovedAt().plusDays(holdDays) : null;
+        if (releaseDate == null || releaseDate.isAfter(LocalDateTime.now())) {
             throw new IllegalStateException(
-                    "Commission " + commissionId + " is within the 10-day holding period. "
+                    "Commission " + commissionId + " is within the " + holdDays + "-day holding period. "
                     + "It can be processed after " + releaseDate + ".");
         }
         commission.setStatus(CommissionStatus.PROCESSING);

@@ -120,8 +120,9 @@ class InventoryFifoCostingTest {
         assertThat(inventory.getQuantity()).isEqualByComparingTo("16");
         // 10 × 100 + 6 × 200 = 2200 over 16 units.
         assertThat(inventory.getAverageCost()).isEqualByComparingTo("137.50");
-        verify(stockMovementRecorder).record(any(), any(), any(), any(),
-                eq(com.ebee.stock.enums.StockMovementType.PURCHASE_RETURN), any());
+        verify(stockMovementRecorder).recordWithCost(any(), any(), any(), any(),
+                eq(com.ebee.stock.enums.StockMovementType.PURCHASE_RETURN), any(),
+                org.mockito.ArgumentMatchers.argThat(cost -> cost.compareTo(BigDecimal.valueOf(800)) == 0));
     }
 
     @Test
@@ -182,7 +183,7 @@ class InventoryFifoCostingTest {
                 .hasMessageContaining("Insufficient stock");
         // Rejected before anything was consumed.
         assertThat(layers.get(0).getRemainingQuantity()).isEqualByComparingTo(BigDecimal.valueOf(10));
-        verify(stockMovementRecorder, never()).record(any(), org.mockito.ArgumentMatchers.any(BigDecimal.class), org.mockito.ArgumentMatchers.any(BigDecimal.class), org.mockito.ArgumentMatchers.any(BigDecimal.class), any(), any());
+        verify(stockMovementRecorder, never()).recordWithCost(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -208,7 +209,8 @@ class InventoryFifoCostingTest {
 
         inventoryService.returnStock(List.of(productId), List.of(BigDecimal.valueOf(1)), Arrays.asList((BigDecimal) null), List.of("combo return"));
 
-        assertThat(layers.get(layers.size() - 1).getUnitCost()).isEqualByComparingTo("166.6667");
+        // A batch keeps its unit cost in cents.
+        assertThat(layers.get(layers.size() - 1).getUnitCost()).isEqualByComparingTo("166.67");
     }
 
     @Test

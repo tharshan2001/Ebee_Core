@@ -213,13 +213,14 @@ public class InventoryService {
         }
 
         BigDecimal change = request.getQuantityChange();
+        BigDecimal cost = BigDecimal.ZERO;
         if (change.signum() < 0) {
-            consumeFifoLayers(inventory, change.negate());
+            cost = consumeFifoLayers(inventory, change.negate());
             recalculateAverageCost(inventory);
         } else if (change.signum() > 0) {
             BigDecimal unitCost = request.getUnitCost() != null
                     ? request.getUnitCost() : resolveReturnCost(inventory, null);
-            addLayer(inventory, change, unitCost, new com.ebee.inventory.dto.LotInfo(request.getLotNumber(),
+            cost = addLayer(inventory, change, unitCost, new com.ebee.inventory.dto.LotInfo(request.getLotNumber(),
                     request.getExpiryDate(), request.getManufacturedDate()));
             recalculateAverageCost(inventory);
             if (request.getUnitCost() != null) {
@@ -230,8 +231,8 @@ public class InventoryService {
         inventory.setQuantity(quantityAfter);
         inventoryRepository.save(inventory);
 
-        stockMovementRecorder.record(inventory, request.getQuantityChange(), quantityBefore, quantityAfter,
-                request.getMovementType(), request.getNotes());
+        stockMovementRecorder.recordWithCost(inventory, change, quantityBefore, quantityAfter,
+                request.getMovementType(), request.getNotes(), cost);
 
         inventoryAlertService.checkAndNotify(inventory);
         return inventoryMapper.toResponse(inventory);
@@ -264,18 +265,16 @@ public class InventoryService {
                             + ". Reserved: " + inventory.getReservedQuantity() + ", would leave: " + quantityAfter);
         }
 
-        if (movementType == StockMovementType.OUT) {
-            consumeFifoLayers(inventory, quantity);
-            recalculateAverageCost(inventory);
-        } else if (movementType == StockMovementType.RETURN) {
-            addLayer(inventory, quantity, resolveReturnCost(inventory, null));
-            recalculateAverageCost(inventory);
-        }
+        BigDecimal cost = movementType == StockMovementType.OUT
+                ? consumeFifoLayers(inventory, quantity)
+                : addLayer(inventory, quantity, resolveReturnCost(inventory, null), null);
+        recalculateAverageCost(inventory);
 
         inventory.setQuantity(quantityAfter);
         inventoryRepository.save(inventory);
 
-        Stock stock = stockMovementRecorder.record(inventory, quantityChange, quantityBefore, quantityAfter, movementType, notes);
+        Stock stock = stockMovementRecorder.recordWithCost(inventory, quantityChange, quantityBefore, quantityAfter,
+                movementType, notes, cost);
         inventoryAlertService.checkAndNotify(inventory);
         return stockMapper.toResponse(stock);
     }
@@ -566,26 +565,27 @@ public class InventoryService {
             BigDecimal before = inv.getQuantity();
             BigDecimal change = outbound ? qty.negate() : qty;
             BigDecimal after = before.add(change);
+            BigDecimal cost;
 
             if (outbound) {
                 BigDecimal preferredCost = movementType == StockMovementType.PURCHASE_RETURN && returnUnitCosts != null
                         ? returnUnitCosts.get(i) : null;
                 List<com.ebee.inventory.dto.LotAllocation> taken = consumeLayers(inv, qty, preferredCost);
+                cost = totalCost(taken);
                 if (lineCostsOut != null) {
-                    lineCostsOut.add(taken.stream().map(com.ebee.inventory.dto.LotAllocation::cost)
-                            .reduce(BigDecimal.ZERO, BigDecimal::add));
+                    lineCostsOut.add(cost);
                 }
                 if (allocationsOut != null) {
                     allocationsOut.add(taken);
                 }
             } else {
                 BigDecimal unitCost = returnUnitCosts != null ? returnUnitCosts.get(i) : null;
-                addLayer(inv, qty, resolveReturnCost(inv, unitCost), inboundLots != null ? inboundLots.get(i) : null);
+                cost = addLayer(inv, qty, resolveReturnCost(inv, unitCost), inboundLots != null ? inboundLots.get(i) : null);
             }
             recalculateAverageCost(inv);
 
             inv.setQuantity(after);
-            Stock stock = stockMovementRecorder.record(inv, change, before, after, movementType, notes.get(i));
+            Stock stock = stockMovementRecorder.recordWithCost(inv, change, before, after, movementType, notes.get(i), cost);
             inventoryAlertService.checkAndNotify(inv);
             results.add(stockMapper.toResponse(stock));
         }
@@ -670,7 +670,7 @@ public class InventoryService {
         BigDecimal quantityBefore = inventory.getQuantity();
         BigDecimal reservedBefore = inventory.getReservedQuantity();
 
-        consumeFifoLayers(inventory, quantity);
+        BigDecimal cost = consumeFifoLayers(inventory, quantity);
         recalculateAverageCost(inventory);
 
         inventory.setReservedQuantity(reservedBefore.subtract(quantity));
@@ -678,9 +678,11 @@ public class InventoryService {
 
         Inventory saved = inventoryRepository.save(inventory);
 
-        stockMovementRecorder.record(inventory, quantity.negate(), quantityBefore, inventory.getQuantity(),
-                StockMovementType.OUT, "Confirmed order: released " + quantity + " reserved units",
-                reservedBefore, inventory.getReservedQuantity());
+        Stock movement = stockMovementRecorder.recordWithCost(inventory, quantity.negate(), quantityBefore,
+                inventory.getQuantity(), StockMovementType.OUT,
+                "Confirmed order: released " + quantity + " reserved units", cost);
+        movement.setReservedQuantityBefore(reservedBefore);
+        movement.setReservedQuantityAfter(inventory.getReservedQuantity());
 
         inventoryAlertService.checkAndNotify(saved);
         return inventoryMapper.toResponse(saved);
@@ -794,15 +796,14 @@ public class InventoryService {
             BigDecimal before = inv.getQuantity();
             BigDecimal after = before.add(qty);
 
-            InventoryLayer layer = new InventoryLayer(inv, qty, qty, unitCost, LocalDateTime.now());
-            applyLot(layer, inv, lots != null ? lots.get(i) : null);
-            inventoryLayerRepository.save(layer);
+            BigDecimal cost = addLayer(inv, qty, unitCost, lots != null ? lots.get(i) : null);
 
             recalculateAverageCost(inv);
 
             inv.setQuantity(after);
 
-            Stock stock = stockMovementRecorder.record(inv, qty, before, after, StockMovementType.PURCHASE, notes.get(i));
+            Stock stock = stockMovementRecorder.recordWithCost(inv, qty, before, after, StockMovementType.PURCHASE,
+                    notes.get(i), cost);
             inventoryAlertService.checkAndNotify(inv);
             results.add(stockMapper.toResponse(stock));
         }
@@ -904,8 +905,11 @@ public class InventoryService {
 
     /** Total cost of the batches consumed (see {@link #consumeLayers}). */
     private BigDecimal consumeFifoLayers(Inventory inventory, BigDecimal quantity) {
-        return consumeLayers(inventory, quantity).stream().map(com.ebee.inventory.dto.LotAllocation::cost)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return totalCost(consumeLayers(inventory, quantity));
+    }
+
+    private static BigDecimal totalCost(List<com.ebee.inventory.dto.LotAllocation> taken) {
+        return taken.stream().map(com.ebee.inventory.dto.LotAllocation::cost).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**
@@ -957,14 +961,13 @@ public class InventoryService {
         return taken;
     }
 
-    private void addLayer(Inventory inventory, BigDecimal quantity, BigDecimal unitCost) {
-        addLayer(inventory, quantity, unitCost, null);
-    }
-
-    private void addLayer(Inventory inventory, BigDecimal quantity, BigDecimal unitCost, com.ebee.inventory.dto.LotInfo lot) {
-        InventoryLayer layer = new InventoryLayer(inventory, quantity, quantity, unitCost, LocalDateTime.now());
+    /** Adds a batch and returns what it is worth. Its unit cost is kept in cents, as the column stores it. */
+    private BigDecimal addLayer(Inventory inventory, BigDecimal quantity, BigDecimal unitCost, com.ebee.inventory.dto.LotInfo lot) {
+        BigDecimal cost = unitCost.setScale(2, java.math.RoundingMode.HALF_UP);
+        InventoryLayer layer = new InventoryLayer(inventory, quantity, quantity, cost, LocalDateTime.now());
         applyLot(layer, inventory, lot);
         inventoryLayerRepository.save(layer);
+        return cost.multiply(quantity);
     }
 
     /** Copies lot details onto a new batch; products that track expiry must have an expiry date. */

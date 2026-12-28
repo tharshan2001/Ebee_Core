@@ -140,7 +140,8 @@ class InventoryServiceTest {
         assertThat(inventory.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(90));
         assertThat(layer.getRemainingQuantity()).isEqualByComparingTo(BigDecimal.valueOf(90));
         assertThat(inventory.getAverageCost()).isEqualByComparingTo(BigDecimal.TEN);
-        verify(stockMovementRecorder).record(any(), eq(BigDecimal.valueOf(-10)), eq(BigDecimal.valueOf(100)), eq(BigDecimal.valueOf(90)), eq(StockMovementType.OUT), any());
+        verify(stockMovementRecorder).recordWithCost(any(), eq(BigDecimal.valueOf(-10)), eq(BigDecimal.valueOf(100)), eq(BigDecimal.valueOf(90)), eq(StockMovementType.OUT), any(),
+                org.mockito.ArgumentMatchers.argThat(cost -> cost.compareTo(BigDecimal.valueOf(100)) == 0));
     }
 
     @Test

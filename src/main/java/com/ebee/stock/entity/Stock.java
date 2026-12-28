@@ -61,8 +61,8 @@ public class Stock {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
-    /** Cost of the units written off (expiry write-offs only; null otherwise). */
-    @Column(name = "cost_value", precision = 14, scale = 2)
+    /** Batch cost of the units moved, always positive; null on movements from before V179 (except expiry write-offs). */
+    @Column(name = "cost_value", precision = 19, scale = 5)
     private BigDecimal costValue;
 
     @CreationTimestamp

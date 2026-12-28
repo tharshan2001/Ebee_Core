@@ -21,4 +21,10 @@ public interface StockTransferRepository extends JpaRepository<StockTransfer, UU
 
     @org.springframework.data.jpa.repository.Query(value = "SELECT nextval('stock_transfer_number_seq')", nativeQuery = true)
     long nextTransferSequence();
+
+    /** Cost of goods that had left one location and not reached the other at that moment. */
+    @org.springframework.data.jpa.repository.Query("SELECT COALESCE(SUM(i.totalCost), 0) FROM StockTransferItem i JOIN i.transfer t "
+            + "WHERE t.dispatchedAt < :before AND (t.receivedAt IS NULL OR t.receivedAt >= :before) "
+            + "AND (t.cancelledAt IS NULL OR t.cancelledAt >= :before)")
+    java.math.BigDecimal valueInTransitBefore(@org.springframework.data.repository.query.Param("before") java.time.LocalDateTime before);
 }

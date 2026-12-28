@@ -30,4 +30,9 @@ public interface CustomerAdvanceTransactionRepository extends JpaRepository<Cust
     /** Total customer advance (wallet) balances before the cutoff — money we hold for customers. */
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM CustomerAdvanceTransaction t WHERE t.createdAt < :before")
     BigDecimal sumAllBefore(@Param("before") java.time.LocalDateTime before);
+
+    /** Advances set by hand rather than from an order's money. */
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM CustomerAdvanceTransaction t "
+            + "WHERE t.transactionType = com.ebee.customer.enums.AdvanceTransactionType.MANUAL_ADJUSTMENT")
+    BigDecimal sumManualAdjustments();
 }

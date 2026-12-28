@@ -10,7 +10,7 @@ import com.ebee.finance.entity.AccountTransaction.Direction;
 import com.ebee.finance.entity.AccountTransaction.Type;
 import com.ebee.finance.repository.AccountTransactionRepository;
 import com.ebee.finance.repository.PaymentAccountRepository;
-import com.ebee.inventory.repository.InventoryLayerRepository;
+import com.ebee.inventory.service.StockValuation;
 import com.ebee.tax.entity.VatEntry;
 import com.ebee.tax.repository.VatEntryRepository;
 import org.springframework.stereotype.Service;
@@ -38,7 +38,8 @@ public class FinancialStatementService {
     private final AgentLedgerRepository agentLedgerRepository;
     private final CustomerAdvanceTransactionRepository advanceRepository;
     private final VatEntryRepository vatEntryRepository;
-    private final InventoryLayerRepository inventoryLayerRepository;
+    private final StockValuation stockValuation;
+    private final EquityCheckService equityCheckService;
 
     public FinancialStatementService(PaymentAccountRepository accountRepository,
                                      AccountTransactionRepository transactionRepository,
@@ -48,7 +49,8 @@ public class FinancialStatementService {
                                      AgentLedgerRepository agentLedgerRepository,
                                      CustomerAdvanceTransactionRepository advanceRepository,
                                      VatEntryRepository vatEntryRepository,
-                                     InventoryLayerRepository inventoryLayerRepository) {
+                                     StockValuation stockValuation,
+                                     EquityCheckService equityCheckService) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.moneyAccountService = moneyAccountService;
@@ -57,7 +59,8 @@ public class FinancialStatementService {
         this.agentLedgerRepository = agentLedgerRepository;
         this.advanceRepository = advanceRepository;
         this.vatEntryRepository = vatEntryRepository;
-        this.inventoryLayerRepository = inventoryLayerRepository;
+        this.stockValuation = stockValuation;
+        this.equityCheckService = equityCheckService;
     }
 
     @Transactional(readOnly = true)
@@ -82,7 +85,7 @@ public class FinancialStatementService {
         BigDecimal advances = advanceRepository.sumAllBefore(before);
         BigDecimal vatNet = vatEntryRepository.sumTaxAsOf(VatEntry.Direction.OUTPUT, asOf)
                 .subtract(vatEntryRepository.sumTaxAsOf(VatEntry.Direction.INPUT, asOf));
-        BigDecimal stock = inventoryLayerRepository.currentStockValue().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal stock = stockValuation.valueBefore(before).setScale(2, RoundingMode.HALF_UP);
 
         BigDecimal receivables = customers[0];
         BigDecimal customerCredits = customers[1];
@@ -96,9 +99,12 @@ public class FinancialStatementService {
         BigDecimal assets = totalCash.add(receivables).add(stock).add(clawbacks).add(supplierAdvances).add(vatRefundable);
         BigDecimal liabilities = supplierPayables.add(commissionPayable).add(advances).add(customerCredits).add(vatPayable);
 
+        BigDecimal equity = assets.subtract(liabilities);
+
         return new BalanceSheet(asOf, cash, totalCash, receivables, stock, clawbacks, supplierAdvances, vatRefundable,
                 assets, supplierPayables, commissionPayable, advances, customerCredits, vatPayable, liabilities,
-                assets.subtract(liabilities), true);
+                equity, stockValuation.isEstimatedBefore(before),
+                asOf.equals(LocalDate.now()) ? equityCheckService.check(asOf, equity) : null);
     }
 
     @Transactional(readOnly = true)

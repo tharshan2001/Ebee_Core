@@ -28,12 +28,12 @@ public class StockMovementRecorder {
                 movementType, notes, null, null);
     }
 
-    /** A movement that also records what the units cost (used for expiry write-offs). */
+    /** A movement of units, with what they cost: needed for every change of quantity. */
     public Stock recordWithCost(Inventory inventory, BigDecimal quantityChange,
                                 BigDecimal quantityBefore, BigDecimal quantityAfter,
                                 StockMovementType movementType, String notes, BigDecimal costValue) {
         Stock stock = record(inventory, quantityChange, quantityBefore, quantityAfter, movementType, notes);
-        stock.setCostValue(costValue.setScale(2, java.math.RoundingMode.HALF_UP));
+        stock.setCostValue(costValue.setScale(5, java.math.RoundingMode.HALF_UP));
         return stockRepository.save(stock);
     }
 

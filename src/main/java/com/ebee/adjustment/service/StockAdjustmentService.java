@@ -68,7 +68,17 @@ public class StockAdjustmentService {
                 "SELECT COALESCE(SUM(cost_value), 0) FROM stock WHERE movement_type = 'EXPIRED' "
                         + "AND created_at >= ? AND created_at < ?",
                 BigDecimal.class, from.atStartOfDay(), to.plusDays(1).atStartOfDay());
-        return (loss == null ? BigDecimal.ZERO : loss).add(expired == null ? BigDecimal.ZERO : expired);
+        return (loss == null ? BigDecimal.ZERO : loss).add(expired == null ? BigDecimal.ZERO
+                : expired.setScale(2, RoundingMode.HALF_UP));
+    }
+
+    /** The part of the abnormal losses that insurance or a supplier made good (already off {@link #sumStockLosses}). */
+    @Transactional(readOnly = true)
+    public BigDecimal sumRecovered(LocalDate from, LocalDate to) {
+        return jdbc.queryForObject(
+                "SELECT COALESCE(SUM(LEAST(a.amount_recovered, GREATEST(" + NET_LOSS + ", 0))), 0) FROM stock_adjustments a "
+                        + "WHERE a.adjustment_type = 'ABNORMAL' AND a.adjustment_date BETWEEN ? AND ?",
+                BigDecimal.class, from, to);
     }
 
     private final JdbcTemplate jdbc;

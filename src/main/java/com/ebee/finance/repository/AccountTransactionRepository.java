@@ -50,4 +50,13 @@ public interface AccountTransactionRepository extends JpaRepository<AccountTrans
 
     /** Opening-balance rows of one account (normally zero or one). */
     List<AccountTransaction> findByAccount_IdAndType(UUID accountId, AccountTransaction.Type type);
+
+    /** Opening money and owner deposits, less owner withdrawals. */
+    @Query("SELECT COALESCE(SUM(CASE WHEN t.direction = com.ebee.finance.entity.AccountTransaction.Direction.IN "
+            + "THEN t.amount ELSE -t.amount END), 0) FROM AccountTransaction t WHERE t.txnDate <= :asOf AND t.type IN ("
+            + "com.ebee.finance.entity.AccountTransaction.Type.OPENING, "
+            + "com.ebee.finance.entity.AccountTransaction.Type.OWNER_DEPOSIT, "
+            + "com.ebee.finance.entity.AccountTransaction.Type.OWNER_WITHDRAWAL, "
+            + "com.ebee.finance.entity.AccountTransaction.Type.ADJUSTMENT)")
+    BigDecimal sumOwnerMoney(@Param("asOf") LocalDate asOf);
 }

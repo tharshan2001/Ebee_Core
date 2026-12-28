@@ -9,7 +9,7 @@ import com.ebee.finance.entity.AccountTransaction.Type;
 import com.ebee.finance.entity.PaymentAccount;
 import com.ebee.finance.repository.AccountTransactionRepository;
 import com.ebee.finance.repository.PaymentAccountRepository;
-import com.ebee.inventory.repository.InventoryLayerRepository;
+import com.ebee.inventory.service.StockValuation;
 import com.ebee.tax.entity.VatEntry;
 import com.ebee.tax.repository.VatEntryRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +38,8 @@ class FinancialStatementServiceTest {
     private final AgentLedgerRepository agentLedger = mock(AgentLedgerRepository.class);
     private final CustomerAdvanceTransactionRepository advances = mock(CustomerAdvanceTransactionRepository.class);
     private final VatEntryRepository vat = mock(VatEntryRepository.class);
-    private final InventoryLayerRepository layers = mock(InventoryLayerRepository.class);
+    private final StockValuation stock = mock(StockValuation.class);
+    private final EquityCheckService equityCheck = mock(EquityCheckService.class);
     private FinancialStatementService service;
     private PaymentAccount cash;
     private PaymentAccount bank;
@@ -54,7 +55,7 @@ class FinancialStatementServiceTest {
     @BeforeEach
     void setUp() {
         service = new FinancialStatementService(accountRepo, txnRepo, money, customerLedger, supplierLedger,
-                agentLedger, advances, vat, layers);
+                agentLedger, advances, vat, stock, equityCheck);
         cash = new PaymentAccount("Cash", PaymentAccount.Type.CASH, null, null);
         bank = new PaymentAccount("Bank", PaymentAccount.Type.BANK, null, null);
         ReflectionTestUtils.setField(cash, "id", UUID.randomUUID());
@@ -75,7 +76,7 @@ class FinancialStatementServiceTest {
         when(advances.sumAllBefore(any())).thenReturn(bd("3000"));
         when(vat.sumTaxAsOf(eq(VatEntry.Direction.OUTPUT), eq(asOf))).thenReturn(bd("9000"));
         when(vat.sumTaxAsOf(eq(VatEntry.Direction.INPUT), eq(asOf))).thenReturn(bd("5400"));
-        when(layers.currentStockValue()).thenReturn(bd("50000.4"));
+        when(stock.valueBefore(asOf.plusDays(1).atStartOfDay())).thenReturn(bd("50000.4"));
 
         var bs = service.balanceSheet(asOf);
 

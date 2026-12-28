@@ -39,4 +39,9 @@ public interface SupplierLedgerRepository extends JpaRepository<SupplierLedger, 
     java.util.List<Object[]> balancesBefore(@Param("before") java.time.LocalDateTime before);
 
     boolean existsBySupplierId(java.util.UUID supplierId);
+
+    /** Opening balances and manual corrections of what we owe suppliers. */
+    @Query("SELECT COALESCE(SUM(l.credit) - SUM(l.debit), 0) FROM SupplierLedger l "
+            + "WHERE l.transactionType = 'ADJUSTMENT' OR l.reference = 'OPENING_BALANCE'")
+    java.math.BigDecimal sumOpeningAndManual();
 }

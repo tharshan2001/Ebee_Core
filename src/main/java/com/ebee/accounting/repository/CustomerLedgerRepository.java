@@ -56,4 +56,9 @@ public interface CustomerLedgerRepository extends JpaRepository<CustomerLedger, 
     List<Object[]> balancesBefore(@Param("before") LocalDateTime before);
 
     boolean existsByCustomerId(UUID customerId);
+
+    /** Opening balances and manual corrections (a bill discount taken back is not one: it is in the expenses). */
+    @Query("SELECT COALESCE(SUM(l.debit) - SUM(l.credit), 0) FROM CustomerLedger l "
+            + "WHERE l.transactionType = 'ADJUSTMENT' AND (l.orderId IS NULL OR l.credit > 0)")
+    BigDecimal sumManualAdjustments();
 }

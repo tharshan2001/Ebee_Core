@@ -31,7 +31,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     @Query("SELECT t FROM Trip t WHERE (:status IS NULL OR t.status = :status) " +
             "AND (:driverId IS NULL OR t.driver.id = :driverId) " +
             "AND t.startDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) " +
-            "AND t.endDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date))")
+            "AND t.endDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date)) " +
+            "ORDER BY t.startDate, t.createdAt, t.id")
     List<Trip> search(@Param("status") TripStatus status,
                       @Param("driverId") UUID driverId,
                       @Param("dateFrom") LocalDate dateFrom,

@@ -57,6 +57,11 @@ public final class SortableFields {
             "createdAt", "updatedAt", "name", "itemCode", "sellingPrice"
     );
 
+    public static final Set<String> PURCHASE_ORDER = Set.of(
+            "createdAt", "updatedAt", "poNumber", "status", "totalAmount",
+            "paymentStatus", "paidAmount", "outstandingBalance", "receivedAt", "paidAt"
+    );
+
     /**
      * Parse a {@code sort} query parameter (e.g. {@code "createdAt,desc"})
      * and validate the field against the allow-list. Returns a normalised
@@ -85,7 +90,24 @@ public final class SortableFields {
         return validate(sort, allowList(allowedFor));
     }
 
-    public enum AllowedFor { ORDER, PRODUCT, CUSTOMER, AGENT, COMMISSION, DRIVER_DELIVERY, TRIP, COMBO }
+    /**
+     * Validate a bare field name (no {@code ,dir} suffix) against an allow-list,
+     * for callers that take {@code sortBy} and {@code sortDir} as separate params.
+     * Returns the field unchanged, falls back to {@code "createdAt"} when blank,
+     * and throws {@link IllegalArgumentException} for a field not in the allow-list.
+     */
+    public static String validateField(String field, Set<String> allowed) {
+        if (field == null || field.isBlank()) {
+            return "createdAt";
+        }
+        if (!allowed.contains(field)) {
+            throw new IllegalArgumentException(
+                    "Invalid sort field '" + field + "'. Allowed: " + allowed);
+        }
+        return field;
+    }
+
+    public enum AllowedFor { ORDER, PRODUCT, CUSTOMER, AGENT, COMMISSION, DRIVER_DELIVERY, TRIP, COMBO, PURCHASE_ORDER }
 
     public static Set<String> allowList(AllowedFor which) {
         return switch (which) {
@@ -97,6 +119,7 @@ public final class SortableFields {
             case DRIVER_DELIVERY -> DRIVER_DELIVERY;
             case TRIP -> TRIP;
             case COMBO -> COMBO;
+            case PURCHASE_ORDER -> PURCHASE_ORDER;
         };
     }
 }

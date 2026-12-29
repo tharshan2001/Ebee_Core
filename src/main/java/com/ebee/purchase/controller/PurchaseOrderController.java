@@ -4,6 +4,7 @@ import com.ebee.common.repeat.BookOnce;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
 import com.ebee.common.security.SecurityService;
+import com.ebee.common.util.SortableFields;
 import com.ebee.purchase.dto.PurchaseOrderRequest;
 import com.ebee.purchase.dto.PurchaseOrderResponse;
 import com.ebee.purchase.dto.PurchaseOrderStatusRequest;
@@ -71,7 +72,8 @@ public class PurchaseOrderController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
-        Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        String sortField = SortableFields.validateField(sortBy, SortableFields.PURCHASE_ORDER);
+        Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortField).ascending() : Sort.by(sortField).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
         Page<PurchaseOrderResponse> orders = purchaseOrderService.listOrders(search, pageable);
         return ResponseEntity.ok(ApiResponse.success("Purchase orders retrieved successfully", PageResponse.from(orders)));

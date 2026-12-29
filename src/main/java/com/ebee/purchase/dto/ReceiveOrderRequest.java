@@ -20,7 +20,7 @@ public record ReceiveOrderRequest(
      */
     public record ItemReceipt(
             @NotNull UUID itemId,
-            @DecimalMin("0.001") @Digits(integer = 11, fraction = 3) BigDecimal receivedQuantity,
+            @NotNull @DecimalMin("0.001") @Digits(integer = 11, fraction = 3) BigDecimal receivedQuantity,
             String lotNumber,
             java.time.LocalDate expiryDate,
             java.time.LocalDate manufacturedDate,

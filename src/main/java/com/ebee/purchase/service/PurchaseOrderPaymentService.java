@@ -54,6 +54,9 @@ public class PurchaseOrderPaymentService {
         if (paidAmount != null && paidAmount.signum() < 0) {
             throw new IllegalArgumentException("Paid amount must not be negative");
         }
+        if (paidAmount != null && paidAmount.compareTo(totalAmount) > 0) {
+            throw new IllegalArgumentException("Paid amount " + paidAmount + " is more than the order total " + totalAmount);
+        }
         if (paymentMethod == PurchasePaymentMethod.CREDIT && paidMethod == null
                 && paidAmount != null && paidAmount.signum() > 0) {
             throw new IllegalArgumentException("Say how the money was paid: cash, bank transfer or card");

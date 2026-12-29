@@ -225,6 +225,12 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         Supplier supplier = supplierRepository.findById(request.supplierId())
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier", "id", request.supplierId()));
 
+        if (order.getPaidAmount() != null && order.getPaidAmount().signum() > 0
+                && !supplier.getId().equals(order.getSupplier().getId())) {
+            throw new IllegalArgumentException(order.getPaidAmount() + " is already paid to " + order.getSupplier().getName()
+                    + " on this order. Cancel it and make a new order for " + supplier.getName());
+        }
+
         List<UUID> productIds = request.items().stream()
                 .map(PurchaseOrderItemRequest::productId)
                 .toList();
@@ -298,7 +304,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     public Page<PurchaseOrderResponse> listOrders(String search, Pageable pageable) {
         Page<PurchaseOrder> orders;
         if (search != null && !search.isBlank()) {
-            orders = purchaseOrderRepository.findByPoNumberStartingWith(search, pageable);
+            orders = purchaseOrderRepository.search(search.trim(), pageable);
         } else {
             orders = purchaseOrderRepository.findAllWithDetails(pageable);
         }
@@ -347,7 +353,6 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         Map<UUID, BigDecimal> approvedCosts = new java.util.HashMap<>();
         BigDecimal receivedTotal = BigDecimal.ZERO;
         BigDecimal receivedTax = BigDecimal.ZERO;
-        boolean allFullyReceived = true;
 
         for (ReceiveOrderRequest.ItemReceipt receipt : request.items()) {
             PurchaseOrderItem item = itemMap.get(receipt.itemId());
@@ -356,8 +361,8 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             }
 
             BigDecimal alreadyReceived = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : BigDecimal.ZERO;
-            BigDecimal alreadyReturned = item.getReturnedQuantity() != null ? item.getReturnedQuantity() : BigDecimal.ZERO;
-            BigDecimal availableToReceive = item.getQuantity().subtract(alreadyReceived).subtract(alreadyReturned);
+            // What was sent back did arrive, so it doesn't lower what the supplier can still deliver.
+            BigDecimal availableToReceive = stillToCome(item);
 
             if (receipt.receivedQuantity().compareTo(availableToReceive) > 0) {
                 throw new IllegalArgumentException(
@@ -382,10 +387,6 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             receivedTax = receivedTax.add(money(receiptTax));
             // Owed to the supplier = net cost + input VAT.
             receivedTotal = receivedTotal.add(money(uc.multiply(receipt.receivedQuantity()))).add(money(receiptTax));
-
-            if (newReceived.compareTo(item.getQuantity()) < 0) {
-                allFullyReceived = false;
-            }
         }
 
         recordStockReceipt(poLocationId(order), productIds, quantities, unitCosts, lots, notes, approvedCosts);
@@ -407,7 +408,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 order.getSupplier(), receivedTotal, order.getId(), order.getPoNumber(),
                 "PO " + order.getPoNumber() + (firstReceipt ? " - Stock received" : " - Additional stock received"));
 
-        order.setStatus(allFullyReceived ? PurchaseOrderStatus.RECEIVED : PurchaseOrderStatus.PARTIALLY_RECEIVED);
+        // Every line counts, also the ones left out of this receipt.
+        boolean allArrived = order.getItems().stream().allMatch(i -> stillToCome(i).signum() <= 0);
+        order.setStatus(allArrived ? PurchaseOrderStatus.RECEIVED : PurchaseOrderStatus.PARTIALLY_RECEIVED);
 
         PurchaseOrder saved = purchaseOrderRepository.save(order);
         return purchaseOrderMapper.toFullResponse(saved);
@@ -415,7 +418,8 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
     /**
      * The supplier won't deliver the rest: keep what arrived, stop expecting the remainder.
-     * The PO total becomes the value actually received; the supplier is only owed for that.
+     * The PO total becomes the value actually received; the supplier is only owed for that. Money paid
+     * beyond it stays on the order as a refund the supplier owes us (see recordRefund).
      */
     @Override
     public PurchaseOrderResponse closeShort(UUID id, String reason) {
@@ -434,22 +438,16 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             receivedTax = receivedTax.add(money(tax));
             receivedTotal = receivedTotal.add(money(unit.multiply(received))).add(money(tax));
         }
-        BigDecimal keptTotal = receivedTotal.subtract(order.getReturnedAmount());
-        if (order.getPaidAmount().compareTo(keptTotal) > 0) {
-            throw new IllegalArgumentException("Paid " + order.getPaidAmount() + " is more than the "
-                    + keptTotal + " kept; record the supplier refund before closing short");
-        }
         order.setTotalAmount(receivedTotal);
         order.setTaxTotal(receivedTax);
         // We only owe for what arrived (the balance still reflected the original total).
-        order.setOutstandingBalance(keptTotal.subtract(order.getPaidAmount()));
-        if (order.getOutstandingBalance().signum() == 0) {
-            order.setPaymentStatus(PurchasePaymentStatus.PAID);
-            if (order.getPaidAt() == null) {
-                order.setPaidAt(LocalDateTime.now());
-            }
+        purchaseOrderPaymentService.refreshPaymentState(order);
+        if (order.getItems().stream().allMatch(PurchaseOrderServiceImpl::isFullyReturned)) {
+            order.setStatus(PurchaseOrderStatus.RETURNED);
+            order.setReturnedAt(LocalDateTime.now());
+        } else {
+            order.setStatus(PurchaseOrderStatus.RECEIVED);
         }
-        order.setStatus(PurchaseOrderStatus.RECEIVED);
         String note = "Closed short" + (reason != null && !reason.isBlank() ? ": " + reason.trim() : "");
         order.setNotes(order.getNotes() == null || order.getNotes().isBlank() ? note : order.getNotes() + "\n" + note);
         return purchaseOrderMapper.toFullResponse(purchaseOrderRepository.save(order));
@@ -531,7 +529,10 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             order.setPaymentStatus(PurchasePaymentStatus.PAID);
         }
 
-        if (allFullyReturned) {
+        // A part-received order stays open: the rest can still come, or it can be closed short.
+        boolean moreToCome = status == PurchaseOrderStatus.PARTIALLY_RECEIVED
+                && order.getItems().stream().anyMatch(i -> stillToCome(i).signum() > 0);
+        if (allFullyReturned && !moreToCome) {
             order.setStatus(PurchaseOrderStatus.RETURNED);
             order.setReturnedAt(LocalDateTime.now());
         }
@@ -605,6 +606,11 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         String prefix = PO_PREFIX + "-" + datePart + "-";
         long count = purchaseOrderRepository.countByPoNumberStartingWith(prefix);
         return String.format("%s%03d", prefix, count + 1);
+    }
+
+    /** What the supplier has not delivered yet. */
+    private static BigDecimal stillToCome(PurchaseOrderItem item) {
+        return item.getQuantity().subtract(item.getReceivedQuantity() != null ? item.getReceivedQuantity() : BigDecimal.ZERO);
     }
 
     /** A line counts as fully returned when everything received has gone back (a line never received has nothing to return). */

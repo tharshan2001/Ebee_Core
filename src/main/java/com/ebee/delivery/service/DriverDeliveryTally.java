@@ -16,7 +16,7 @@ public class DriverDeliveryTally {
 
     public record Row(UUID driverUserId, String name, long total, long success, long failed) {
         public double successRate() {
-            return total > 0 ? Math.round((double) success / total * 10000) / 100.0 : 0.0;
+            return DriverDeliveryTally.successRate(success, failed);
         }
     }
 
@@ -40,6 +40,12 @@ public class DriverDeliveryTally {
                             held.success(), failed));
         }
         return List.copyOf(rows.values());
+    }
+
+    /** Delivered out of what is finished. A parcel still out has neither succeeded nor failed. */
+    public static double successRate(long success, long failed) {
+        long finished = success + failed;
+        return finished > 0 ? Math.round((double) success / finished * 10000) / 100.0 : 0.0;
     }
 
     private static long number(Object value) {

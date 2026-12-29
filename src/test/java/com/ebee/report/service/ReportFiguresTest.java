@@ -42,6 +42,8 @@ class ReportFiguresTest extends RealDatabaseTest {
     @Autowired private SalesReportService sales;
     @Autowired private OrderReportService orderReports;
     @Autowired private OrderItemRepository orderItems;
+    @Autowired private ProductReportService products;
+    @Autowired private InventoryReportService stockReports;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManager entityManager;
 
@@ -126,5 +128,46 @@ class ReportFiguresTest extends RealDatabaseTest {
             assertThat(week.getTotalOrders()).isEqualTo(2);
             assertThat(week.getTotalRevenue()).isEqualByComparingTo("4000.00");
         });
+    }
+
+    @Test
+    void categorySalesCountOnlySalesOfThePeriod() {
+        soldOn("1999-01-15");
+        soldOn("1999-02-10");
+        OrderResponse cancelled = soldOn("1999-01-20");
+        jdbc.update("UPDATE orders SET status = 'CANCELLED' WHERE id = ?", cancelled.getId());
+
+        assertThat(products.getByCategory(JANUARY)).filteredOn(c -> "Test".equals(c.getCategory()))
+                .singleElement().satisfies(c -> {
+                    assertThat(c.getQuantitySold()).isEqualByComparingTo("2");
+                    assertThat(c.getRevenue()).isEqualByComparingTo("2000.00");
+                });
+    }
+
+    @Test
+    void lowStockIsWhatIsLeftToSell_andSaysSinceWhen() {
+        long lowBefore = stockReports.getSummary().getLowStockCount();
+        // Eight are free, once two are promised to an order.
+        jdbc.update("UPDATE inventory SET reorder_level = 8 WHERE product_id = ?", oil.getId());
+        entityManager.clear();
+        assertThat(lowRow()).isEmpty();
+
+        soldOn("1999-01-15");
+        entityManager.flush();
+        jdbc.update("UPDATE stock SET created_at = CAST('1999-01-10 09:00:00' AS timestamp) WHERE quantity_after > 8 "
+                + "AND COALESCE(reserved_quantity_after, 0) = 0 AND inventory_id IN (SELECT id FROM inventory WHERE product_id = ?)", oil.getId());
+        jdbc.update("UPDATE stock SET created_at = CAST('1999-01-15 10:00:00' AS timestamp) WHERE created_at > '2000-01-01' "
+                + "AND inventory_id IN (SELECT id FROM inventory WHERE product_id = ?)", oil.getId());
+        entityManager.clear();
+
+        assertThat(lowRow()).singleElement().satisfies(row -> {
+            assertThat(row.getCurrentStock()).isEqualByComparingTo("8");
+            assertThat(row.getLowSince()).isEqualTo(java.time.LocalDateTime.of(1999, 1, 15, 10, 0));
+        });
+        assertThat(stockReports.getSummary().getLowStockCount()).isEqualTo(lowBefore + 1);
+    }
+
+    private List<com.ebee.report.dto.LowStockReport> lowRow() {
+        return stockReports.getLowStock().stream().filter(r -> oil.getId().equals(r.getProductId())).toList();
     }
 }

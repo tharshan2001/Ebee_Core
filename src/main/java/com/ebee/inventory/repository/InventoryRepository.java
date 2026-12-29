@@ -40,7 +40,7 @@ public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
 
     List<Inventory> findByProductIdInAndLocationId(Collection<UUID> productIds, UUID locationId);
 
-    @Query("SELECT i FROM Inventory i LEFT JOIN FETCH i.product WHERE i.quantity - i.reservedQuantity <= i.reorderLevel AND i.reorderLevel IS NOT NULL")
+    @Query("SELECT i FROM Inventory i LEFT JOIN FETCH i.product LEFT JOIN FETCH i.location WHERE i.quantity - i.reservedQuantity <= i.reorderLevel AND i.reorderLevel IS NOT NULL")
     List<Inventory> findLowStockInventories();
 
     @Query("SELECT i FROM Inventory i LEFT JOIN FETCH i.product WHERE i.reorderLevel IS NOT NULL AND i.quantity - i.reservedQuantity <= i.reorderLevel")

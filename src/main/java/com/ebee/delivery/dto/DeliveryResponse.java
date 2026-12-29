@@ -36,6 +36,8 @@ public class DeliveryResponse {
     private String driverNotes;
     private LocalDateTime deliveredAt;
     private String deliveryFailureReason;
+    /** When the latest attempt failed; set only while the delivery is failed. */
+    private LocalDateTime failedAt;
     @PrivateFile("deliveries/")
     private String deliveryPhotoUrl;
     @PrivateFile("deliveries/")

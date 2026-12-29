@@ -89,6 +89,7 @@ public class FinancialReportService {
                 .processingAmount(processing)
                 .approvedCount(approvedCount)
                 .processingCount(processingCount)
+                .processingAgents(commissionRepository.countAgentsByStatus(CommissionStatus.PROCESSING))
                 .build();
     }
 

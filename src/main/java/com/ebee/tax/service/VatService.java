@@ -55,10 +55,23 @@ public class VatService {
 
         BigDecimal outputTax = sales[1].add(creditNotes[1]);
         BigDecimal inputTax = purchases[1].add(purchaseReturns[1]);
-        BigDecimal paid = byType.getOrDefault(SourceType.REMITTANCE, zero)[1].negate();
+        BigDecimal payable = outputTax.subtract(inputTax);
+        BigDecimal broughtForward = stillDue(from.minusDays(1));
+        BigDecimal due = stillDue(to);
         return new VatReport(from, to,
                 sales[0], sales[1], creditNotes[0], creditNotes[1], outputTax,
                 purchases[0], purchases[1], purchaseReturns[0], purchaseReturns[1], inputTax,
-                outputTax.subtract(inputTax), paid, outputTax.subtract(inputTax).subtract(paid));
+                payable, broughtForward, broughtForward.add(payable).subtract(due), due);
+    }
+
+    /**
+     * VAT up to {@code asOf} that is not settled by the payments made until today (negative = refundable).
+     * Payments made later than {@code asOf} settle what is open; they never turn it into a credit.
+     */
+    private BigDecimal stillDue(LocalDate asOf) {
+        BigDecimal paidByThen = vatEntryRepository.sumPaid(asOf);
+        BigDecimal open = vatEntryRepository.sumOwed(asOf).subtract(paidByThen);
+        BigDecimal paidLater = vatEntryRepository.sumPaid(LocalDate.now()).subtract(paidByThen).max(BigDecimal.ZERO);
+        return open.signum() <= 0 ? open : open.subtract(paidLater).max(BigDecimal.ZERO);
     }
 }

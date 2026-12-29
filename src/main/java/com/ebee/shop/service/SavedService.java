@@ -29,13 +29,16 @@ public class SavedService {
     private final SavedAddressRepository addresses;
     private final ProductRepository products;
     private final ProductImageRepository images;
+    private final com.ebee.tax.service.TaxService taxes;
 
     public SavedService(SavedProductRepository saved, SavedAddressRepository addresses,
-                        ProductRepository products, ProductImageRepository images) {
+                        ProductRepository products, ProductImageRepository images,
+                        com.ebee.tax.service.TaxService taxes) {
         this.saved = saved;
         this.addresses = addresses;
         this.products = products;
         this.images = images;
+        this.taxes = taxes;
     }
 
     @Transactional(readOnly = true)
@@ -50,9 +53,10 @@ public class SavedService {
         Map<UUID, String> firstImage = images
                 .findByProductIdsWithProductOrderBySortOrder(list.stream().map(Product::getId).toList()).stream()
                 .collect(Collectors.toMap(i -> i.getProduct().getId(), i -> i.getImageUrl(), (first, later) -> first));
+        var prices = taxes.shopPrices(list.stream().map(Product::getTaxRateId).toList());
         return list.stream()
-                .map(p -> new ShopExtras.Saved(p.getId(), p.getItemCode(), p.getName(), p.getPrice(),
-                        p.getEffectivePrice(), firstImage.get(p.getId())))
+                .map(p -> new ShopExtras.Saved(p.getId(), p.getItemCode(), p.getName(),
+                        prices.of(p.getPrice(), p.getTaxRateId()), prices.of(p.getEffectivePrice(), p.getTaxRateId()), firstImage.get(p.getId())))
                 .toList();
     }
 

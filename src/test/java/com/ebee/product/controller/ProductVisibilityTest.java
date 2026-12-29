@@ -41,6 +41,7 @@ class ProductVisibilityTest {
 
     @Autowired private MockMvc mockMvc;
 
+    @MockBean private com.ebee.tax.service.TaxService taxes;
     @MockBean private ProductService productService;
 
     @MockBean private com.ebee.product.service.ProductImageOptimizer productImageOptimizer;
@@ -54,6 +55,8 @@ class ProductVisibilityTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.when(taxes.shopPrices(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new com.ebee.tax.service.TaxService.ShopPrices(java.util.Map.of()));
         when(rateLimitingService.isIpAllowed(anyString())).thenReturn(true);
         when(rateLimitingService.isReadAllowed(anyString())).thenReturn(true);
         when(ipWhitelistService.isAllowed(any(), anyString())).thenReturn(true);

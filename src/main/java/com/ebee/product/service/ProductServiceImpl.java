@@ -5,6 +5,7 @@ import com.ebee.brand.service.BrandService;
 import com.ebee.category.service.CategoryService;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.service.PrintTemplateService;
+import com.ebee.product.dto.ProductListFilter;
 import com.ebee.product.dto.LabelData;
 import com.ebee.common.port.StoragePort;
 import com.ebee.inventory.mapper.InventoryMapper;
@@ -180,26 +181,19 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public Page<ProductResponse> getAllProductsPaginated(Pageable pageable, String category, String stock) {
-        if (!securityService.isAdmin()) {
-            return getActiveProductsPaginated(pageable, category, stock);
-        }
-        Page<UUID> idPage;
-        if (category != null && !category.isBlank()) {
-            idPage = productRepository.findProductIdsByCategory(category, pageable);
-        } else {
-            idPage = productRepository.findProductIds(pageable);
-        }
-        return toProductResponsePage(idPage, pageable);
+        return listProducts(new ProductListFilter(null, category, stock, null), null, pageable);
     }
 
     @Override
-    public Page<ProductResponse> getActiveProductsPaginated(Pageable pageable, String category, String stock) {
-        Page<UUID> idPage;
-        if (category != null && !category.isBlank()) {
-            idPage = productRepository.findActiveProductIdsByCategory(category, pageable);
-        } else {
-            idPage = productRepository.findActiveProductIds(pageable);
-        }
+    public Page<ProductResponse> listProducts(ProductListFilter filter, String stockSort, Pageable pageable) {
+        // Products taken off sale are for admins only.
+        String active = securityService.isAdmin() ? filter.active() : "true";
+        // Visitors are not shown stock levels, so they cannot filter or sort by them either.
+        var caller = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean signedIn = caller != null && caller.isAuthenticated()
+                && !(caller instanceof org.springframework.security.authentication.AnonymousAuthenticationToken);
+        Page<UUID> idPage = productRepository.findListedProductIds(filter.search(), filter.category(), active,
+                signedIn ? filter.stock() : "", signedIn && stockSort != null ? stockSort : "", pageable);
         return toProductResponsePage(idPage, pageable);
     }
 
@@ -213,19 +207,9 @@ public class ProductServiceImpl implements ProductService {
         // The admin product list's summary cards read these counts; the catalog reads the price range above.
         stats.put("total", productRepository.count());
         stats.put("active", productRepository.countByIsActiveTrue());
-        stats.put("lowStock", productRepository.countLowStockProducts());
+        stats.put("lowStock", productRepository.countListedProducts("", "", "", "low"));
+        stats.put("outOfStock", productRepository.countListedProducts("", "", "", "out"));
         return stats;
-    }
-
-    @Override
-    public Page<ProductResponse> searchProducts(String search, Pageable pageable, String category, String stock) {
-        Page<UUID> idPage;
-        if (category != null && !category.isBlank()) {
-            idPage = productRepository.findProductIdsBySearchTermAndCategory(search, category, pageable);
-        } else {
-            idPage = productRepository.findProductIdsBySearchTerm(search, pageable);
-        }
-        return toProductResponsePage(idPage, pageable);
     }
 
     @Override
@@ -257,7 +241,8 @@ public class ProductServiceImpl implements ProductService {
 
     private Page<ProductResponse> toProductResponsePage(Page<UUID> idPage, Pageable pageable) {
         if (!idPage.hasContent()) {
-            return Page.empty();
+            // Keep the total: a page past the end is not an empty list.
+            return new PageImpl<>(List.of(), pageable, idPage.getTotalElements());
         }
         List<Product> products = productRepository.findProductsWithRelationsByIds(Set.copyOf(idPage.getContent()));
         Map<UUID, Product> productMap = products.stream()

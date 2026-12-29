@@ -58,7 +58,7 @@ class ProductVisibilityTest {
         when(rateLimitingService.isReadAllowed(anyString())).thenReturn(true);
         when(ipWhitelistService.isAllowed(any(), anyString())).thenReturn(true);
         when(productService.getProductById(id)).thenAnswer(call -> product());
-        when(productService.getAllProductsPaginated(any(), any(), any()))
+        when(productService.listProducts(any(), any(), any()))
                 .thenAnswer(call -> new PageImpl<>(List.of(product())));
         when(productService.searchProductsAdvanced(any(), any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt()))
                 .thenAnswer(call -> new ProductSearchResponse(List.of(product()), false, 1, 1));
@@ -135,6 +135,7 @@ class ProductVisibilityTest {
         m.put("total", 250);
         m.put("active", 240);
         m.put("lowStock", 12);
+        m.put("outOfStock", 3);
         return m;
     }
 
@@ -145,6 +146,7 @@ class ProductVisibilityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.maxPrice").value(9000))
                 .andExpect(jsonPath("$.data.lowStock").doesNotExist())
+                .andExpect(jsonPath("$.data.outOfStock").doesNotExist())
                 .andExpect(jsonPath("$.data.total").doesNotExist())
                 .andExpect(jsonPath("$.data.active").doesNotExist());
     }

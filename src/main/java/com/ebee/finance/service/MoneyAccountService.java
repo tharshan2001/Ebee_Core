@@ -117,9 +117,10 @@ public class MoneyAccountService {
     }
 
     /**
-     * Refunds a customer from the account(s) their money for this order came into, newest receipt
-     * first. Whatever no receipt covers (paid from an advance, or before receipts were recorded, or
-     * into an account since closed or already banked) goes out as {@link #recordPayout} would.
+     * Refunds a customer from the account(s) their money for this order is in now, newest receipt
+     * first: a banked cheque from the bank it went to, however the order was sold. Whatever no receipt
+     * covers (paid from an advance, or before receipts were recorded, or into an account since closed)
+     * goes out as {@link #recordPayout} would.
      *
      * @param paidBy how the money is handed back, when the office chose: CASH leaves a cash account and
      *               BANK_TRANSFER a bank account, whatever the customer paid with. Null = as it came in.
@@ -131,8 +132,9 @@ public class MoneyAccountService {
         Map<UUID, BigDecimal> held = new java.util.LinkedHashMap<>();
         Map<UUID, PaymentAccount> received = new java.util.HashMap<>();
         for (AccountTransaction receipt : transactionRepository.receiptsForOrder(orderId)) {
-            held.merge(receipt.getAccount().getId(), receipt.getAmount(), BigDecimal::add);
-            received.put(receipt.getAccount().getId(), receipt.getAccount());
+            PaymentAccount now = whereNow(receipt, receipt.getAmount());
+            held.merge(now.getId(), receipt.getAmount(), BigDecimal::add);
+            received.put(now.getId(), now);
         }
         for (AccountTransaction refunded : transactionRepository
                 .findByReferenceTypeAndReferenceIdAndDirection("ORDER", orderId, Direction.OUT)) {
@@ -140,13 +142,17 @@ public class MoneyAccountService {
         }
 
         BigDecimal remaining = amount;
+        boolean chequeGone = false;
         for (Map.Entry<UUID, BigDecimal> entry : held.entrySet()) {
             PaymentAccount account = received.get(entry.getKey());
             BigDecimal part = remaining.min(entry.getValue());
+            if (part.signum() <= 0 || !account.isActive() || (only != null && account.getType() != only)) {
+                continue;
+            }
             // Cheques are banked in bulk: only hand one back while the account still holds enough.
-            if (part.signum() <= 0 || !account.isActive() || (only != null && account.getType() != only)
-                    || (account.getType() == PaymentAccount.Type.CHEQUES_IN_HAND
-                        && balance(account.getId(), LocalDate.now()).compareTo(part) < 0)) {
+            if (account.getType() == PaymentAccount.Type.CHEQUES_IN_HAND
+                    && balance(account.getId(), LocalDate.now()).compareTo(part) < 0) {
+                chequeGone = true;
                 continue;
             }
             recordMovement(Direction.OUT, part, null, account.getId(), Type.CUSTOMER_REFUND, "ORDER", orderId, description);
@@ -155,13 +161,30 @@ public class MoneyAccountService {
         if (remaining.signum() > 0) {
             String purpose = paidBy != null ? paidBy : fallbackPurpose;
             PaymentAccount usual = defaultAccount(purpose);
-            if (usual != null && usual.getType() == PaymentAccount.Type.CHEQUES_IN_HAND
-                    && balance(usual.getId(), LocalDate.now()).compareTo(remaining) < 0) {
+            if (chequeGone || (usual != null && usual.getType() == PaymentAccount.Type.CHEQUES_IN_HAND
+                    && balance(usual.getId(), LocalDate.now()).compareTo(remaining) < 0)) {
                 // The cheque is in the bank already, so its money comes back from there.
                 purpose = "BANK_TRANSFER";
             }
             recordPayout(remaining, purpose, null, Type.CUSTOMER_REFUND, "ORDER", orderId, description);
         }
+    }
+
+    /**
+     * Cheques are banked together, so no deposit names its cheques: this one went with the first deposit
+     * since it was received that is big enough to hold it. With none, it is still in hand.
+     */
+    @Transactional(readOnly = true)
+    public PaymentAccount whereNow(AccountTransaction receipt, BigDecimal amount) {
+        PaymentAccount account = receipt.getAccount();
+        if (account.getType() != PaymentAccount.Type.CHEQUES_IN_HAND) {
+            return account;
+        }
+        return transactionRepository.depositsSince(account.getId(), receipt.getCreatedAt()).stream()
+                .filter(d -> d.getAmount().compareTo(amount) >= 0).findFirst()
+                .flatMap(d -> transactionRepository.findByTransferGroupAndDirection(
+                        d.getTransferGroup(), Direction.IN).stream().findFirst())
+                .map(AccountTransaction::getAccount).orElse(account);
     }
 
     private static IllegalStateException noAccountFor(String purpose) {

@@ -91,6 +91,10 @@ class EveryRupeeReachesAnAccountTest extends RealDatabaseTest {
     }
 
     private OrderResponse paidOrder(PaymentMethod method) {
+        return order(method, new BigDecimal("1000.00"));
+    }
+
+    private OrderResponse order(PaymentMethod method, BigDecimal paid) {
         OrderItemRequest item = new OrderItemRequest();
         item.setProductItemCode(honey.getItemCode());
         item.setQuantity(BigDecimal.ONE);
@@ -98,7 +102,7 @@ class EveryRupeeReachesAnAccountTest extends RealDatabaseTest {
         request.setAgentCode(agentCode);
         request.setCustomerPhoneNumber(customer.getPhoneNumber());
         request.setPaymentMethod(method);
-        request.setPaidAmount(new BigDecimal("1000.00"));
+        request.setPaidAmount(paid);
         request.setChequeNumber("000123");
         request.setProofFileUrl("https://example.test/slip.jpg");
         request.setItems(List.of(item));
@@ -143,6 +147,48 @@ class EveryRupeeReachesAnAccountTest extends RealDatabaseTest {
         orders.cancelOrder(order.getId(), new OrderSettlementRequest(RefundChoice.REFUND, "Changed mind"));
 
         assertHeld(cheques, "0");
+        assertHeld(bank, "0");
+    }
+
+    @Test
+    void aCreditOrderPaidByCheque_isRefundedFromTheBankTheChequeWentTo() {
+        UUID otherBank = account("Other bank", PaymentAccount.Type.BANK);
+        OrderResponse order = order(PaymentMethod.CREDIT, null);
+        orders.recordPayment(order.getId(), new RecordPaymentRequest(new BigDecimal("1000.00"), PaymentMethod.CHEQUE, "000456", null));
+        accounts.depositCheques(cheques, otherBank, new BigDecimal("1000.00"), null, null);
+
+        orders.cancelOrder(order.getId(), new OrderSettlementRequest(RefundChoice.REFUND, "Changed mind"));
+
+        assertHeld(otherBank, "0");
+        assertHeld(cash, "0");
+        assertHeld(cheques, "0");
+    }
+
+    @Test
+    void aChequePartlyRefundedBeforeItWasBanked_isRefundedFromTheBank() {
+        OrderResponse order = order(PaymentMethod.CREDIT, null);
+        orders.recordPayment(order.getId(), new RecordPaymentRequest(new BigDecimal("1000.00"), PaymentMethod.CHEQUE, "000457", null));
+        accounts.recordCustomerRefund(order.getId(), new BigDecimal("100.00"), "CREDIT", null, "Part back");
+        accounts.depositCheques(cheques, bank, new BigDecimal("900.00"), null, null);
+
+        accounts.recordCustomerRefund(order.getId(), new BigDecimal("900.00"), "CREDIT", null, "The rest back");
+
+        assertHeld(bank, "0");
+        assertHeld(cash, "0");
+        assertHeld(cheques, "0");
+    }
+
+    @Test
+    void refundingABankedCheque_leavesALaterChequeInHand() {
+        OrderResponse banked = paidOrder(PaymentMethod.CHEQUE);
+        accounts.depositCheques(cheques, bank, new BigDecimal("1000.00"), null, null);
+        customers.manualAdjustOutstanding(customer.getId(), new AdjustOutstandingRequest(new BigDecimal("1000.00"), LocalDate.now(), "Old debt"));
+        customers.recordCustomerPayment(customer.getId(),
+                new RecordPaymentRequest(new BigDecimal("1000.00"), PaymentMethod.CHEQUE, "000789", null));
+
+        orders.cancelOrder(banked.getId(), new OrderSettlementRequest(RefundChoice.REFUND, "Changed mind"));
+
+        assertHeld(cheques, "1000.00");
         assertHeld(bank, "0");
     }
 

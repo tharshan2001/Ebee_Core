@@ -165,7 +165,7 @@ public class ChequeBounceService {
         AccountTransaction receipt = accountTransactionRepository
                 .findByReferenceTypeAndReferenceIdAndDirection("PAYMENT", paymentId, AccountTransaction.Direction.IN)
                 .stream().findFirst().orElse(null);
-        return new Cheque(number, payments, onAccount, amount, receipt == null ? null : whereNow(receipt, amount),
+        return new Cheque(number, payments, onAccount, amount, receipt == null ? null : moneyAccountService.whereNow(receipt, amount),
                 asked.getCreatedAt().toLocalDate());
     }
 
@@ -183,22 +183,6 @@ public class ChequeBounceService {
             }
         }
         return left.max(BigDecimal.ZERO);
-    }
-
-    /**
-     * Cheques are banked together, so no deposit names its cheques: this one went with the first deposit
-     * since it was received that is big enough to hold it. With none, it is still in hand.
-     */
-    private PaymentAccount whereNow(AccountTransaction receipt, BigDecimal amount) {
-        PaymentAccount account = receipt.getAccount();
-        if (account.getType() != PaymentAccount.Type.CHEQUES_IN_HAND) {
-            return account;
-        }
-        return accountTransactionRepository.depositsSince(account.getId(), receipt.getCreatedAt()).stream()
-                .filter(d -> d.getAmount().compareTo(amount) >= 0).findFirst()
-                .flatMap(d -> accountTransactionRepository.findByTransferGroupAndDirection(
-                        d.getTransferGroup(), AccountTransaction.Direction.IN).stream().findFirst())
-                .map(AccountTransaction::getAccount).orElse(account);
     }
 
     /** The order's paid amount without the cheque; returns how much of the cheque is owed on it again. */

@@ -21,6 +21,10 @@ public interface SupplierRepository extends JpaRepository<Supplier, UUID> {
     @Query("SELECT s FROM Supplier s WHERE LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(s.contactPerson) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(s.phone) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(s.email) LIKE LOWER(CONCAT('%', :search, '%'))")
     List<Supplier> findBySearchTerm(@Param("search") String search);
 
+    /** Makes other payments to this supplier wait. Call it before the supplier or its orders are read. */
+    @Query(value = "SELECT id FROM suppliers WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
+    UUID lock(@Param("id") UUID id);
+
     java.util.Optional<Supplier> findFirstByNameIgnoreCase(String name);
 
     @Query(value = "SELECT s FROM Supplier s WHERE s.outstandingBalance > 0 "

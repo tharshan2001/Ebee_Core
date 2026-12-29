@@ -1,5 +1,6 @@
 package com.ebee.purchase.controller;
 
+import com.ebee.common.repeat.BookOnce;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
 import com.ebee.common.security.SecurityService;
@@ -40,6 +41,7 @@ public class PurchaseOrderController {
         this.securityService = securityService;
     }
 
+    @BookOnce
     @PostMapping
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> createOrder(@Valid @RequestBody PurchaseOrderRequest request) {
         UUID userId = securityService.getCurrentUserId();
@@ -113,6 +115,7 @@ public class PurchaseOrderController {
         return ResponseEntity.ok(ApiResponse.success("Items returned successfully", response));
     }
 
+    @BookOnce
     @PostMapping("/{id}/payments")
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> recordPayment(
             @PathVariable UUID id,
@@ -121,6 +124,7 @@ public class PurchaseOrderController {
         return ResponseEntity.ok(ApiResponse.success("Payment recorded successfully", response));
     }
 
+    @BookOnce
     @PostMapping("/{id}/refunds")
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> recordRefund(
             @PathVariable UUID id,

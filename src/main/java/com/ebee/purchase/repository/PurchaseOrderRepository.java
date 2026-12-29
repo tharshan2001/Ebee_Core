@@ -22,9 +22,27 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UU
     @Query("SELECT po FROM PurchaseOrder po LEFT JOIN FETCH po.supplier LEFT JOIN FETCH po.items i LEFT JOIN FETCH i.product WHERE po.id = :id")
     Optional<PurchaseOrder> findByIdWithItems(@Param("id") UUID id);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    /**
+     * The order as it is once nobody else is changing it. The rows are locked before the order is
+     * read: a lock taken by the reading query itself handed back the figures from before the wait,
+     * so two payments at the same moment were both booked.
+     */
+    default Optional<PurchaseOrder> findByIdWithItemsLocked(UUID id) {
+        lockSupplierOf(id);
+        lock(id);
+        return findByIdWithSupplier(id);
+    }
+
+    /** The supplier comes first, as in a payment to the supplier, so the two never wait for each other. */
+    @Query(value = "SELECT s.id FROM suppliers s WHERE s.id = (SELECT supplier_id FROM purchase_orders WHERE id = :id) "
+            + "FOR NO KEY UPDATE", nativeQuery = true)
+    UUID lockSupplierOf(@Param("id") UUID id);
+
+    @Query(value = "SELECT id FROM purchase_orders WHERE id = :id FOR UPDATE", nativeQuery = true)
+    UUID lock(@Param("id") UUID id);
+
     @Query("SELECT po FROM PurchaseOrder po LEFT JOIN FETCH po.supplier WHERE po.id = :id")
-    Optional<PurchaseOrder> findByIdWithItemsLocked(@Param("id") UUID id);
+    Optional<PurchaseOrder> findByIdWithSupplier(@Param("id") UUID id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT po FROM PurchaseOrder po LEFT JOIN FETCH po.supplier WHERE po.id = :id")

@@ -99,6 +99,14 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
     List<Customer> searchVisibleToAgent(@Param("search") String search, @Param("userId") UUID userId);
 
     /**
+     * Makes other payments of this customer wait: first the orders still owed on, then the customer,
+     * the same way round as a payment on one order. Call them before the customer is read.
+     */
+    @Query(value = "SELECT id FROM orders WHERE customer_id = :id AND payment_status IN ('UNPAID', 'PARTIALLY_PAID') "
+            + "ORDER BY id FOR UPDATE", nativeQuery = true)
+    List<UUID> lockUnpaidOrders(@Param("id") UUID id);
+
+    /**
      * Locks the customer's row and returns the advance balance as it is in the database right now.
      * Two orders of one customer each lock their own order row, so without this both could read the
      * same advance and spend it twice.

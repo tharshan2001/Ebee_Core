@@ -84,6 +84,7 @@ public class DriverTripService {
     private final DriverContext driverContext;
     /** Map markers come from the same place as the admin trip screens. */
     private final com.ebee.trip.service.TripViews tripViews;
+    private final com.ebee.expense.service.ExpenseService expenseService;
 
     @Transactional(readOnly = true)
     public List<TripResponse> getAvailableTrips() {
@@ -344,6 +345,7 @@ public class DriverTripService {
             throw new IllegalStateException("Cannot add expenses to a " + trip.getStatus() + " trip");
         }
 
+        expenseService.requireBookable(request);
         if (ReceiptRules.requiresReceipt(request.getCategory()) && (receipt == null || receipt.isEmpty())) {
             throw new IllegalStateException("Add a photo of the receipt");
         }

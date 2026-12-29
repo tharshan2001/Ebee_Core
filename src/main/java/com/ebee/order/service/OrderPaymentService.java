@@ -386,6 +386,7 @@ public class OrderPaymentService {
     /** The customer's stored outstanding balance is what their ledger says. */
     void syncCustomerOutstanding(Customer customer) {
         if (customer == null) return;
+        customerRepository.lockAdvanceBalance(customer.getId());
         customer.setOutstandingBalance(ledgerService.getCustomerBalance(customer.getId()));
     }
 

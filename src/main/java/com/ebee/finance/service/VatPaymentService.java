@@ -53,6 +53,7 @@ public class VatPaymentService {
         if (amount.signum() <= 0) {
             throw new IllegalArgumentException("The VAT payment must be more than zero");
         }
+        vatEntryRepository.lockPayments();
         BigDecimal due = vatDue();
         if (amount.compareTo(due) > 0) {
             throw new IllegalStateException("Only LKR " + due.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP).toPlainString()

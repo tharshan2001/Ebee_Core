@@ -70,13 +70,17 @@ public class CustomerAccountService {
     private final CustomerLedgerRepository customerLedgerRepository;
     private final SecurityService securityService;
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
+    private final com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
 
+    /** Everyone changing a customer's money waits here in turn, so what is read next is still true when saved. */
     public void syncCustomerOutstanding(Customer customer) {
+        customerRepository.lockAdvanceBalance(customer.getId());
         BigDecimal actual = customerLedgerRepository.calculateBalance(customer.getId());
         customer.setOutstandingBalance(actual);
     }
 
     public void syncAdvanceBalance(Customer customer) {
+        customerRepository.lockAdvanceBalance(customer.getId());
         BigDecimal actual = advanceTransactionRepository.sumAdvanceByCustomerId(customer.getId());
         customer.setAdvanceBalance(actual);
     }
@@ -153,7 +157,7 @@ public class CustomerAccountService {
     public CustomerAdvanceTransaction creditToAdvance(Customer customer, BigDecimal amount,
                                                        AdvanceReferenceType refType, UUID referenceId,
                                                        String description) {
-        BigDecimal previousAdvance = customer.getAdvanceBalance();
+        BigDecimal previousAdvance = currentAdvance(customer);
         BigDecimal newBalance = previousAdvance.add(amount);
 
         CustomerAdvanceTransaction transaction = CustomerAdvanceTransaction.builder()
@@ -182,11 +186,11 @@ public class CustomerAccountService {
     public CustomerAdvanceTransaction debitFromAdvance(Customer customer, BigDecimal amount,
                                                         AdvanceReferenceType refType, UUID referenceId,
                                                         String description) {
-        if (customer.getAdvanceBalance().compareTo(amount) < 0) {
+        BigDecimal previousAdvance = currentAdvance(customer);
+        if (previousAdvance.compareTo(amount) < 0) {
             throw new IllegalArgumentException("Insufficient advance balance");
         }
 
-        BigDecimal previousAdvance = customer.getAdvanceBalance();
         BigDecimal newBalance = previousAdvance.subtract(amount);
 
         CustomerAdvanceTransaction transaction = CustomerAdvanceTransaction.builder()
@@ -210,6 +214,7 @@ public class CustomerAccountService {
 
     @Transactional
     public CustomerAdvanceTransaction manualAdjustAdvance(UUID customerId, AdjustAdvanceRequest request) {
+        customerRepository.lockAdvanceBalance(customerId);
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
 
@@ -228,6 +233,7 @@ public class CustomerAccountService {
         if (newBalance.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Advance balance cannot be negative");
         }
+        accountingPeriodService.requireOpenCurrentPeriod("a customer advance");
 
         CustomerAdvanceTransaction transaction = CustomerAdvanceTransaction.builder()
                 .customer(customer)
@@ -262,9 +268,11 @@ public class CustomerAccountService {
 
     @Transactional
     public OutstandingAdjustmentResponse manualAdjustOutstanding(UUID customerId, AdjustOutstandingRequest request) {
+        customerRepository.lockAdvanceBalance(customerId);
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
 
+        accountingPeriodService.requireBookableDate(request.date(), "an amount owed");
         BigDecimal previousOutstanding = customer.getOutstandingBalance();
         BigDecimal amountAdded = request.amount();
         BigDecimal newOutstanding = previousOutstanding.add(amountAdded);
@@ -314,6 +322,8 @@ public class CustomerAccountService {
 
     @Transactional
     public CustomerPaymentResponse recordCustomerPayment(UUID customerId, RecordPaymentRequest request) {
+        customerRepository.lockUnpaidOrders(customerId);
+        customerRepository.lockAdvanceBalance(customerId);
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
 
@@ -374,6 +384,12 @@ public class CustomerAccountService {
                 settledCount,
                 customer.getOutstandingBalance()
         );
+    }
+
+    /** The advance as it is in the database now, with the customer locked; not as it was loaded earlier. */
+    private BigDecimal currentAdvance(Customer customer) {
+        BigDecimal current = customerRepository.lockAdvanceBalance(customer.getId());
+        return current != null ? current : customer.getAdvanceBalance();
     }
 
     private AdvanceTransactionResponse toAdvanceTransactionResponse(CustomerAdvanceTransaction tx) {

@@ -1,5 +1,6 @@
 package com.ebee.driver.controller;
 
+import com.ebee.common.repeat.BookOnce;
 import com.ebee.common.dto.GeoPoint;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
@@ -130,6 +131,7 @@ public class DriverAppController {
         return ResponseEntity.ok(ApiResponse.success("Stats retrieved successfully", response));
     }
 
+    @BookOnce(seconds = 120)
     @PostMapping("/expenses")
     public ResponseEntity<ApiResponse<ExpenseResponse>> createExpense(
             @RequestPart("expense") @Valid ExpenseRequest request,
@@ -201,6 +203,7 @@ public class DriverAppController {
         return ResponseEntity.ok(ApiResponse.success("Trip finished successfully", response));
     }
 
+    @BookOnce(seconds = 120)
     @PostMapping(value = "/trips/{id}/expenses", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<ExpenseResponse>> createTripExpense(
             @PathVariable UUID id,

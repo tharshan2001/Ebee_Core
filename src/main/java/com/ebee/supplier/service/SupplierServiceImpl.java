@@ -181,6 +181,7 @@ public class SupplierServiceImpl implements SupplierService {
         if (paymentMethod == PurchasePaymentMethod.CREDIT) {
             throw new IllegalArgumentException("Credit is not a way of paying. Choose how the money was paid.");
         }
+        supplierRepository.lock(supplierId);
         Supplier supplier = supplierRepository.findById(supplierId)
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier", "id", supplierId));
 
@@ -197,7 +198,7 @@ public class SupplierServiceImpl implements SupplierService {
 
         for (PurchaseOrder candidate : unpaidOrders) {
             if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
-            // Re-read under lock: a concurrent payment may have settled this PO since the list was loaded.
+            // The supplier is locked, so the list is still true: a payment on one of its orders waits too.
             PurchaseOrder order = purchaseOrderRepository.findByIdWithItemsLocked(candidate.getId()).orElse(null);
             if (order == null || order.getPaymentStatus() == PurchasePaymentStatus.PAID
                     || order.getOutstandingBalance().signum() <= 0) {
@@ -243,6 +244,7 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public SupplierAdjustmentResponse manualAdjustOutstanding(UUID supplierId, AdjustOutstandingRequest request) {
+        supplierRepository.lock(supplierId);
         Supplier supplier = supplierRepository.findById(supplierId)
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier", "id", supplierId));
 

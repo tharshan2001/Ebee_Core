@@ -46,6 +46,7 @@ public class InventoryService {
     private final StockMovementRecorder stockMovementRecorder;
     private final InventoryAlertService inventoryAlertService;
     private final com.ebee.location.service.LocationService locationService;
+    private final com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
 
     // ── location helpers ───────────────────────────────────────────────
 
@@ -185,6 +186,7 @@ public class InventoryService {
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 5, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional
     public InventoryResponse adjustStock(StockRequest request) {
+        accountingPeriodService.requireOpenCurrentPeriod("a stock change");
         Inventory inventory;
         if (request.getQuantityChange() != null && request.getQuantityChange().signum() > 0) {
             var location = locationService.resolve(request.getLocationId(), null);
@@ -390,6 +392,7 @@ public class InventoryService {
     public List<StockResponse> addOpeningStock(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                                List<BigDecimal> unitCosts, List<com.ebee.inventory.dto.LotInfo> lots,
                                                List<String> notes) {
+        accountingPeriodService.requireOpenCurrentPeriod("opening stock");
         List<StockResponse> results = applyMovements(locationId, productIds, quantities, StockMovementType.OPENING,
                 notes, unitCosts, lots, null, null);
         costFollowsStock(locationId, productIds);
@@ -869,6 +872,7 @@ public class InventoryService {
      */
     @Transactional
     public com.ebee.inventory.dto.WriteOffResult writeOffExpired(UUID locationId) {
+        accountingPeriodService.requireOpenCurrentPeriod("an expiry write-off");
         java.time.LocalDate yesterday = java.time.LocalDate.now().minusDays(1);
         List<InventoryLayer> expired = locationId != null
                 ? inventoryLayerRepository.findExpiringByAtLocation(yesterday, locationId)

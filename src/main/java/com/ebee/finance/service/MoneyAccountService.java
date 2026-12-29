@@ -213,7 +213,7 @@ public class MoneyAccountService {
         PaymentAccount account = requireAccount(id);
         List<AccountTransaction> previous = transactionRepository.findByAccount_IdAndType(id, Type.OPENING);
         // Removing a balance rewrites its month just as much as adding one does.
-        previous.forEach(t -> openDate(t.getTxnDate(), "an opening balance"));
+        previous.forEach(t -> accountingPeriodService.requireDateAfterClosedPeriods(t.getTxnDate(), "an opening balance"));
         transactionRepository.deleteAll(previous);
         if (amount.signum() != 0) {
             transactionRepository.save(new AccountTransaction(account, openDate(date, "an opening balance"),
@@ -367,7 +367,7 @@ public class MoneyAccountService {
     /** The date to book a hand-entered movement on (today if none), refused when the books are closed for it. */
     private LocalDate openDate(LocalDate date, String what) {
         LocalDate day = date != null ? date : LocalDate.now();
-        accountingPeriodService.requireDateAfterClosedPeriods(day, what);
+        accountingPeriodService.requireBookableDate(day, what);
         return day;
     }
 

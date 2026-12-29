@@ -37,7 +37,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     String O3_SOLD = "o3.status NOT IN ('CANCELLED', 'RETURN_EXCHANGE') "
             + "AND (o3.status <> 'RETURNED' OR o3.id IN (SELECT x.orderId FROM OrderReturn x))";
 
-    /** Native rows of (booked_at, order_source, customer_id, amount, orders): each sale, then each return. */
+    /** Native rows of (booked_at, order_source, customer_id, amount, orders): each sale, each return, each closed-month correction. */
     String SALE_ENTRIES = "(SELECT o.created_at AS booked_at, o.order_source, o.customer_id, o.total_amount - o.tax_total "
             + "+ COALESCE((SELECT SUM(a.net_amount) FROM order_returns a WHERE a.order_id = o.id), 0) AS amount, 1 AS orders "
             + "FROM orders o WHERE o.status NOT IN ('CANCELLED', 'RETURN_EXCHANGE') "
@@ -45,7 +45,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             + "AND o.created_at >= :start AND o.created_at < :end "
             + "UNION ALL SELECT r.created_at, o.order_source, o.customer_id, -r.net_amount, 0 "
             + "FROM order_returns r JOIN orders o ON o.id = r.order_id "
-            + "WHERE o.status NOT IN ('CANCELLED', 'RETURN_EXCHANGE') AND r.created_at >= :start AND r.created_at < :end) e";
+            + "WHERE o.status NOT IN ('CANCELLED', 'RETURN_EXCHANGE') AND r.created_at >= :start AND r.created_at < :end "
+            + "UNION ALL SELECT pc.booked_at, o.order_source, o.customer_id, pc.amount, 0 "
+            + "FROM profit_corrections pc JOIN orders o ON o.id = pc.order_id "
+            + "WHERE pc.kind = 'REVENUE' AND pc.booked_at >= :start AND pc.booked_at < :end) e";
 
     @Query("SELECT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy LEFT JOIN FETCH o.trip LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.product WHERE o.id = :id")
     Optional<Order> findByIdWithDetails(@Param("id") UUID id);
@@ -142,6 +145,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT COALESCE(SUM(o.totalAmount - o.taxTotal), 0)"
             + " + COALESCE((SELECT SUM(r.netAmount) FROM OrderReturn r WHERE r.orderId IN (SELECT o2.id FROM Order o2 WHERE " + O2_SOLD + " AND o2.createdAt >= :start AND o2.createdAt < :end)), 0)"
             + " - COALESCE((SELECT SUM(r2.netAmount) FROM OrderReturn r2 WHERE r2.createdAt >= :start AND r2.createdAt < :end AND r2.orderId IN (SELECT o3.id FROM Order o3 WHERE " + O3_SOLD + ")), 0)"
+            + " + COALESCE((SELECT SUM(pc.amount) FROM ProfitCorrection pc WHERE pc.kind = com.ebee.accounting.entity.ProfitCorrection.Kind.REVENUE AND pc.bookedAt >= :start AND pc.bookedAt < :end), 0)"
             + " FROM Order o WHERE " + O_SOLD + " AND o.createdAt >= :start AND o.createdAt < :end")
     BigDecimal sumRevenueByDateRange(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 

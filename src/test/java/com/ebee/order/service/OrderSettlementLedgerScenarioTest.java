@@ -84,7 +84,7 @@ class OrderSettlementLedgerScenarioTest {
         moneyAccountService = mock(com.ebee.finance.service.MoneyAccountService.class);
         lotRepository = mock(com.ebee.order.repository.OrderItemLotRepository.class);
         returnRepository = mock(com.ebee.order.repository.OrderReturnRepository.class);
-        settlement = new OrderSettlementService(inventoryService, ledgerService, customerService, securityService, vatService, moneyAccountService, lotRepository, returnRepository, mock(BillDiscounts.class));
+        settlement = new OrderSettlementService(inventoryService, ledgerService, customerService, securityService, vatService, moneyAccountService, lotRepository, returnRepository, mock(BillDiscounts.class), org.mockito.Mockito.mock(com.ebee.accounting.service.ProfitCorrectionService.class));
     }
 
     // ── helpers ────────────────────────────────────────────────────────

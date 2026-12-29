@@ -1,5 +1,6 @@
 package com.ebee.customer.controller;
 
+import com.ebee.common.repeat.BookOnce;
 import com.ebee.customer.dto.CustomerLocationResponse;
 import com.ebee.customer.service.CustomerLocationService;
 import com.ebee.customer.dto.CustomerBalancePage;
@@ -184,6 +185,7 @@ public class CustomerController {
         return ResponseEntity.ok(ApiResponse.success("Credit limit updated successfully", response));
     }
 
+    @BookOnce
     @PostMapping("/{id}/payment")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<CustomerPaymentResponse>> recordCustomerPayment(
@@ -223,6 +225,7 @@ public class CustomerController {
         return ResponseEntity.ok(ApiResponse.success("Advance history retrieved successfully", response));
     }
 
+    @BookOnce
     @PostMapping("/{id}/adjust-advance")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<AdvanceTransactionResponse>> adjustAdvance(
@@ -232,6 +235,7 @@ public class CustomerController {
         return ResponseEntity.ok(ApiResponse.success("Advance balance adjusted successfully", toAdvanceResponse(transaction)));
     }
 
+    @BookOnce
     @PostMapping("/{id}/adjust-outstanding")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<ApiResponse<OutstandingAdjustmentResponse>> adjustOutstanding(

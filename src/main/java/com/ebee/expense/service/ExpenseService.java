@@ -52,12 +52,11 @@ public class ExpenseService {
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
     private final com.ebee.notification.DriverNotifier driverNotifier;
     private final com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
+    private final com.ebee.accounting.service.ProfitCorrectionService profitCorrections;
 
     @Transactional
     public ExpenseResponse createExpense(ExpenseRequest request, MultipartFile receipt) {
-        if (request.getCategory() == ExpenseCategory.DISCOUNT) {
-            throw new IllegalStateException("A discount is given on an order, not added as an expense");
-        }
+        requireBookable(request);
         User currentUser = userRepository.findById(securityService.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", securityService.getCurrentUserId()));
 
@@ -73,7 +72,6 @@ public class ExpenseService {
             throw new IllegalStateException("Amount must be positive for " + request.getCategory() + " category");
         }
         builder.amount(amount);
-        requireUsableDate(request.getDateIncurred());
 
         // There is no per-km rate, so a mileage claim carries the amount entered, with the distance alongside it.
         if (request.getCategory() == ExpenseCategory.MILEAGE) {
@@ -266,6 +264,9 @@ public class ExpenseService {
         expense.setApprovedAt(LocalDateTime.now());
         expense = expenseRepository.save(expense);
         payOut(expense, accountId);
+        // Its month may have been closed while it waited: then it counts today, when it is paid.
+        profitCorrections.expenseDropped(expense.getId(), expense.getCategory().name(),
+                expense.getDateIncurred().atStartOfDay(), expense.getAmount().negate());
 
         auditLogService.record(AuditAction.EXPENSE_APPROVE, "Expense", expense.getId(),
                 "Expense " + expense.getCategory() + " LKR " + expense.getAmount() + " approved by " + admin.getEmail());
@@ -336,6 +337,8 @@ public class ExpenseService {
         moneyAccountService.reverseOutgoing("EXPENSE", expense.getId(),
                 com.ebee.finance.entity.AccountTransaction.Type.EXPENSE, "Expense cancelled: " + reason.trim());
         expense.setStatus(ExpenseStatus.CANCELLED);
+        profitCorrections.expenseDropped(expense.getId(), expense.getCategory().name(),
+                expense.getDateIncurred().atStartOfDay(), expense.getAmount());
         expense.setRejectionReason(reason.trim());
         expense = expenseRepository.save(expense);
         auditLogService.record(AuditAction.UPDATE, "Expense", expense.getId(),
@@ -352,13 +355,29 @@ public class ExpenseService {
         }
     }
 
-    /** Not in the future, and not in a month that has been closed. */
+    /** The rules every new expense follows, whoever sends it. */
+    @Transactional(readOnly = true)
+    public void requireBookable(ExpenseRequest request) {
+        if (request.getCategory() == ExpenseCategory.DISCOUNT) {
+            throw new IllegalStateException("A discount is given on an order, not added as an expense");
+        }
+        if (request.getLitres() != null && request.getLitres().signum() <= 0) {
+            throw new IllegalArgumentException("Litres must be more than zero");
+        }
+        requireUsableDate(request.getDateIncurred());
+    }
+
+    /** Not in the future, not before the books began, and not in a month that has been closed. */
     private void requireUsableDate(LocalDate date) {
         if (date == null) {
             return;
         }
         if (date.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("The expense date cannot be in the future");
+        }
+        LocalDate began = accountingPeriodService.booksBeganOn();
+        if (began != null && date.isBefore(began)) {
+            throw new IllegalArgumentException("The books begin on " + began + ", so an expense cannot be dated " + date);
         }
         accountingPeriodService.getPeriodByMonthAndYear(date.getMonthValue(), date.getYear())
                 .filter(p -> p.getStatus() != com.ebee.accounting.enums.PeriodStatus.OPEN)

@@ -1,5 +1,6 @@
 package com.ebee.supplier.controller;
 
+import com.ebee.common.repeat.BookOnce;
 import com.ebee.common.util.PaginationUtils;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
@@ -103,6 +104,7 @@ public class SupplierController {
         return ResponseEntity.ok(ApiResponse.success("Supplier outstanding orders retrieved successfully", response));
     }
 
+    @BookOnce
     @PostMapping("/{id}/payments")
     public ResponseEntity<ApiResponse<SupplierPaymentResponse>> recordSupplierPayment(
             @PathVariable UUID id,
@@ -113,6 +115,7 @@ public class SupplierController {
         return ResponseEntity.ok(ApiResponse.success("Supplier payment recorded successfully", response));
     }
 
+    @BookOnce
     @PostMapping("/{id}/adjust-outstanding")
     public ResponseEntity<ApiResponse<SupplierAdjustmentResponse>> adjustOutstanding(
             @PathVariable UUID id,

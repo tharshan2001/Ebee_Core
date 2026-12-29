@@ -1,5 +1,6 @@
 FROM nginx:alpine
 
+COPY security-headers.conf /etc/nginx/security-headers.conf
 COPY nginx.https.conf /etc/nginx/nginx.https.conf
 COPY nginx.http.conf /etc/nginx/nginx.http.conf
 COPY nginx.admin.conf /etc/nginx/nginx.admin.conf

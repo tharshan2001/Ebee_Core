@@ -292,7 +292,7 @@ class BalanceSheetIntegrationTest extends RealDatabaseTest {
         UUID recipe = recipes.create(new RecipeRequest(paste.getId(), bd("4"), bd("200"), null, true,
                 List.of(new IngredientInput(oil.getId(), bd("2"), BigDecimal.ZERO)))).id();
         production.create(new RunRequest(recipe, bd("1"), null, LocalDate.now(), bd("4"), null, null,
-                LocalDate.now().plusDays(90), null));
+                LocalDate.now().plusDays(90), null, null));
 
         assertStockUp("6200");   // 10 x 600, and 200 of labour
         assertBooksStillAgree("a production run");

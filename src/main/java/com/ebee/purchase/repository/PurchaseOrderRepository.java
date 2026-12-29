@@ -51,8 +51,10 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UU
     @Query("SELECT DISTINCT po FROM PurchaseOrder po LEFT JOIN FETCH po.supplier LEFT JOIN FETCH po.createdBy WHERE po.supplier.id = :supplierId")
     Page<PurchaseOrder> findBySupplierId(@Param("supplierId") UUID supplierId, Pageable pageable);
 
-    @Query("SELECT DISTINCT po FROM PurchaseOrder po LEFT JOIN FETCH po.supplier LEFT JOIN FETCH po.createdBy WHERE po.poNumber LIKE CONCAT(:prefix, '%')")
-    Page<PurchaseOrder> findByPoNumberStartingWith(@Param("prefix") String prefix, Pageable pageable);
+    /** Any part of the number or of the supplier's name, small or capital letters. */
+    @Query("SELECT DISTINCT po FROM PurchaseOrder po LEFT JOIN FETCH po.supplier s LEFT JOIN FETCH po.createdBy "
+            + "WHERE LOCATE(LOWER(:text), LOWER(po.poNumber)) > 0 OR LOCATE(LOWER(:text), LOWER(s.name)) > 0")
+    Page<PurchaseOrder> search(@Param("text") String text, Pageable pageable);
 
     @Query("SELECT DISTINCT po FROM PurchaseOrder po LEFT JOIN FETCH po.supplier LEFT JOIN FETCH po.createdBy WHERE po.status = :status")
     Page<PurchaseOrder> findByStatus(@Param("status") PurchaseOrderStatus status, Pageable pageable);

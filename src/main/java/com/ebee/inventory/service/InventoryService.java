@@ -452,13 +452,22 @@ public class InventoryService {
         return costs;
     }
 
-    /** Finished goods arriving from a production run as one batch at {@code unitCost}, with its lot and expiry. */
+    /**
+     * Finished goods arriving from a production run as one batch at {@code unitCost}, with its lot and expiry.
+     * As with a purchase, a product that already has a cost price keeps it unless the admin approved a new one.
+     */
     @Transactional
     public void productionIn(UUID locationId, UUID productId, BigDecimal quantity, BigDecimal unitCost,
-                             com.ebee.inventory.dto.LotInfo lot, String note) {
+                             com.ebee.inventory.dto.LotInfo lot, String note, BigDecimal approvedCost) {
         applyMovements(locationId, List.of(productId), List.of(quantity), StockMovementType.PRODUCTION_IN, List.of(note),
                 List.of(unitCost), List.of(lot), null, null, null);
-        costFollowsStock(locationId, List.of(productId));
+        Product product = productRepository.findById(productId).orElseThrow(() -> new ResourceNotFoundException("Product", "id", productId));
+        if (approvedCost != null) {
+            product.setCostPrice(approvedCost);
+            productRepository.save(product);
+        } else if (product.getCostPrice() == null || product.getCostPrice().signum() == 0) {
+            costFollowsStock(locationId, List.of(productId));
+        }
     }
 
     /** Brings the cost price of these products in line with their stock at a location. */

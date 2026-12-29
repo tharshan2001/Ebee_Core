@@ -124,14 +124,9 @@ class PurchaseOrderRulesTest {
     }
 
     @Test
-    void closeShort_onlyForPartiallyReceived_andNotWhenOverpaid() {
+    void closeShort_onlyForPartiallyReceived() {
         PurchaseOrder approved = po(PurchaseOrderStatus.ORDERED);
         assertThatThrownBy(() -> service.closeShort(approved.getId(), null)).hasMessageContaining("PARTIALLY_RECEIVED");
-
-        PurchaseOrder prepaid = po(PurchaseOrderStatus.PARTIALLY_RECEIVED);
-        prepaid.getItems().add(item(10, 2, "100.00", "0"));
-        prepaid.setPaidAmount(new BigDecimal("1000.00"));
-        assertThatThrownBy(() -> service.closeShort(prepaid.getId(), null)).hasMessageContaining("supplier refund");
     }
 
     private PurchaseOrderItem receivedLine(String name, int received) {

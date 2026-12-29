@@ -6,6 +6,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -61,7 +62,9 @@ public final class ProductionDtos {
                              @DecimalMin("0") BigDecimal extraCost,
                              @Size(max = 50) String lotNumber,
                              LocalDate expiryDate,
-                             @Size(max = 2000) String notes) {
+                             @Size(max = 2000) String notes,
+                             /* The cost price the admin approved for the finished product; empty keeps the current one. */
+                             @Positive(message = "Cost price must be positive") @Digits(integer = 8, fraction = 2) BigDecimal newCostPrice) {
     }
 
     public record RunSummary(UUID id, String refNo, LocalDate runDate, UUID recipeId, UUID finishedProductId,

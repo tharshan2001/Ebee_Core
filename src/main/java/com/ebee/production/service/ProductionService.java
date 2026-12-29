@@ -64,6 +64,9 @@ public class ProductionService {
         this.periods = periods;
     }
 
+    /** A run that makes more than this many times its plan is a typing mistake; it can't be undone. */
+    private static final BigDecimal MOST_OVER_PLAN = new BigDecimal("2");
+
     /** What a run of {@code batches} would use, against stock at the location, before anything is saved. */
     @Transactional(readOnly = true)
     public NeedsResponse needs(UUID recipeId, BigDecimal batches, UUID locationId) {
@@ -100,6 +103,10 @@ public class ProductionService {
         List<IngredientRow> ingredients = ingredients(r.recipeId());
         BigDecimal planned = ((BigDecimal) recipe.get("output_quantity")).multiply(r.batches()).setScale(3, RoundingMode.HALF_UP);
         BigDecimal made = r.quantityMade() != null ? r.quantityMade() : planned;
+        if (made.compareTo(planned.multiply(MOST_OVER_PLAN)) > 0) {
+            throw new IllegalArgumentException("This recipe makes " + planned.stripTrailingZeros().toPlainString() + " and you entered "
+                    + made.stripTrailingZeros().toPlainString() + ". Check the quantity made, or raise the number of batches");
+        }
         BigDecimal lost = planned.subtract(made).max(BigDecimal.ZERO);
 
         String refNo = String.format("PRD-%04d", jdbc.queryForObject("SELECT nextval('production_seq')", Long.class));
@@ -119,7 +126,7 @@ public class ProductionService {
             expiry = date.plusDays(finished.getShelfLifeDays());
         }
         inventoryService.productionIn(location.getId(), finishedId, made, unitCost, new LotInfo(lot, expiry, date),
-                refNo + " - made from recipe");
+                refNo + " - made from recipe", r.newCostPrice());
 
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO production_runs (id, ref_no, recipe_id, finished_product_id, location_id, run_date, batches, planned_quantity, "

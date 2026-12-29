@@ -3,6 +3,7 @@ package com.ebee.driver.dto;
 import com.ebee.common.json.PrivateFile;
 import com.ebee.delivery.enums.DeliveryStatus;
 import com.ebee.order.enums.OrderStatus;
+import com.ebee.order.enums.PaymentMethod;
 import com.ebee.order.enums.PaymentStatus;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
@@ -48,6 +49,8 @@ public class DriverDeliveryResponse {
     private BigDecimal paidAmount;
     private BigDecimal outstandingBalance;
     private PaymentStatus paymentStatus;
+    /** On a COD order the driver collects what is owed; on a CREDIT order the customer pays later. */
+    private PaymentMethod paymentMethod;
     private LocalDateTime createdAt;
     private List<OrderItemInfo> items;
     private List<StatusTimelineEntry> timeline = List.of();

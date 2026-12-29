@@ -194,7 +194,7 @@ class OrderMoneyGuardsIntegrationTest extends RealDatabaseTest {
         when(storage.uploadFile(any(), anyString(), anyString())).thenReturn("http://files/proof");
         var proof = new MockMultipartFile("photo", "a.png", "image/png", new byte[]{1});
 
-        var done = driverDeliveries.completeDelivery(order.getId(), proof, proof, null, null);
+        var done = driverDeliveries.completeDelivery(order.getId(), proof, proof, null, null, null);
 
         assertThat(done.getDeliveryStatus()).isEqualTo(DeliveryStatus.DELIVERED);
         Order saved = orderRepository.findById(order.getId()).orElseThrow();

@@ -89,7 +89,7 @@ public class DriverDeliveryService {
                 .orElseThrow(() -> new ResourceNotFoundException("Driver", "userId", userId))
                 .getId();
 
-        Optional<Trip> activeTrip = tripRepository.findByDriverIdAndStatus(driverId, TripStatus.IN_PROGRESS);
+        Optional<Trip> activeTrip = driverContext.currentTrip(driverId);
         if (activeTrip.isEmpty()) {
             return new PageImpl<>(List.of(), pageable, 0);
         }
@@ -164,7 +164,8 @@ public class DriverDeliveryService {
 
     @Transactional
     public DriverDeliveryResponse completeDelivery(UUID orderId, MultipartFile photo,
-                                                    MultipartFile signature, String driverNotes, GeoPoint location) {
+                                                    MultipartFile signature, String driverNotes, GeoPoint location,
+                                                    BigDecimal cashReceived) {
         // Before the order is read, so a payment the office is recording is not lost or refused.
         orderRepository.lock(orderId);
         Order order = orderRepository.findByIdWithDetails(orderId)
@@ -182,6 +183,7 @@ public class DriverDeliveryService {
         if (photo == null || photo.isEmpty() || signature == null || signature.isEmpty()) {
             throw new IllegalArgumentException(DeliveryService.PROOF_REQUIRED);
         }
+        com.ebee.order.service.OrderPaymentService.requireCashOwed(order, cashReceived);
         order.setDeliveryPhotoUrl(storagePort.uploadFile(photo, "deliveries", order.getOrderNumber() + "_Photo"));
         order.setDeliverySignatureUrl(storagePort.uploadFile(signature, "deliveries", order.getOrderNumber() + "_Signature"));
 
@@ -202,7 +204,7 @@ public class DriverDeliveryService {
         driverContext.recalculateDriverAvailability(securityService.getCurrentUserId());
 
         commissionLifecycleService.approveCommissionForOrder(savedOrder.getId());
-        orderPaymentService.collectCashOnDelivery(savedOrder.getId());
+        orderPaymentService.collectCashOnDelivery(savedOrder.getId(), cashReceived);
 
         auditLogService.record(AuditAction.DELIVERY_STATUS_CHANGE, "Order", savedOrder.getId(),
                 "Driver completed delivery for order " + savedOrder.getOrderNumber());
@@ -261,6 +263,7 @@ public class DriverDeliveryService {
         response.setPaidAmount(order.getPaidAmount());
         response.setOutstandingBalance(order.getOutstandingBalance());
         response.setPaymentStatus(order.getPaymentStatus());
+        response.setPaymentMethod(order.getPaymentMethod());
         response.setScheduledDate(order.getDeliveryScheduledDate());
         response.setCreatedAt(order.getCreatedAt());
 

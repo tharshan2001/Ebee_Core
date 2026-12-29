@@ -89,6 +89,11 @@ public class DeliveryService {
             }
         }
 
+        // Sent again: nothing changes, so nobody is told again.
+        if (order.getDeliveryStatus() == request.getStatus()) {
+            return toDeliveryResponse(order);
+        }
+
         // An inactive driver can't carry a delivery forward, but failing, resetting or closing it
         // must stay possible, or their orders are stuck.
         boolean movesForward = Set.of(DeliveryStatus.ASSIGNED, DeliveryStatus.PICKED_UP,

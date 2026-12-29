@@ -174,19 +174,37 @@ public class OrderPaymentService {
      */
     @Transactional
     public void collectCashOnDelivery(UUID orderId) {
+        collectCashOnDelivery(orderId, null);
+    }
+
+    /** {@code cashReceived} is what the customer chose to pay at the door on a credit order; empty is nothing. */
+    @Transactional
+    public void collectCashOnDelivery(UUID orderId, BigDecimal cashReceived) {
         Order order = orderRepository.findByIdForUpdateWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
-        if (order.getPaymentMethod() != PaymentMethod.COD || order.getCustomer() == null
+        requireCashOwed(order, cashReceived);
+        boolean paidOnCredit = order.getPaymentMethod() == PaymentMethod.CREDIT && cashReceived != null && cashReceived.signum() > 0;
+        if ((order.getPaymentMethod() != PaymentMethod.COD && !paidOnCredit) || order.getCustomer() == null
                 || order.getPaymentStatus() == PaymentStatus.PAID
                 || order.getOutstandingBalance().signum() <= 0) {
             return;
         }
         // A closed month must not stop a driver finishing a delivery: the office records the payment then.
         if (accountingPeriodService.isCurrentPeriodBlocked()) {
-            log.warn("Accounting period is closed: COD cash for order {} was not recorded automatically", order.getOrderNumber());
+            log.warn("Accounting period is closed: cash for order {} was not recorded automatically", order.getOrderNumber());
             return;
         }
-        applyPayment(order, new RecordPaymentRequest(order.getOutstandingBalance(), PaymentMethod.CASH, null, null), true);
+        applyPayment(order, new RecordPaymentRequest(paidOnCredit ? cashReceived : order.getOutstandingBalance(), PaymentMethod.CASH, null, null), true);
+    }
+
+    /** Cash the driver takes on a credit order: up to what is still owed. */
+    public static void requireCashOwed(Order order, BigDecimal cashReceived) {
+        if (order.getPaymentMethod() == PaymentMethod.CREDIT && cashReceived != null
+                && (cashReceived.signum() < 0 || cashReceived.stripTrailingZeros().scale() > 2
+                || cashReceived.compareTo(order.getOutstandingBalance()) > 0)) {
+            throw new IllegalArgumentException("The cash received must be between 0 and the "
+                    + order.getOutstandingBalance() + " still owed");
+        }
     }
 
     /** A cheque needs its number, a bank or card payment its slip. */

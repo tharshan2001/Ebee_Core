@@ -98,10 +98,7 @@ public class DriverTripService {
     @Transactional(readOnly = true)
     public TripResponse getMyInProgressTrip() {
         Driver driver = driverContext.getCurrentDriver();
-        // A trip the office has confirmed stays "mine" until I close it with the end meter.
-        return tripRepository.findByDriverIdAndStatusIn(driver.getId(),
-                        List.of(TripStatus.IN_PROGRESS, TripStatus.ADMIN_COMPLETED)).stream()
-                .findFirst()
+        return driverContext.currentTrip(driver.getId())
                 .map(tripViews::toTripResponse)
                 .orElse(null);
     }
@@ -122,6 +119,7 @@ public class DriverTripService {
     @Transactional
     public TripResponse startTrip(UUID tripId, BigDecimal startMeterKm) {
         Driver driver = driverContext.getCurrentDriver();
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -132,6 +130,7 @@ public class DriverTripService {
             throw new IllegalStateException("Only PLANNING trips can be started");
         }
 
+        driverContext.lockDriver(driver);
         tripRepository.findByDriverIdAndStatusIn(driver.getId(),
                         List.of(TripStatus.IN_PROGRESS, TripStatus.ADMIN_COMPLETED)).stream().findFirst()
                 .ifPresent(existing -> {
@@ -167,6 +166,7 @@ public class DriverTripService {
     @Transactional
     public TripResponse recordStartMeter(UUID tripId, BigDecimal startMeterKm) {
         Driver driver = driverContext.getCurrentDriver();
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -190,6 +190,7 @@ public class DriverTripService {
     @Transactional
     public TripResponse addOrdersToTrip(UUID tripId, AddOrdersToTripRequest request) {
         Driver driver = driverContext.getCurrentDriver();
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -237,6 +238,7 @@ public class DriverTripService {
                 if (order.getTrip() == null || !order.getTrip().getId().equals(tripId)) {
                     throw new IllegalStateException("Order " + order.getOrderNumber() + " is not on this trip");
                 }
+                tripOrderLifecycle.requireNotDelivered(order);
 
                 if (tripOrderLifecycle.isUnresolved(order)) {
                     DeliveryStatus previousDeliveryStatus = order.getDeliveryStatus();
@@ -280,6 +282,7 @@ public class DriverTripService {
     @Transactional
     public TripResponse updateMileage(UUID tripId, BigDecimal mileageKm) {
         Driver driver = driverContext.getCurrentDriver();
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -289,6 +292,7 @@ public class DriverTripService {
         if (mileageKm == null || mileageKm.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalStateException("Mileage cannot be negative");
         }
+        TripMeters.requireOpen(trip);
 
         trip.setMileageKm(mileageKm);
         trip = tripRepository.save(trip);
@@ -306,6 +310,7 @@ public class DriverTripService {
     @Transactional
     public TripResponse finishTrip(UUID tripId, BigDecimal endMeterKm) {
         Driver driver = driverContext.getCurrentDriver();
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 

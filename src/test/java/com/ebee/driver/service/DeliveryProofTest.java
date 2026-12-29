@@ -67,7 +67,7 @@ class DeliveryProofTest {
     @Test
     void completion_withoutBothFiles_isRefused_andNothingIsUploadedOrSaved() {
         for (MultipartFile[] pair : new MultipartFile[][] {{null, null}, {file, null}, {null, file}, {file, empty}, {empty, file}}) {
-            assertThatThrownBy(() -> service.completeDelivery(orderId, pair[0], pair[1], "note", null))
+            assertThatThrownBy(() -> service.completeDelivery(orderId, pair[0], pair[1], "note", null, null))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("photo and the customer's signature");
         }
@@ -91,7 +91,7 @@ class DeliveryProofTest {
     void completing_keepsWhereItWasHandedOver_andPinsAnAddressThatHadNoPin() {
         Customer customer = customerAt(null, null);
 
-        service.completeDelivery(orderId, file, file, null, new GeoPoint(8.75, 80.50, 20));
+        service.completeDelivery(orderId, file, file, null, new GeoPoint(8.75, 80.50, 20), null);
 
         assertThat(order.getDeliveredLatitude()).isEqualTo(8.75);
         assertThat(order.getDeliveredAccuracy()).isEqualTo(20);
@@ -104,12 +104,12 @@ class DeliveryProofTest {
     @Test
     void completing_leavesAnExistingPin_andARoughReadingPinsNothing() {
         Customer pinned = customerAt(9.66, 80.02);
-        service.completeDelivery(orderId, file, file, null, new GeoPoint(8.75, 80.50, 20));
+        service.completeDelivery(orderId, file, file, null, new GeoPoint(8.75, 80.50, 20), null);
         assertThat(pinned.getAddress().getLatitude()).isEqualTo(9.66);
 
         order.setDeliveryStatus(DeliveryStatus.IN_TRANSIT);
         Customer unpinned = customerAt(null, null);
-        service.completeDelivery(orderId, file, file, null, new GeoPoint(8.75, 80.50, 900));
+        service.completeDelivery(orderId, file, file, null, new GeoPoint(8.75, 80.50, 900), null);
         assertThat(order.getDeliveredAccuracy()).isEqualTo(900);
         assertThat(unpinned.getAddress().getLatitude()).isNull();
     }

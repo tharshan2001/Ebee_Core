@@ -329,21 +329,20 @@ class DriverAppServiceTest {
     }
 
     @Test
-    void removeOrdersFromTrip_deliveredKeepsDelivery() {
+    void removeOrdersFromTrip_deliveredIsRefused() {
         order.setTrip(trip);
         order.setDeliveryAssignedTo(user);
         order.setDeliveryStatus(DeliveryStatus.DELIVERED);
         when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
-        when(tripRepository.save(any(Trip.class))).thenReturn(trip);
-        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         com.ebee.trip.dto.AddOrdersToTripRequest request = new com.ebee.trip.dto.AddOrdersToTripRequest();
         request.setOrderIdsToRemove(List.of(orderId));
 
-        driverTripService.addOrdersToTrip(tripId, request);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> driverTripService.addOrdersToTrip(tripId, request))
+                .hasMessageContaining("already delivered");
 
-        assertThat(order.getTrip()).isNull();
+        assertThat(order.getTrip()).isEqualTo(trip);
         assertThat(order.getDeliveryStatus()).isEqualTo(DeliveryStatus.DELIVERED);
         assertThat(order.getDeliveryAssignedTo()).isEqualTo(user);
         verify(eventPublisher, never()).publishEvent(any(DeliveryStatusChangedEvent.class));

@@ -48,6 +48,7 @@ public class DriverService {
     private final AuditLogService auditLogService;
     private final SecurityService securityService;
     private final SessionService sessionService;
+    private final com.ebee.delivery.service.DeliveryService deliveryService;
 
 
     @Transactional
@@ -184,6 +185,9 @@ public class DriverService {
         }
         driver.setAvailability(request.getAvailability());
         Driver savedDriver = driverRepository.save(driver);
+        if (previousAvailability == DriverAvailability.SUSPENDED && request.getAvailability() == DriverAvailability.AVAILABLE) {
+            deliveryService.recalculateDriverAvailability(driver.getUser().getId()); // still has parcels: on trip
+        }
         auditLogService.record(AuditAction.DRIVER_AVAILABILITY_CHANGE, "Driver", id,
                 "Driver " + driver.getUser().getEmail() + " availability changed from "
                 + previousAvailability + " to " + request.getAvailability());

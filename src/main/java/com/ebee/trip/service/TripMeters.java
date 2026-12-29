@@ -21,6 +21,13 @@ public final class TripMeters {
         return value;
     }
 
+    /** The mileage of a finished or cancelled trip is final. */
+    public static void requireOpen(Trip trip) {
+        if (trip.getStatus().isTerminal()) {
+            throw new IllegalStateException("This trip is over. Its mileage can't be changed");
+        }
+    }
+
     /** Records the end meter and works the mileage out as end minus start. */
     public static void close(Trip trip, BigDecimal endMeterKm) {
         reading(endMeterKm, "End meter");

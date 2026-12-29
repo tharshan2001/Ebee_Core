@@ -37,6 +37,7 @@ public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
     private final DriverLocationService driverLocationService;
     private final ObjectMapper objectMapper;
     private final AppProperties appProperties;
+    private final jakarta.validation.Validator validator;
 
     private final Map<String, SessionInfo> sessions = new ConcurrentHashMap<>();
 
@@ -66,6 +67,11 @@ public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
 
         try {
             DriverLocationRequest request = objectMapper.readValue(payload, DriverLocationRequest.class);
+            if (request == null || !validator.validate(request).isEmpty()
+                    || !Double.isFinite(request.latitude()) || !Double.isFinite(request.longitude())) {
+                send(session, "ERROR:Invalid location JSON");
+                return;
+            }
             driverLocationService.updateLocation(info.driverId(), info.driverName(), request);
             log.debug("Location received for driver {}: ({}, {})",
                 info.driverId(), request.latitude(), request.longitude());

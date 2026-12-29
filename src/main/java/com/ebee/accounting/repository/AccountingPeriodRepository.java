@@ -48,4 +48,6 @@ public interface AccountingPeriodRepository extends JpaRepository<AccountingPeri
 
     @Query("SELECT p FROM AccountingPeriod p WHERE p.year = :year AND p.month = :month")
     Optional<AccountingPeriod> findByYearAndMonth(@Param("year") Integer year, @Param("month") Integer month);
+
+    java.util.Optional<AccountingPeriod> findFirstByOrderByStartDateAsc();
 }

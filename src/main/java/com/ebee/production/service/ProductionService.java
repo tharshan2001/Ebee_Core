@@ -51,14 +51,17 @@ public class ProductionService {
     private final LocationService locationService;
     private final ProductRepository productRepository;
     private final SecurityService securityService;
+    private final com.ebee.accounting.service.AccountingPeriodService periods;
 
     public ProductionService(JdbcTemplate jdbc, InventoryService inventoryService, LocationService locationService,
-                             ProductRepository productRepository, SecurityService securityService) {
+                             ProductRepository productRepository, SecurityService securityService,
+                             com.ebee.accounting.service.AccountingPeriodService periods) {
         this.jdbc = jdbc;
         this.inventoryService = inventoryService;
         this.locationService = locationService;
         this.productRepository = productRepository;
         this.securityService = securityService;
+        this.periods = periods;
     }
 
     /** What a run of {@code batches} would use, against stock at the location, before anything is saved. */
@@ -91,9 +94,7 @@ public class ProductionService {
         }
         Location location = locationService.resolve(r.locationId(), null);
         LocalDate date = r.runDate() != null ? r.runDate() : LocalDate.now();
-        if (date.isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("A production run can't be dated in the future");
-        }
+        periods.requireBookableDate(date, "a production run");
         UUID finishedId = (UUID) recipe.get("finished_product_id");
         Product finished = productRepository.findById(finishedId).orElseThrow(() -> new ResourceNotFoundException("Product", "id", finishedId));
         List<IngredientRow> ingredients = ingredients(r.recipeId());

@@ -56,6 +56,7 @@ class InventoryServiceTest {
     @Mock private StockRepository stockRepository;
     @Mock private StockMovementRecorder stockMovementRecorder;
     @Mock private InventoryAlertService inventoryAlertService;
+    @Mock private com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
 
     @org.mockito.Mock private com.ebee.location.service.LocationService locationService;
     @InjectMocks private InventoryService inventoryService;

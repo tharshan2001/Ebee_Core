@@ -64,6 +64,14 @@ public class AccountingPeriodService {
                 .orElse(false);
     }
 
+    /** Read-only: true when the month of this date is closed or archived. */
+    @Transactional(readOnly = true)
+    public boolean isClosedOn(LocalDate date) {
+        return accountingPeriodRepository.findByMonthAndYear(date.getMonthValue(), date.getYear())
+                .map(p -> p.getStatus() != PeriodStatus.OPEN)
+                .orElse(false);
+    }
+
     /** Read-only: true when this month's period exists and isn't open, so nothing can be posted. */
     @Transactional(readOnly = true)
     public boolean isCurrentPeriodBlocked() {
@@ -75,6 +83,9 @@ public class AccountingPeriodService {
 
     @Transactional
     public AccountingPeriod openPeriod(Integer year, Integer month, UUID openedBy) {
+        if (month == null || month < 1 || month > 12) {
+            throw new IllegalArgumentException("Choose a month from 1 to 12");
+        }
         FiscalYear fiscalYear = fiscalYearRepository.findByFiscalYear(year)
                 .orElseThrow(() -> new IllegalArgumentException("Fiscal year not found: " + year));
 
@@ -200,6 +211,10 @@ public class AccountingPeriodService {
         if (period.getStatus() == PeriodStatus.ARCHIVED) {
             throw new IllegalStateException("Period is already archived");
         }
+        if (period.getStatus() == PeriodStatus.OPEN) {
+            // Archiving an open month (a future one even) would block every booking in it.
+            throw new IllegalStateException("Close " + monthName(period.getStartDate()) + " before you archive it");
+        }
 
         PeriodStatus oldStatus = period.getStatus();
         period.setStatus(PeriodStatus.ARCHIVED);
@@ -264,8 +279,29 @@ public class AccountingPeriodService {
                 .filter(closed -> !date.isAfter(closed.getEndDate()))
                 .ifPresent(closed -> {
                     throw new PeriodClosedException("The books are closed up to " + closed.getEndDate() + ", so "
-                            + transactionType + " cannot be dated " + date + "; use a later date or reopen the period");
+                            + transactionType + " cannot be dated " + date + ". Use a later date, or reopen "
+                            + (date.getYear() == closed.getYear() && date.getMonthValue() == closed.getMonth()
+                                    ? monthName(date) : "every month from " + monthName(date) + " to " + monthName(closed.getEndDate())));
                 });
+    }
+
+    /** For entries dated by hand: not in the future, and not in or before a closed month. */
+    @Transactional(readOnly = true)
+    public void requireBookableDate(LocalDate date, String transactionType) {
+        if (date.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("The date of " + transactionType + " cannot be in the future");
+        }
+        requireDateAfterClosedPeriods(date, transactionType);
+    }
+
+    /** The first day of the first month that was ever opened, or null before there is one. */
+    @Transactional(readOnly = true)
+    public LocalDate booksBeganOn() {
+        return accountingPeriodRepository.findFirstByOrderByStartDateAsc().map(AccountingPeriod::getStartDate).orElse(null);
+    }
+
+    private static String monthName(LocalDate date) {
+        return date.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + " " + date.getYear();
     }
 
     @Transactional

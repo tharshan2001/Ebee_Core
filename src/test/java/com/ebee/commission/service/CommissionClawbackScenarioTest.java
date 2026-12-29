@@ -73,7 +73,8 @@ class CommissionClawbackScenarioTest {
         payments = new CommissionPaymentService(commissionRepo, mapper, notifications, audit, ledgerService, security,
                 payoutAccounts(), agentRepo, mock(CommissionHold.class));
         lifecycle = new CommissionLifecycleService(commissionRepo, mapper, notifications, payments, audit,
-                ledgerService, security, agentRepo, mock(CommissionHold.class));
+                ledgerService, security, agentRepo, mock(CommissionHold.class),
+                mock(com.ebee.accounting.service.ProfitCorrectionService.class));
 
         agent = Agent.builder().id(UUID.randomUUID())
                 .totalSales(BigDecimal.ZERO).totalCommission(BigDecimal.ZERO).build();

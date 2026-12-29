@@ -81,6 +81,7 @@ public class DriverAppService {
     private final StoragePort storagePort;
     private final DriverContext driverContext;
     private final DriverDeliveryService driverDeliveryService;
+    private final com.ebee.expense.service.ExpenseService expenseService;
 
     public Driver getCurrentDriver() {
         return driverContext.getCurrentDriver();
@@ -252,6 +253,7 @@ public class DriverAppService {
     public ExpenseResponse createExpense(ExpenseRequest request, MultipartFile receipt) {
         User currentUser = driverContext.getCurrentUser();
         Driver driver = driverContext.getCurrentDriver();
+        expenseService.requireBookable(request);
 
         Expense expense = Expense.builder()
                 .category(request.getCategory())

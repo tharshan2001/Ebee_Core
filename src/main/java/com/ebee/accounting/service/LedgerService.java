@@ -273,6 +273,7 @@ public class LedgerService {
     /** A manual correction that raises what we owe (a credit). */
     @Transactional
     public SupplierLedger recordSupplierOutstandingIncrease(UUID supplierId, BigDecimal amount, LocalDate effectiveDate, String description, String reference, UUID recordedBy) {
+        accountingPeriodService.requireBookableDate(effectiveDate, "an amount we owe");
         return postSupplierAdjustment(supplierId, BigDecimal.ZERO, amount, effectiveDate, description, reference, recordedBy);
     }
 

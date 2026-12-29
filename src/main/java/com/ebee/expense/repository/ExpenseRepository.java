@@ -55,11 +55,26 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
                          @Param("anyCreator") boolean anyCreator, @Param("creator") UUID creator,
                          @Param("q") String q, Pageable pageable);
 
-    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM Expense e WHERE e.status = 'APPROVED' AND e.dateIncurred >= :start AND e.dateIncurred <= :end")
+    @Query("SELECT COALESCE(SUM(e.amount), 0) + COALESCE((SELECT SUM(pc.amount) FROM ProfitCorrection pc WHERE pc.kind = com.ebee.accounting.entity.ProfitCorrection.Kind.EXPENSE AND CAST(pc.bookedAt AS LocalDate) >= :start AND CAST(pc.bookedAt AS LocalDate) <= :end), 0) FROM Expense e WHERE e.status = 'APPROVED' AND e.dateIncurred >= :start AND e.dateIncurred <= :end")
     BigDecimal sumApprovedByDateRange(@Param("start") LocalDate start, @Param("end") LocalDate end);
 
     @Query("SELECT e.category, COALESCE(SUM(e.amount), 0) FROM Expense e WHERE e.status = 'APPROVED' AND e.dateIncurred >= :start AND e.dateIncurred <= :end GROUP BY e.category")
-    List<Object[]> sumApprovedGroupByCategory(@Param("start") LocalDate start, @Param("end") LocalDate end);
+    List<Object[]> sumApprovedByCategory(@Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    /** Rows: [category name, amount] of the closed-month corrections booked in the period. */
+    @Query("SELECT pc.category, SUM(pc.amount) FROM ProfitCorrection pc WHERE pc.kind = com.ebee.accounting.entity.ProfitCorrection.Kind.EXPENSE "
+            + "AND CAST(pc.bookedAt AS LocalDate) >= :start AND CAST(pc.bookedAt AS LocalDate) <= :end GROUP BY pc.category")
+    List<Object[]> sumCorrectionsByCategory(@Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    /** Rows: [category, amount], adding up to {@link #sumApprovedByDateRange}. */
+    default List<Object[]> sumApprovedGroupByCategory(LocalDate start, LocalDate end) {
+        java.util.Map<ExpenseCategory, BigDecimal> sums = new java.util.TreeMap<>();
+        sumApprovedByCategory(start, end).forEach(r -> sums.merge((ExpenseCategory) r[0], (BigDecimal) r[1], BigDecimal::add));
+        sumCorrectionsByCategory(start, end)
+                .forEach(r -> sums.merge(ExpenseCategory.valueOf((String) r[0]), (BigDecimal) r[1], BigDecimal::add));
+        sums.values().removeIf(v -> v.signum() == 0);
+        return sums.entrySet().stream().map(e -> new Object[]{e.getKey(), e.getValue()}).toList();
+    }
 
     /** The discounts given on an order, without the entries that take them back. */
     @Query("SELECT e FROM Expense e LEFT JOIN FETCH e.createdBy LEFT JOIN FETCH e.approvedBy WHERE e.order.id = :orderId "

@@ -96,7 +96,7 @@ public class OrderSettlementService {
             restoreStock(order, lines, reason);
         }
         BigDecimal remainingValue = order.getTotalAmount();
-        return settleValueReduction(order, remainingValue, BigDecimal.ZERO, refundChoice, reason,
+        return settleValueReduction(order, remainingValue, BigDecimal.ZERO, refundChoice, null, reason,
                 AdvanceReferenceType.ORDER_CANCELLED);
     }
 
@@ -105,6 +105,11 @@ public class OrderSettlementService {
      * products), lower {@code order.totalAmount}, and settle the money.
      */
     public Settlement returnLines(Order order, List<ReturnLine> lines, RefundChoice refundChoice, String reason) {
+        return returnLines(order, lines, refundChoice, null, reason);
+    }
+
+    /** @param paidBy CASH or BANK_TRANSFER when the office chose how to hand the money back, else null */
+    public Settlement returnLines(Order order, List<ReturnLine> lines, RefundChoice refundChoice, String paidBy, String reason) {
         BigDecimal returnedValue = BigDecimal.ZERO;
         // The same line can be listed more than once, so what counts is its total.
         java.util.Map<OrderItem, BigDecimal> asked = new java.util.IdentityHashMap<>();
@@ -131,7 +136,7 @@ public class OrderSettlementService {
         BigDecimal newTotal = order.getTotalAmount().subtract(returnedValue).max(BigDecimal.ZERO);
         order.setTotalAmount(newTotal);
         recordReturnForReports(order, lines, returnedValue.subtract(reversedTax));
-        return settleValueReduction(order, returnedValue, newTotal, refundChoice, reason,
+        return settleValueReduction(order, returnedValue, newTotal, refundChoice, paidBy, reason,
                 AdvanceReferenceType.ORDER_RETURNED);
     }
 
@@ -157,7 +162,7 @@ public class OrderSettlementService {
     // ── Core ───────────────────────────────────────────────────────────
 
     private Settlement settleValueReduction(Order order, BigDecimal valueRemoved, BigDecimal effectiveTotal,
-                                            RefundChoice refundChoice, String reason,
+                                            RefundChoice refundChoice, String paidBy, String reason,
                                             AdvanceReferenceType advanceRefType) {
         Customer customer = order.getCustomer();
         if (customer == null) {
@@ -198,7 +203,7 @@ public class OrderSettlementService {
                         "Refund: " + label, actor);
                 // Cash/bank goes back out of the account(s) the customer's money came into.
                 moneyAccountService.recordCustomerRefund(order.getId(), overpaid,
-                        order.getPaymentMethod() != null ? order.getPaymentMethod().name() : null, "Refund: " + label);
+                        order.getPaymentMethod() != null ? order.getPaymentMethod().name() : null, paidBy, "Refund: " + label);
                 refunded = overpaid;
             }
             paid = paid.subtract(overpaid);

@@ -189,6 +189,19 @@ public class OrderPaymentService {
         applyPayment(order, new RecordPaymentRequest(order.getOutstandingBalance(), PaymentMethod.CASH, null, null), true);
     }
 
+    /** A cheque needs its number, a bank or card payment its slip. */
+    public static void requireDetails(RecordPaymentRequest request) {
+        if (request.paymentMethod() == PaymentMethod.CHEQUE
+                && (request.chequeNumber() == null || request.chequeNumber().isBlank())) {
+            throw new IllegalArgumentException("Cheque number is required when paying by cheque");
+        }
+
+        if ((request.paymentMethod() == PaymentMethod.BANK_TRANSFER || request.paymentMethod() == PaymentMethod.CARD_PAYMENT)
+                && (request.proofFileUrl() == null || request.proofFileUrl().isBlank())) {
+            throw new IllegalArgumentException("Payment proof (slip/receipt) is required for " + request.paymentMethod());
+        }
+    }
+
     private OrderResponse applyPayment(Order order, RecordPaymentRequest request, boolean syncCustomer) {
         if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.RETURNED) {
             throw new IllegalArgumentException(
@@ -211,15 +224,7 @@ public class OrderPaymentService {
                     "Payment amount cannot exceed outstanding balance of " + order.getOutstandingBalance());
         }
 
-        if (request.paymentMethod() == PaymentMethod.CHEQUE
-                && (request.chequeNumber() == null || request.chequeNumber().isBlank())) {
-            throw new IllegalArgumentException("Cheque number is required when paying by cheque");
-        }
-
-        if ((request.paymentMethod() == PaymentMethod.BANK_TRANSFER || request.paymentMethod() == PaymentMethod.CARD_PAYMENT)
-                && (request.proofFileUrl() == null || request.proofFileUrl().isBlank())) {
-            throw new IllegalArgumentException("Payment proof (slip/receipt) is required for " + request.paymentMethod());
-        }
+        requireDetails(request);
 
 
         BigDecimal newPaidAmount = order.getPaidAmount().add(request.amount());

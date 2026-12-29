@@ -186,6 +186,7 @@ public class ReturnExchangeService {
         RefundChoice refundChoice = request.resolutionType() == ReturnExchangeResolution.ADVANCE
                 ? RefundChoice.CREDIT_ADVANCE : RefundChoice.REFUND;
         orderSettlementService.returnLines(order, lines, refundChoice,
+                refundChoice == RefundChoice.REFUND ? request.resolutionType().name() : null,
                 "Return exchange (" + request.resolutionType() + ")");
         commissionLifecycleService.adjustCommissionForOrder(order);
 

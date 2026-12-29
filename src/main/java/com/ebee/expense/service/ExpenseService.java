@@ -113,7 +113,7 @@ public class ExpenseService {
 
         expense = expenseRepository.save(expense);
         if (expense.getStatus() == ExpenseStatus.APPROVED) {
-            payOut(expense, null);
+            payOut(expense, request.getAccountId());
         }
         // Last, so a failure above can't leave an uploaded file nobody points to.
         if (receipt != null && !receipt.isEmpty()) {

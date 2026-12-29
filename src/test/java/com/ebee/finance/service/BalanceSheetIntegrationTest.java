@@ -310,12 +310,14 @@ class BalanceSheetIntegrationTest extends RealDatabaseTest {
 
     @Test
     void moneyThatReachedNoAccountShowsAsADifference() {
-        em.createQuery("DELETE FROM PaymentAccountDefault d WHERE d.purpose = 'CASH'").executeUpdate();
         inventory.addOpeningStock(null, List.of(oil.getId()), List.of(bd("7")), List.of(bd("250.00")),
                 List.of(LotInfo.NONE), List.of("Opening"));
         sell(2, "2000.00");
+        em.flush();
+        em.createQuery("DELETE FROM AccountTransaction t WHERE t.referenceType = 'PAYMENT' AND t.amount = 2000 "
+                + "AND t.recordedBy = :me").setParameter("me", admin.getId()).executeUpdate();
 
-        // The customer's account says 2,000 was paid, but no cash or bank account has it.
+        // The customer's account says 2,000 was paid, but no cash or bank account has it any more.
         assertThat(today().equityCheck().difference().subtract(start.equityCheck().difference()))
                 .isEqualByComparingTo("-2000");
     }

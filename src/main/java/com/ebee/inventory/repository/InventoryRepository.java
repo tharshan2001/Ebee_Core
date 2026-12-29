@@ -38,6 +38,8 @@ public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
     List<Inventory> findByProductIdInWithLock(@Param("productIds") Collection<UUID> productIds,
                                               @Param("locationId") UUID locationId);
 
+    boolean existsByLocationIdAndQuantityNot(UUID locationId, java.math.BigDecimal quantity);
+
     List<Inventory> findByProductIdInAndLocationId(Collection<UUID> productIds, UUID locationId);
 
     @Query("SELECT i FROM Inventory i LEFT JOIN FETCH i.product LEFT JOIN FETCH i.location WHERE i.quantity - i.reservedQuantity <= i.reorderLevel AND i.reorderLevel IS NOT NULL")

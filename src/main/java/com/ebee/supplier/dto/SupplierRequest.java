@@ -7,6 +7,7 @@ public record SupplierRequest(
         @NotBlank(message = "Name is required")
         String name,
         String contactPerson,
+        @jakarta.validation.constraints.Email(message = "This is not an email address")
         String email,
         String phone,
         @NotBlank(message = "Address line 1 is required")

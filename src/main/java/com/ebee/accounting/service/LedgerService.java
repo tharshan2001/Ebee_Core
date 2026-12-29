@@ -107,7 +107,7 @@ public class LedgerService {
                 .build();
         log.info("Customer ledger {}: customer={}, order={}, payment={}, debit={}, credit={}",
                 type, customerId, orderId, paymentId, debit, credit);
-        accountingPeriodService.requireOpenCurrentPeriod("CustomerLedger");
+        accountingPeriodService.requireOpenCurrentPeriod("changes to what customers owe");
         CustomerLedger saved = customerLedgerRepository.save(entry);
 
         accountingPeriodService.recordPeriodTransaction(
@@ -134,7 +134,7 @@ public class LedgerService {
                 .reference(reference)
                 .build();
         log.info("Recording supplier invoice: supplier={}, po={}, amount={}", supplierId, purchaseOrderId, amount);
-        accountingPeriodService.requireOpenCurrentPeriod("SupplierLedger");
+        accountingPeriodService.requireOpenCurrentPeriod("changes to what we owe suppliers");
         SupplierLedger saved = supplierLedgerRepository.save(entry);
 
         accountingPeriodService.recordPeriodTransaction(
@@ -163,7 +163,7 @@ public class LedgerService {
                 .reference(reference)
                 .build();
         log.info("Recording supplier payment: supplier={}, payment={}, amount={}", supplierId, supplierPaymentId, amount);
-        accountingPeriodService.requireOpenCurrentPeriod("SupplierLedger");
+        accountingPeriodService.requireOpenCurrentPeriod("changes to what we owe suppliers");
         SupplierLedger saved = supplierLedgerRepository.save(entry);
 
         accountingPeriodService.recordPeriodTransaction(
@@ -192,7 +192,7 @@ public class LedgerService {
                 .reference(reference)
                 .build();
         log.info("Recording supplier expense: supplier={}, expense={}, amount={}", supplierId, expenseId, amount);
-        accountingPeriodService.requireOpenCurrentPeriod("SupplierLedger");
+        accountingPeriodService.requireOpenCurrentPeriod("changes to what we owe suppliers");
         SupplierLedger saved = supplierLedgerRepository.save(entry);
 
         accountingPeriodService.recordPeriodTransaction(
@@ -222,7 +222,7 @@ public class LedgerService {
                 .reference(reference)
                 .build();
         log.info("Recording supplier return: supplier={}, po={}, amount={}", supplierId, purchaseOrderId, amount);
-        accountingPeriodService.requireOpenCurrentPeriod("SupplierLedger");
+        accountingPeriodService.requireOpenCurrentPeriod("changes to what we owe suppliers");
         SupplierLedger saved = supplierLedgerRepository.save(entry);
         accountingPeriodService.recordPeriodTransaction(
                 LedgerTransactionType.DEBIT.name(),
@@ -250,7 +250,7 @@ public class LedgerService {
                 .reference(reference)
                 .build();
         log.info("Recording supplier refund: supplier={}, po={}, amount={}", supplierId, purchaseOrderId, amount);
-        accountingPeriodService.requireOpenCurrentPeriod("SupplierLedger");
+        accountingPeriodService.requireOpenCurrentPeriod("changes to what we owe suppliers");
         SupplierLedger saved = supplierLedgerRepository.save(entry);
         accountingPeriodService.recordPeriodTransaction(
                 LedgerTransactionType.REFUND.name(),
@@ -289,7 +289,7 @@ public class LedgerService {
                 .reference(reference)
                 .build();
         log.info("Recording supplier adjustment: supplier={}, debit={}, credit={}, effectiveDate={}, description={}", supplierId, debit, credit, effectiveDate, description);
-        accountingPeriodService.requireOpenCurrentPeriod("SupplierLedger");
+        accountingPeriodService.requireOpenCurrentPeriod("changes to what we owe suppliers");
         SupplierLedger saved = supplierLedgerRepository.save(entry);
 
         accountingPeriodService.recordPeriodTransaction(
@@ -326,7 +326,7 @@ public class LedgerService {
                 .description(description)
                 .build();
         log.info("Recording agent commission: agent={}, commission={}, amount={}", agentId, commissionId, amount);
-        accountingPeriodService.requireOpenCurrentPeriod("AgentLedger");
+        accountingPeriodService.requireOpenCurrentPeriod("agent payments");
         AgentLedger saved = agentLedgerRepository.save(entry);
 
         accountingPeriodService.recordPeriodTransaction(
@@ -353,7 +353,7 @@ public class LedgerService {
                 .description(description)
                 .build();
         log.info("Recording agent payout: agent={}, payout={}, amount={}", agentId, payoutId, amount);
-        accountingPeriodService.requireOpenCurrentPeriod("AgentLedger");
+        accountingPeriodService.requireOpenCurrentPeriod("agent payments");
         AgentLedger saved = agentLedgerRepository.save(entry);
 
         accountingPeriodService.recordPeriodTransaction(
@@ -385,7 +385,7 @@ public class LedgerService {
                 .description(description)
                 .build();
         log.info("Recording agent commission reversal: agent={}, commission={}, amount={}", agentId, commissionId, amount);
-        accountingPeriodService.requireOpenCurrentPeriod("AgentLedger");
+        accountingPeriodService.requireOpenCurrentPeriod("agent payments");
         AgentLedger saved = agentLedgerRepository.save(entry);
 
         accountingPeriodService.recordPeriodTransaction(

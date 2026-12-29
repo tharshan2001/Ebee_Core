@@ -105,9 +105,13 @@ public class DriverAppController {
         if (availValue instanceof Boolean) {
             availability = Boolean.TRUE.equals(availValue) ? DriverAvailability.AVAILABLE : DriverAvailability.OFFLINE;
         } else if (availValue instanceof String s) {
-            availability = DriverAvailability.valueOf(s);
+            try {
+                availability = DriverAvailability.valueOf(s);
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("Choose available or offline"));
+            }
         } else {
-            return ResponseEntity.badRequest().body(ApiResponse.error("availability must be a boolean or string"));
+            return ResponseEntity.badRequest().body(ApiResponse.error("Choose available or offline"));
         }
         com.ebee.driver.dto.DriverResponse response = driverAppService.updateMyAvailability(availability);
         return ResponseEntity.ok(ApiResponse.success("Availability updated successfully", response));

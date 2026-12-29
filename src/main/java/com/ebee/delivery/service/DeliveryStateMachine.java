@@ -60,17 +60,11 @@ class DeliveryStateMachine implements DeliveryStateTransition {
 
         Set<DeliveryStatus> allowed = VALID_TRANSITIONS.getOrDefault(currentStatus, Set.of());
         if (!allowed.contains(newStatus)) {
-            String allowedList = allowed.isEmpty()
-                    ? "none (terminal state)"
-                    : String.join(", ",
-                            allowed.stream().map(Enum::name).sorted().toList());
-            throw new IllegalArgumentException(
-                    "Invalid delivery status transition: " + currentStatus + " → " + newStatus
-                            + ". Allowed: " + allowedList);
+            throw new IllegalArgumentException(newStatus.refusedFrom(currentStatus));
         }
 
         if (newStatus == DeliveryStatus.FAILED_PERMANENT && !isAdmin) {
-            throw new SecurityException("Only admins can mark a delivery as permanently failed");
+            throw new org.springframework.security.access.AccessDeniedException("Only the office can mark a delivery as permanently failed");
         }
 
         if (newStatus == DeliveryStatus.FAILED) {

@@ -1,5 +1,6 @@
 package com.ebee.shop.service;
 
+import com.ebee.common.exception.SignInRequiredException;
 import com.ebee.common.exception.RateLimitException;
 import com.ebee.notification.model.SmsRequest;
 import com.ebee.notification.sender.SmsSender;
@@ -8,7 +9,6 @@ import com.ebee.shop.repository.CustomerSessionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -117,7 +117,7 @@ public class ShopAuthService {
         return (token == null || token.isBlank() ? java.util.Optional.<CustomerSession>empty()
                 : sessions.findByTokenHash(sha256(token)))
                 .filter(session -> session.getExpiresAt().isAfter(LocalDateTime.now()))
-                .orElseThrow(() -> new BadCredentialsException("Sign in to continue"));
+                .orElseThrow(() -> new SignInRequiredException());
     }
 
     /** A phone belongs to whoever signed in on it last. */

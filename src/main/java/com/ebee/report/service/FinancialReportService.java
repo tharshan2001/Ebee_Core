@@ -34,6 +34,7 @@ public class FinancialReportService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final CommissionRepository commissionRepository;
+    private final com.ebee.commission.service.ReadyToPay readyToPay;
     private final ProductRepository productRepository;
     private final ExpenseRepository expenseRepository;
     private final com.ebee.adjustment.service.StockAdjustmentService stockAdjustmentService;
@@ -87,6 +88,7 @@ public class FinancialReportService {
                 .totalUnpaid(approved.add(processing))
                 .approvedAmount(approved)
                 .processingAmount(processing)
+                .readyToPay(readyToPay.amount(null))
                 .approvedCount(approvedCount)
                 .processingCount(processingCount)
                 .processingAgents(commissionRepository.countAgentsByStatus(CommissionStatus.PROCESSING))

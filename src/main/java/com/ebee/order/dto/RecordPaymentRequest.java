@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 public record RecordPaymentRequest(
         @NotNull(message = "Payment amount is required")
         @Positive(message = "Payment amount must be positive")
+        @jakarta.validation.constraints.DecimalMin(value = "0.01", message = "The smallest payment is 0.01")
         BigDecimal amount,
 
         @NotNull(message = "Payment method is required")

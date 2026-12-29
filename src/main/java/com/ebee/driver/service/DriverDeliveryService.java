@@ -134,6 +134,9 @@ public class DriverDeliveryService {
         if (request.getStatus() == DeliveryStatus.DELIVERED) {
             throw new IllegalArgumentException(DeliveryService.PROOF_REQUIRED);
         }
+        if (order.getDeliveryStatus() == request.getStatus()) {
+            return toDriverDeliveryResponse(order); // the app asks again when the first answer was lost
+        }
         assertDriverCanTransition(order.getDeliveryStatus(), request.getStatus());
 
         if (request.getDriverNotes() != null) {
@@ -175,8 +178,7 @@ public class DriverDeliveryService {
 
         if (order.getDeliveryStatus() != DeliveryStatus.IN_TRANSIT) {
             throw new IllegalArgumentException(
-                    "Delivery can only be completed from IN_TRANSIT. Current status: " + order.getDeliveryStatus()
-                            + ". Update status to IN_TRANSIT first via updateDeliveryStatus.");
+                    "Start this delivery before finishing it. It is " + order.getDeliveryStatus().words() + " now");
         }
 
         // Both are checked before either is uploaded, so a refused request stores nothing.
@@ -240,7 +242,7 @@ public class DriverDeliveryService {
         };
         if (!allowed.contains(target)) {
             throw new IllegalArgumentException(
-                    "Cannot transition from " + current + " to " + target);
+                    target.refusedFrom(current));
         }
     }
 

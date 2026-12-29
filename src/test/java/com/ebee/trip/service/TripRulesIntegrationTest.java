@@ -242,4 +242,22 @@ class TripRulesIntegrationTest extends RealDatabaseTest {
         assertThat(after.getPaidAmount()).isEqualByComparingTo("300.00");
         assertThat(after.getOutstandingBalance()).isEqualByComparingTo("585.00");
     }
+
+    @Test
+    void theDriverAppMayAskForTheSameStepTwice() {
+        Order order = shipped(PaymentMethod.COD);
+        runningTripWith(order);
+        signInAs(driverUser);
+        com.ebee.driver.dto.DriverDeliveryStatusRequest pickedUp = new com.ebee.driver.dto.DriverDeliveryStatusRequest();
+        pickedUp.setStatus(DeliveryStatus.PICKED_UP);
+        driverDeliveries.updateDeliveryStatus(order.getId(), pickedUp);
+        driverDeliveries.updateDeliveryStatus(order.getId(), pickedUp);
+        assertThat(orderRepository.findById(order.getId()).orElseThrow().getDeliveryStatus()).isEqualTo(DeliveryStatus.PICKED_UP);
+
+        assertThatThrownBy(() -> driverDeliveries.completeDelivery(order.getId(), null, null, null, null, null))
+                .hasMessage("Start this delivery before finishing it. It is picked up now");
+        pickedUp.setStatus(DeliveryStatus.PENDING);
+        assertThatThrownBy(() -> driverDeliveries.updateDeliveryStatus(order.getId(), pickedUp))
+                .hasMessage("This delivery is picked up, so it can't be marked waiting");
+    }
 }

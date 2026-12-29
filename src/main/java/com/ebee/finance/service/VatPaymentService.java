@@ -59,7 +59,7 @@ public class VatPaymentService {
             throw new IllegalStateException("Only LKR " + due.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP).toPlainString()
                     + " VAT is due, so LKR " + amount.toPlainString() + " cannot be paid");
         }
-        accountingPeriodService.requireOpenCurrentPeriod("VAT payment");
+        accountingPeriodService.requireOpenCurrentPeriod("a VAT payment");
 
         String reference = request.reference() == null || request.reference().isBlank() ? null : request.reference().trim();
         AccountTransaction txn = moneyAccountService.recordMovement(AccountTransaction.Direction.OUT, amount, "VAT_PAYMENT",

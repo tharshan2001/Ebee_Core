@@ -19,7 +19,8 @@ import static org.mockito.Mockito.when;
 class LocationServiceTest {
 
     private final LocationRepository repo = mock(LocationRepository.class);
-    private final LocationService service = new LocationService(repo, mock(AgentRepository.class));
+    private final LocationService service = new LocationService(repo, mock(AgentRepository.class),
+            mock(com.ebee.inventory.repository.InventoryRepository.class));
     private Location main;
     private Location agentHome;
 

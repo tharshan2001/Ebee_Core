@@ -18,7 +18,7 @@ public final class TripMeters {
         if (value.signum() < 0) {
             throw new IllegalStateException(label + " reading cannot be negative");
         }
-        return value;
+        return value.setScale(1, java.math.RoundingMode.HALF_UP); // as it is stored, so the mileage adds up
     }
 
     /** The mileage of a finished or cancelled trip is final. */
@@ -30,7 +30,7 @@ public final class TripMeters {
 
     /** Records the end meter and works the mileage out as end minus start. */
     public static void close(Trip trip, BigDecimal endMeterKm) {
-        reading(endMeterKm, "End meter");
+        endMeterKm = reading(endMeterKm, "End meter");
         BigDecimal start = trip.getStartMeterKm();
         if (start != null) {
             if (endMeterKm.compareTo(start) < 0) {

@@ -43,7 +43,7 @@
           <div th:text="${company.address}">Address</div>
           <div th:text="${company.phone}">Phone</div>
           <div th:text="${company.email}">Email</div>
-          <div th:if="${company.registration}" th:text="'Reg: ' + ${company.registration}">Reg</div>
+          <div th:unless="${#strings.isEmpty(company.registration)}" th:text="'Reg: ' + ${company.registration}">Reg</div>
         </div>
       </td>
       <td style="width: 140px; text-align: right; vertical-align: middle;">

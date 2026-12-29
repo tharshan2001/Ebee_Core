@@ -10,9 +10,11 @@ import lombok.Data;
 public class CustomerRequest {
 
     @NotBlank(message = "First name is required")
+    @jakarta.validation.constraints.Size(max = 100, message = "First name can have at most 100 characters")
     private String firstName;
 
     @NotBlank(message = "Last name is required")
+    @jakarta.validation.constraints.Size(max = 100, message = "Last name can have at most 100 characters")
     private String lastName;
 
     @NotBlank(message = "Phone is required")
@@ -28,6 +30,7 @@ public class CustomerRequest {
 
     private Boolean clearEmail;
 
+    @jakarta.validation.constraints.Size(max = 50, message = "Book number can have at most 50 characters")
     private String bookNo;
 
     private String vatNumber;

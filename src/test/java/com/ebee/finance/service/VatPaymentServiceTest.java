@@ -51,7 +51,7 @@ class VatPaymentServiceTest {
 
         assertThat(response.amount()).isEqualByComparingTo("600.00");
         assertThat(response.vatDueAfter()).isEqualByComparingTo("300.00");
-        verify(periods).requireOpenCurrentPeriod("VAT payment");
+        verify(periods).requireOpenCurrentPeriod("a VAT payment");
         verify(vatService).post(eq(VatEntry.Direction.OUTPUT), eq(VatEntry.SourceType.REMITTANCE), eq(txnId),
                 eq("Nov return"), eq(BigDecimal.ZERO), eq(new BigDecimal("-600.00")));
     }

@@ -77,7 +77,7 @@ public class OrderDiscountService {
                     "A discount cannot be more than the balance of " + order.getOutstandingBalance());
         }
         // It is a booking in today's books, so not into a closed month.
-        accountingPeriodService.requireOpenCurrentPeriod("Discount");
+        accountingPeriodService.requireOpenCurrentPeriod("a discount");
 
         UUID userId = securityService.getCurrentUserId();
         User admin = userRepository.findById(userId)
@@ -150,7 +150,7 @@ public class OrderDiscountService {
             throw new IllegalArgumentException("The order is " + order.getStatus().name().toLowerCase()
                     + ", so its discount no longer counts");
         }
-        accountingPeriodService.requireOpenCurrentPeriod("Discount");
+        accountingPeriodService.requireOpenCurrentPeriod("a discount");
 
         String why = reason.trim();
         BigDecimal amount = billDiscounts.undo(order, discount, why, securityService.getCurrentUserId());

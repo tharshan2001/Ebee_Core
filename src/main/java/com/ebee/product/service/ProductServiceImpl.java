@@ -75,6 +75,7 @@ public class ProductServiceImpl implements ProductService {
             throw new IllegalArgumentException("Item code already exists: " + request.getItemCode());
         }
 
+        requireName(request.getName());
         request.setCategory(categoryService.findByNameOrThrow(request.getCategory()).getName());
         String sub = request.getSubCategory() == null || request.getSubCategory().isBlank() ? null : request.getSubCategory().trim();
         if (sub != null) {
@@ -90,6 +91,7 @@ public class ProductServiceImpl implements ProductService {
         if (product.getPrice() == null) {
             product.setPrice(BigDecimal.ZERO);
         }
+        requireDiscountWithinPrice(request.getDiscountType(), request.getDiscountValue(), product.getPrice());
         if (product.getCostPrice() == null) {
             product.setCostPrice(BigDecimal.ZERO);
         }
@@ -350,6 +352,7 @@ public class ProductServiceImpl implements ProductService {
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "id", id));
 
         if (request.getName() != null) {
+            requireName(request.getName());
             product.setName(request.getName());
         }
         if (request.getItemCode() != null && !request.getItemCode().isBlank()) {
@@ -381,6 +384,11 @@ public class ProductServiceImpl implements ProductService {
         if (request.isDiscountFieldsSet()) {
             product.setDiscountType(request.getDiscountType() != null ? request.getDiscountType().name() : null);
             product.setDiscountValue(request.getDiscountValue());
+        }
+        // Only when one of them is changed, so an older product can still have its other details edited.
+        if (request.getPrice() != null || request.isDiscountFieldsSet()) {
+            requireDiscountWithinPrice(product.getDiscountType() == null ? null : com.ebee.common.enums.DiscountType.valueOf(product.getDiscountType()),
+                    product.getDiscountValue(), product.getPrice());
         }
         if (request.isDiscountDatesSet()) {
             product.setDiscountStartsAt(request.getDiscountStartsAt());
@@ -703,6 +711,18 @@ public class ProductServiceImpl implements ProductService {
             return true;
         } catch (IllegalArgumentException e) {
             return false;
+        }
+    }
+
+    private static void requireName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Name is required");
+        }
+    }
+
+    private static void requireDiscountWithinPrice(com.ebee.common.enums.DiscountType type, BigDecimal discount, BigDecimal price) {
+        if (type == com.ebee.common.enums.DiscountType.FIXED && discount != null && price != null && discount.compareTo(price) > 0) {
+            throw new IllegalArgumentException("The discount is more than the price");
         }
     }
 

@@ -127,7 +127,7 @@ public class DriverTripService {
             throw new AccessDeniedException("This trip is not assigned to you");
         }
         if (trip.getStatus() != TripStatus.PLANNED) {
-            throw new IllegalStateException("Only PLANNING trips can be started");
+            throw new IllegalStateException("This trip has already been started or is over");
         }
 
         driverContext.lockDriver(driver);

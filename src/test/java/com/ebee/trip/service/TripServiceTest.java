@@ -296,7 +296,7 @@ class TripServiceTest {
 
         assertThatThrownBy(() -> tripService.startTrip(tripId))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Only PLANNING trips can be started");
+                .hasMessageContaining("already been started");
     }
 
     // ----- addOrdersToTrip -----
@@ -553,7 +553,7 @@ class TripServiceTest {
 
         assertThatThrownBy(() -> tripService.completeTrip(tripId))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Only IN_PROGRESS trips can be confirmed");
+                .hasMessageContaining("on the road can be confirmed");
     }
 
     @Test
@@ -622,7 +622,7 @@ class TripServiceTest {
 
         assertThatThrownBy(() -> tripService.deleteTrip(tripId))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Only PLANNING trips can be deleted");
+                .hasMessageContaining("not started can be deleted");
     }
 
     // ----- updateMileage -----

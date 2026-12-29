@@ -15,6 +15,9 @@ public class CommissionResponse {
     private String agentCode;
     private String agentName;
     private BigDecimal agentTotalSales;
+    /** What the agent owes us from returns; it comes off the next payment. */
+    @com.ebee.common.json.AdminOnly
+    private BigDecimal agentOwes;
     private UUID orderId;
     private String orderNumber;
     private BigDecimal orderAmount;

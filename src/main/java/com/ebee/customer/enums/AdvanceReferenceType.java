@@ -5,5 +5,7 @@ public enum AdvanceReferenceType {
     ORDER_RETURNED,
     PAYMENT,
     REFUND,
-    ADMIN_ADJUSTMENT
+    ADMIN_ADJUSTMENT,
+    /** Money the customer paid ahead, or got back, without an order. */
+    PAID_AHEAD
 }

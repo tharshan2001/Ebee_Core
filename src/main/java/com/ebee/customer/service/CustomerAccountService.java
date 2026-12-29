@@ -218,6 +218,15 @@ public class CustomerAccountService {
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
 
+        boolean moneyMoved = request.paymentMethod() != null;
+        if (moneyMoved) {
+            requireRealMoney(request.paymentMethod());
+            if (request.amount().signum() > 0) {
+                OrderPaymentService.requireDetails(new RecordPaymentRequest(request.amount(), request.paymentMethod(),
+                        request.chequeNumber(), request.proofFileUrl()));
+            }
+        }
+
         BigDecimal previousAdvance = customer.getAdvanceBalance();
         BigDecimal newBalance = previousAdvance.add(request.amount());
 
@@ -230,15 +239,26 @@ public class CustomerAccountService {
                 .customer(customer)
                 .amount(request.amount())
                 .balanceAfter(newBalance)
-                .transactionType(AdvanceTransactionType.MANUAL_ADJUSTMENT)
-                .referenceType(AdvanceReferenceType.ADMIN_ADJUSTMENT)
+                .transactionType(moneyMoved ? AdvanceTransactionType.ADVANCE_CREDIT : AdvanceTransactionType.MANUAL_ADJUSTMENT)
+                .referenceType(moneyMoved ? AdvanceReferenceType.PAID_AHEAD : AdvanceReferenceType.ADMIN_ADJUSTMENT)
                 .description(request.description())
                 .build();
 
         customer.setAdvanceBalance(newBalance);
         customerRepository.save(customer);
         advanceTransactionRepository.save(transaction);
-        // Wallet only: manual advance changes don't touch the receivable ledger.
+        // Never the receivable ledger: an advance is money we hold, not money owed to us.
+        if (moneyMoved) {
+            boolean in = request.amount().signum() > 0;
+            moneyAccountService.recordMovement(in ? com.ebee.finance.entity.AccountTransaction.Direction.IN
+                            : com.ebee.finance.entity.AccountTransaction.Direction.OUT,
+                    request.amount().abs(), request.paymentMethod().name(), request.accountId(),
+                    in ? com.ebee.finance.entity.AccountTransaction.Type.CUSTOMER_RECEIPT
+                            : com.ebee.finance.entity.AccountTransaction.Type.CUSTOMER_REFUND,
+                    "CUSTOMER_ADVANCE", transaction.getId(),
+                    (in ? "Advance from " : "Advance returned to ") + customer.getFirstName() + " " + customer.getLastName()
+                            + via(request.paymentMethod(), request.chequeNumber()));
+        }
 
         publishDuesChange(customer, customer.getOutstandingBalance(), previousAdvance,
                 DuesChangeType.MANUAL_ADJUSTMENT);
@@ -286,6 +306,20 @@ public class CustomerAccountService {
         );
     }
 
+    private static void requireRealMoney(com.ebee.order.enums.PaymentMethod method) {
+        if (method == com.ebee.order.enums.PaymentMethod.CREDIT) {
+            throw new IllegalArgumentException(
+                    "Credit is not a way of paying. Choose how the money was paid, or use the customer's advance.");
+        }
+        if (method == com.ebee.order.enums.PaymentMethod.DISCOUNT) {
+            throw new IllegalArgumentException("A discount is given with Give discount, not as a payment");
+        }
+    }
+
+    private static String via(com.ebee.order.enums.PaymentMethod method, String chequeNumber) {
+        return " via " + method + (chequeNumber == null || chequeNumber.isBlank() ? "" : " no. " + chequeNumber.trim());
+    }
+
     @Transactional
     public CustomerPaymentResponse recordCustomerPayment(UUID customerId, RecordPaymentRequest request) {
         customerRepository.lockUnpaidOrders(customerId);
@@ -293,13 +327,8 @@ public class CustomerAccountService {
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
 
-        if (request.paymentMethod() == com.ebee.order.enums.PaymentMethod.CREDIT) {
-            throw new IllegalArgumentException(
-                    "Credit is not a way of paying. Choose how the money was paid, or use the customer's advance.");
-        }
-        if (request.paymentMethod() == com.ebee.order.enums.PaymentMethod.DISCOUNT) {
-            throw new IllegalArgumentException("A discount is given with Give discount, not as a payment");
-        }
+        requireRealMoney(request.paymentMethod());
+        OrderPaymentService.requireDetails(request);
 
         List<Order> unpaidOrders = orderRepository.findByCustomerIdAndPaymentStatusInWithDetails(
                 customerId, List.of(PaymentStatus.UNPAID, PaymentStatus.PARTIALLY_PAID));
@@ -327,13 +356,13 @@ public class CustomerAccountService {
                         customerId,
                         null,
                         adjustmentPayment,
-                        "Payment for outstanding adjustment via " + request.paymentMethod(),
+                        "Payment for outstanding adjustment" + via(request.paymentMethod(), request.chequeNumber()),
                         securityService.getCurrentUserId()
                 );
                 remaining = remaining.subtract(adjustmentPayment);
                 moneyAccountService.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.IN, adjustmentPayment, request.paymentMethod().name(),
                         request.accountId(), com.ebee.finance.entity.AccountTransaction.Type.CUSTOMER_RECEIPT, "CUSTOMER", customerId,
-                        "Account payment via " + request.paymentMethod());
+                        "Account payment" + via(request.paymentMethod(), request.chequeNumber()));
             }
         }
 

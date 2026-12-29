@@ -35,4 +35,7 @@ public class ExpenseRequest {
 
     /** Petrol: litres bought. */
     private BigDecimal litres;
+
+    /** Office only: the account it was paid from; empty = the default for expenses. */
+    private UUID accountId;
 }

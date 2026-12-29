@@ -157,7 +157,7 @@ class OrderSettlementLedgerScenarioTest {
         assertThat(result.refunded()).isEqualByComparingTo("10000");
         // The money goes back from wherever it was received.
         verify(moneyAccountService).recordCustomerRefund(eq(order.getId()),
-                org.mockito.ArgumentMatchers.argThat(x -> x.compareTo(new BigDecimal("10000")) == 0), any(), any());
+                org.mockito.ArgumentMatchers.argThat(x -> x.compareTo(new BigDecimal("10000")) == 0), any(), any(), any());
         assertThat(ledgerBalance()).isZero();
         assertLedgerMatchesOrder(order);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.REFUNDED);

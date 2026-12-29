@@ -33,8 +33,6 @@ import java.util.UUID;
 @Service
 public class MoneyAccountService {
 
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MoneyAccountService.class);
-
     private final PaymentAccountRepository accountRepository;
     private final AccountTransactionRepository transactionRepository;
     private final PaymentAccountDefaultRepository defaultRepository;
@@ -58,26 +56,31 @@ public class MoneyAccountService {
     /**
      * Record money moving through the account picked by the caller, or else the default account
      * for {@code purpose} (a payment method name like CASH/CHEQUE, or EXPENSE / COMMISSION_PAYOUT /
-     * REFUND). Returns null — and records nothing — when no account applies (e.g. CREDIT, which
-     * moves no money) or the amount is zero.
+     * REFUND). Returns null when no money moves (a zero amount, or CREDIT). Refused when there is no
+     * account to use, since the ledgers would then show money the accounts never saw.
      */
     @Transactional
     public AccountTransaction recordMovement(Direction direction, BigDecimal amount, String purpose, UUID accountId,
                                              Type type, String referenceType, UUID referenceId, String description) {
+        return recordMovement(direction, amount, purpose, accountId, type, referenceType, referenceId, description, LocalDate.now());
+    }
+
+    /** As above, for something that happened on an earlier day. */
+    @Transactional
+    public AccountTransaction recordMovement(Direction direction, BigDecimal amount, String purpose, UUID accountId,
+                                             Type type, String referenceType, UUID referenceId, String description,
+                                             LocalDate date) {
         if (amount == null || amount.signum() <= 0) {
             return null;
         }
         PaymentAccount account = accountId != null ? requireActive(accountId) : defaultAccount(purpose);
         if (account == null) {
-            // CREDIT legitimately moves no money; anything else with no account means the cash/bank
-            // books will be short of a movement the ledgers already show.
-            if (!"CREDIT".equals(purpose)) {
-                log.warn("No active account for purpose '{}': {} {} ({} {}) was NOT recorded in the money accounts",
-                        purpose, direction, amount, referenceType, referenceId);
+            if ("CREDIT".equals(purpose)) {
+                return null;
             }
-            return null;
+            throw noAccountFor(purpose);
         }
-        return transactionRepository.save(new AccountTransaction(account, LocalDate.now(), direction, amount, type,
+        return transactionRepository.save(new AccountTransaction(account, date, direction, amount, type,
                 referenceType, referenceId, null, description, securityService.getCurrentUserId()));
     }
 
@@ -108,7 +111,7 @@ public class MoneyAccountService {
             chosen = refund != null ? refund.getId() : null;
         }
         if (chosen == null) {
-            return null;
+            throw noAccountFor("REFUND");
         }
         return recordMovement(Direction.OUT, amount, purpose, chosen, type, referenceType, referenceId, description);
     }
@@ -117,9 +120,14 @@ public class MoneyAccountService {
      * Refunds a customer from the account(s) their money for this order came into, newest receipt
      * first. Whatever no receipt covers (paid from an advance, or before receipts were recorded, or
      * into an account since closed or already banked) goes out as {@link #recordPayout} would.
+     *
+     * @param paidBy how the money is handed back, when the office chose: CASH leaves a cash account and
+     *               BANK_TRANSFER a bank account, whatever the customer paid with. Null = as it came in.
      */
     @Transactional
-    public void recordCustomerRefund(UUID orderId, BigDecimal amount, String fallbackPurpose, String description) {
+    public void recordCustomerRefund(UUID orderId, BigDecimal amount, String fallbackPurpose, String paidBy, String description) {
+        PaymentAccount.Type only = "CASH".equals(paidBy) ? PaymentAccount.Type.CASH
+                : "BANK_TRANSFER".equals(paidBy) ? PaymentAccount.Type.BANK : null;
         Map<UUID, BigDecimal> held = new java.util.LinkedHashMap<>();
         Map<UUID, PaymentAccount> received = new java.util.HashMap<>();
         for (AccountTransaction receipt : transactionRepository.receiptsForOrder(orderId)) {
@@ -136,7 +144,7 @@ public class MoneyAccountService {
             PaymentAccount account = received.get(entry.getKey());
             BigDecimal part = remaining.min(entry.getValue());
             // Cheques are banked in bulk: only hand one back while the account still holds enough.
-            if (part.signum() <= 0 || !account.isActive()
+            if (part.signum() <= 0 || !account.isActive() || (only != null && account.getType() != only)
                     || (account.getType() == PaymentAccount.Type.CHEQUES_IN_HAND
                         && balance(account.getId(), LocalDate.now()).compareTo(part) < 0)) {
                 continue;
@@ -145,8 +153,21 @@ public class MoneyAccountService {
             remaining = remaining.subtract(part);
         }
         if (remaining.signum() > 0) {
-            recordPayout(remaining, fallbackPurpose, null, Type.CUSTOMER_REFUND, "ORDER", orderId, description);
+            String purpose = paidBy != null ? paidBy : fallbackPurpose;
+            PaymentAccount usual = defaultAccount(purpose);
+            if (usual != null && usual.getType() == PaymentAccount.Type.CHEQUES_IN_HAND
+                    && balance(usual.getId(), LocalDate.now()).compareTo(remaining) < 0) {
+                // The cheque is in the bank already, so its money comes back from there.
+                purpose = "BANK_TRANSFER";
+            }
+            recordPayout(remaining, purpose, null, Type.CUSTOMER_REFUND, "ORDER", orderId, description);
         }
+    }
+
+    private static IllegalStateException noAccountFor(String purpose) {
+        String what = purpose == null ? "this payment" : purpose.toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        return new IllegalStateException("No active account is set for " + what
+                + ", so nothing was saved. Choose an account, or set the default in Bank & Cash.");
     }
 
     /** The account {@link #recordMovement} would use for {@code purpose} when the caller picks none. */
@@ -209,6 +230,15 @@ public class MoneyAccountService {
         account.setType(request.type());
         account.setBankName(request.bankName());
         account.setAccountNumber(request.accountNumber());
+        if (Boolean.FALSE.equals(request.active()) && account.isActive()) {
+            List<String> uses = defaultRepository.findAll().stream()
+                    .filter(d -> d.getAccount().getId().equals(id))
+                    .map(d -> d.getPurpose().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')).sorted().toList();
+            if (!uses.isEmpty()) {
+                throw new IllegalStateException("'" + account.getName() + "' is the default account for "
+                        + String.join(", ", uses) + ". Choose another default first.");
+            }
+        }
         if (request.active() != null) {
             account.setActive(request.active());
         }

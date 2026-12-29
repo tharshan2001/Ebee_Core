@@ -33,13 +33,21 @@ public final class AdjustmentDtos {
                               LocalDate expiryDate) {
     }
 
-    /** locationId empty = the default location; adjustmentDate empty = today. */
+    /**
+     * locationId empty = the default location; adjustmentDate empty = today. recoveredAccountId is where the
+     * recovered money went; empty = the default account for bank transfers.
+     */
     public record CreateRequest(UUID locationId,
                                 LocalDate adjustmentDate,
                                 @NotNull Type type,
                                 @NotBlank @Size(max = 1000) String reason,
-                                @DecimalMin("0") BigDecimal amountRecovered,
+                                @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal amountRecovered,
+                                UUID recoveredAccountId,
                                 @NotEmpty @Size(max = 200) List<@Valid LineRequest> lines) {
+        public CreateRequest(UUID locationId, LocalDate adjustmentDate, Type type, String reason,
+                             BigDecimal amountRecovered, List<LineRequest> lines) {
+            this(locationId, adjustmentDate, type, reason, amountRecovered, null, lines);
+        }
     }
 
     public record LineResponse(UUID productId, String productName, String productItemCode, Direction direction,

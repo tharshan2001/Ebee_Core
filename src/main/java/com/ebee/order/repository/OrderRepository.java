@@ -159,6 +159,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             + " - COALESCE((SELECT SUM(l.debit) FROM CustomerLedger l WHERE l.transactionType = 'REFUND' AND l.createdAt >= :start AND l.createdAt < :end), 0)"
             // Advance use is stored as a negative amount.
             + " + COALESCE((SELECT SUM(a.amount) FROM CustomerAdvanceTransaction a WHERE a.transactionType = com.ebee.customer.enums.AdvanceTransactionType.ADVANCE_USED AND a.order IS NOT NULL AND a.createdAt >= :start AND a.createdAt < :end), 0)"
+            + " + COALESCE((SELECT SUM(b.amount) FROM CustomerAdvanceTransaction b WHERE b.referenceType = com.ebee.customer.enums.AdvanceReferenceType.PAID_AHEAD AND b.createdAt >= :start AND b.createdAt < :end), 0)"
             + " FROM Payment p WHERE p.paymentMethod <> com.ebee.order.enums.PaymentMethod.DISCOUNT AND p.createdAt >= :start AND p.createdAt < :end")
     BigDecimal sumCollectedRevenueByDateRange(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 

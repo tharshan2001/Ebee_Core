@@ -87,16 +87,19 @@ public class StockAdjustmentService {
     private final ProductRepository productRepository;
     private final SecurityService securityService;
     private final com.ebee.accounting.service.AccountingPeriodService periods;
+    private final com.ebee.finance.service.MoneyAccountService moneyAccounts;
 
     public StockAdjustmentService(JdbcTemplate jdbc, InventoryService inventoryService, LocationService locationService,
                                   ProductRepository productRepository, SecurityService securityService,
-                                  com.ebee.accounting.service.AccountingPeriodService periods) {
+                                  com.ebee.accounting.service.AccountingPeriodService periods,
+                                  com.ebee.finance.service.MoneyAccountService moneyAccounts) {
         this.jdbc = jdbc;
         this.inventoryService = inventoryService;
         this.locationService = locationService;
         this.productRepository = productRepository;
         this.securityService = securityService;
         this.periods = periods;
+        this.moneyAccounts = moneyAccounts;
     }
 
     @Transactional
@@ -125,6 +128,9 @@ public class StockAdjustmentService {
                         + "amount_recovered, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 id, refNo, location.getId(), date, request.type().name(), request.reason().trim(), recovered,
                 currentUserOrNull());
+        if (recovered.signum() > 0 && request.type() != Type.ABNORMAL) {
+            throw new IllegalArgumentException("Money is only recovered on lost or damaged stock (an abnormal adjustment)");
+        }
 
         String note = refNo + " - " + request.reason().trim();
         List<LineRequest> decreases = request.lines().stream().filter(l -> l.direction() == Direction.DECREASE).toList();
@@ -167,6 +173,17 @@ public class StockAdjustmentService {
                     UUID.randomUUID(), id, r.line.productId(), r.line.direction().name(), r.line.quantity(), r.unitCost,
                     r.value, r.line.direction() == Direction.INCREASE ? blankToNull(r.line.lotNumber()) : null,
                     r.line.direction() == Direction.INCREASE ? r.line.expiryDate() : null);
+        }
+        if (recovered.signum() > 0) {
+            BigDecimal loss = rows.stream()
+                    .map(r -> r.line.direction() == Direction.DECREASE ? r.value : r.value.negate())
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (recovered.compareTo(loss) > 0) {
+                throw new IllegalArgumentException("The amount recovered (" + recovered + ") is more than the loss (" + loss + ")");
+            }
+            moneyAccounts.recordMovement(com.ebee.finance.entity.AccountTransaction.Direction.IN, recovered, "BANK_TRANSFER",
+                    request.recoveredAccountId(), com.ebee.finance.entity.AccountTransaction.Type.LOSS_RECOVERY,
+                    "STOCK_ADJUSTMENT", id, "Recovered on " + note, date);
         }
         return get(id);
     }

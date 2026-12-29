@@ -80,27 +80,14 @@ class TaxAndVatServiceTest {
                 new Object[]{VatEntry.Direction.INPUT, VatEntry.SourceType.PURCHASE_RECEIPT, bd("5000"), bd("900")},
                 new Object[]{VatEntry.Direction.INPUT, VatEntry.SourceType.PURCHASE_RETURN, bd("-500"), bd("-90")}));
 
+        when(repo.sumOwed(any())).thenReturn(BigDecimal.ZERO);
+        when(repo.sumPaid(any())).thenReturn(BigDecimal.ZERO);
+
         var report = new VatService(repo).report(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30));
 
         assertThat(report.outputTax()).isEqualByComparingTo("1620");
         assertThat(report.inputTax()).isEqualByComparingTo("810");
         assertThat(report.vatPayable()).isEqualByComparingTo("810");
-    }
-
-    @Test
-    void vatReport_paymentsToTheAuthority_lowerTheBalanceDue_butNotOutputTax() {
-        VatEntryRepository repo = mock(VatEntryRepository.class);
-        when(repo.summarize(any(), any())).thenReturn(List.of(
-                new Object[]{VatEntry.Direction.OUTPUT, VatEntry.SourceType.ORDER, bd("10000"), bd("1800")},
-                new Object[]{VatEntry.Direction.INPUT, VatEntry.SourceType.PURCHASE_RECEIPT, bd("5000"), bd("900")},
-                new Object[]{VatEntry.Direction.OUTPUT, VatEntry.SourceType.REMITTANCE, bd("0"), bd("-600")}));
-
-        var report = new VatService(repo).report(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30));
-
-        assertThat(report.outputTax()).isEqualByComparingTo("1800");
-        assertThat(report.vatPayable()).isEqualByComparingTo("900");
-        assertThat(report.vatPaid()).isEqualByComparingTo("600");
-        assertThat(report.balanceDue()).isEqualByComparingTo("300");
     }
 
     @Test

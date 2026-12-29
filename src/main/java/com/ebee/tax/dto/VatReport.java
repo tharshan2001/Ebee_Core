@@ -5,8 +5,9 @@ import java.time.LocalDate;
 
 /**
  * VAT return for a period. Credit note and purchase return figures are negative.
- * vatPayable = outputTax − inputTax (negative = refundable); vatPaid is what was paid to the tax
- * authority in the period and balanceDue = vatPayable − vatPaid.
+ * vatPayable = outputTax − inputTax (negative = refundable). A payment settles the oldest VAT first, on
+ * whatever day it is made: broughtForward is what earlier periods still leave open, vatPaid the part of
+ * this period settled so far, and balanceDue = broughtForward + vatPayable − vatPaid.
  */
 public record VatReport(
         LocalDate from, LocalDate to,
@@ -17,6 +18,7 @@ public record VatReport(
         BigDecimal purchaseReturnsTaxable, BigDecimal purchaseReturnsTax,
         BigDecimal inputTax,
         BigDecimal vatPayable,
+        BigDecimal broughtForward,
         BigDecimal vatPaid,
         BigDecimal balanceDue) {
 }

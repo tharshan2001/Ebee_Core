@@ -4,6 +4,8 @@ import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
 import com.ebee.product.dto.ProductResponse;
 import com.ebee.product.dto.ProductSearchResponse;
+import com.ebee.tax.service.TaxService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -18,10 +20,18 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 /**
  * Product reads are public, so every product leaving {@link ProductController} is trimmed to what the
  * caller may see. Admins see everything. Other signed-in users never see cost prices. Anonymous
- * visitors get what a shopper needs: no costs, stock levels, discount limits or sales figures.
+ * visitors get what a shopper needs: prices with VAT in them, and no costs, stock levels, discount limits
+ * or sales figures.
  */
 @RestControllerAdvice(assignableTypes = ProductController.class)
 public class ProductVisibilityAdvice implements ResponseBodyAdvice<Object> {
+
+    /** Looked up when a shopper asks: controller tests start this class without the services. */
+    private final ObjectProvider<TaxService> taxes;
+
+    public ProductVisibilityAdvice(ObjectProvider<TaxService> taxes) {
+        this.taxes = taxes;
+    }
 
     @Override
     public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
@@ -83,6 +93,9 @@ public class ProductVisibilityAdvice implements ResponseBodyAdvice<Object> {
             product.setMaxDiscountType(null);
             product.setMaxDiscountValue(null);
             product.setTotalSold(null);
+            var prices = taxes.getObject().shopPrices(java.util.Collections.singletonList(product.getTaxRateId()));
+            product.setPrice(prices.of(product.getPrice(), product.getTaxRateId()));
+            product.setEffectivePrice(prices.of(product.getEffectivePrice(), product.getTaxRateId()));
             product.setTaxRateId(null);
         }
     }

@@ -54,7 +54,7 @@ public class DriverService {
 
     @Transactional
     public DriverWithCredentialsResponse createDriver(DriverRequest request) {
-        request.setPhoneNumber(PhoneUtils.normalize(request.getPhoneNumber()));
+        request.setPhoneNumber(phoneOf(request));
         request.setEmail(EmailUtils.normalize(request.getEmail()));
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already exists: " + request.getEmail());
@@ -106,6 +106,11 @@ public class DriverService {
                 .build();
     }
 
+    private static String phoneOf(DriverRequest request) {
+        String phone = request.getPhoneNumber();
+        return phone == null || phone.isBlank() ? null : PhoneUtils.normalize(phone);
+    }
+
     @Transactional(readOnly = true)
     public DriverResponse getDriver(UUID id) {
         Driver driver = driverRepository.findById(id)
@@ -139,7 +144,7 @@ public class DriverService {
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
         if (request.getPhoneNumber() != null) {
-            user.setPhoneNumber(PhoneUtils.normalize(request.getPhoneNumber()));
+            user.setPhoneNumber(phoneOf(request));
         }
         userRepository.save(user);
 

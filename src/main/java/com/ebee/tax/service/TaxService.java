@@ -119,11 +119,43 @@ public class TaxService {
     @Transactional
     public TaxRate updateRate(UUID id, TaxRateRequest request) {
         TaxRate rate = requireRate(id);
+        String before = describe(rate);
+        if (rate.isActive() && Boolean.FALSE.equals(request.active())) {
+            // An inactive rate charges nothing, so its products would be sold without VAT.
+            long products = taxRateRepository.countProductsUsing(id);
+            if (products > 0) {
+                throw new IllegalStateException(products + (products == 1 ? " product uses" : " products use")
+                        + " this rate and would be sold without VAT. Give them another rate first.");
+            }
+        }
         rate.setName(request.name().trim());
         rate.setRate(request.rate());
         if (request.active() != null) {
             rate.setActive(request.active());
         }
+        if (!before.equals(describe(rate))) {
+            auditLogService.record(AuditAction.UPDATE, "TaxRate", id, before + " -> " + describe(rate));
+        }
         return taxRateRepository.save(rate);
+    }
+
+    private static String describe(TaxRate rate) {
+        return rate.getName() + " " + rate.getRate().stripTrailingZeros().toPlainString() + "%" + (rate.isActive() ? "" : " (inactive)");
+    }
+
+    // ── shop prices ────────────────────────────────────────────────────
+
+    /** What a shopper pays per unit for a product priced at {@code price}: VAT added when prices are kept without it. */
+    @Transactional(readOnly = true)
+    public ShopPrices shopPrices(Collection<UUID> taxRateIds) {
+        return new ShopPrices(getSettings().isPricesIncludeTax() ? Map.of() : effectiveRates(taxRateIds));
+    }
+
+    /** The rates to add to shop prices; none when VAT is off or already in the prices. */
+    public record ShopPrices(Map<UUID, BigDecimal> rates) {
+        public BigDecimal of(BigDecimal price, UUID taxRateId) {
+            BigDecimal rate = taxRateId == null ? null : rates.get(taxRateId);
+            return price == null || rate == null ? price : TaxCalculator.forUnit(price, rate, false).grossUnitPrice();
+        }
     }
 }

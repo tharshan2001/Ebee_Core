@@ -3,7 +3,9 @@ package com.ebee.order.service;
 import com.ebee.agent.entity.Agent;
 import com.ebee.customer.entity.Customer;
 import com.ebee.order.dto.OrderResponse;
+import com.ebee.export.service.ExportService;
 import com.ebee.order.entity.Order;
+import com.ebee.order.entity.OrderItem;
 import com.ebee.order.enums.OrderSource;
 import com.ebee.order.enums.OrderStatus;
 import com.ebee.support.RealDatabaseTest;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OrderSearchTest extends RealDatabaseTest {
 
     @Autowired private OrderService orders;
+    @Autowired private ExportService exports;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManager entityManager;
 
@@ -85,5 +89,30 @@ class OrderSearchTest extends RealDatabaseTest {
         assertThat(find("S_" + suffix, null, null).getTotalElements()).isZero();
         assertThat(find("S%" + suffix, null, null).getTotalElements()).isZero();
         assertThat(find("!" + suffix, null, null).getTotalElements()).isZero();
+    }
+
+    @Test
+    void theDownloadHoldsTheOrdersTheListShows() {
+        Customer other = customer();
+        other.setPhoneNumber2("0214567890");
+        other.setLastName("Buyer");
+        Agent agent = agent();
+        Order sold = order(30, other, agent, OrderStatus.PENDING);
+        sold.getItems().add(OrderItem.builder().order(sold).product(product("10")).quantity(BigDecimal.ONE)
+                .unitPrice(BigDecimal.TEN).subtotal(BigDecimal.TEN).build());
+        orderRepository.saveAndFlush(sold);
+
+        String agentName = agent.getUser().getFirstName() + " " + agent.getUser().getLastName();
+        for (String words : new String[]{suffix + "-30", "TEST BUYER", other.getPhoneNumber(), "0214567890", agentName, " "}) {
+            assertThat(downloaded(words, null)).as(words).contains(sold.getOrderNumber());
+        }
+        for (String words : new String[]{"S_" + suffix, "S%" + suffix, "nobody " + suffix}) {
+            assertThat(downloaded(words, null)).as(words).isEmpty();
+        }
+        assertThat(downloaded(suffix + "-30", LocalDate.now().plusDays(2))).isEmpty();
+    }
+
+    private List<Object> downloaded(String words, LocalDate from) {
+        return exports.orders(from, null, null, words).rows().stream().map(r -> (Object) r.get(0)).toList();
     }
 }

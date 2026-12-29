@@ -70,7 +70,7 @@ class AccountingPeriodPostingTest {
         assertThatThrownBy(() -> service.recordPeriodTransaction("PAYMENT", BigDecimal.ZERO, new BigDecimal("50"),
                 UUID.randomUUID(), "PAYMENT", "x", null))
                 .isInstanceOf(PeriodClosedException.class)
-                .hasMessageContaining("CLOSED");
+                .hasMessageEndingWith("is closed. Reopen it before recording anything in it");
         verify(txns, never()).save(any());
     }
 

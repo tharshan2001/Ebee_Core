@@ -318,7 +318,7 @@ public class AccountingPeriodService {
 
         // The period is created on first use, so nothing is lost before the monthly job runs.
         // A closed period rejects the whole operation (it used to drop the entry silently).
-        AccountingPeriod period = requireOpenCurrentPeriod(transactionType);
+        AccountingPeriod period = requireOpenCurrentPeriod("anything in it");
 
         AccountingPeriodTransaction transaction = AccountingPeriodTransaction.builder()
                 .periodId(period.getId())

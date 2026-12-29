@@ -10,6 +10,7 @@ import com.ebee.delivery.event.DeliveryStatusChangedEvent;
 import com.ebee.delivery.service.DeliveryService;
 import com.ebee.delivery.service.DeliveryStateTransition;
 import com.ebee.driver.entity.Driver;
+import com.ebee.driver.enums.DriverAvailability;
 import com.ebee.driver.repository.DriverRepository;
 import com.ebee.expense.dto.ExpenseResponse;
 import com.ebee.expense.entity.Expense;
@@ -115,8 +116,7 @@ public class TripService {
                 .status(TripStatus.PLANNED);
 
         if (request.getDriverId() != null) {
-            Driver driver = driverRepository.findById(request.getDriverId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", request.getDriverId()));
+            Driver driver = driverForTrip(request.getDriverId());
             builder.driver(driver);
         }
 
@@ -133,6 +133,7 @@ public class TripService {
 
     @Transactional
     public TripResponse updateTrip(UUID tripId, UpdateTripRequest request) {
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -172,13 +173,11 @@ public class TripService {
 
         Driver driverBefore = trip.getDriver();
         if (request.getDriverId() != null && trip.getDriver() == null) {
-            Driver driver = driverRepository.findById(request.getDriverId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", request.getDriverId()));
+            Driver driver = driverForTrip(request.getDriverId());
             trip.setDriver(driver);
             syncOrdersDriver(trip);
         } else if (request.getDriverId() != null && !request.getDriverId().equals(trip.getDriver().getId())) {
-            Driver newDriver = driverRepository.findById(request.getDriverId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", request.getDriverId()));
+            Driver newDriver = driverForTrip(request.getDriverId());
             Driver oldDriver = trip.getDriver();
             trip.setDriver(newDriver);
             syncOrdersDriver(trip);
@@ -191,6 +190,9 @@ public class TripService {
         if (request.getMileageKm() != null) {
             if (request.getMileageKm().signum() < 0) {
                 throw new IllegalStateException("Mileage cannot be negative");
+            }
+            if (trip.getMileageKm() == null || trip.getMileageKm().compareTo(request.getMileageKm()) != 0) {
+                TripMeters.requireOpen(trip);
             }
             trip.setMileageKm(request.getMileageKm());
             trip = tripRepository.save(trip);
@@ -213,6 +215,7 @@ public class TripService {
 
     @Transactional
     public TripResponse cancelTrip(UUID tripId) {
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -257,6 +260,7 @@ public class TripService {
 
     @Transactional
     public void deleteTrip(UUID tripId) {
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -284,6 +288,7 @@ public class TripService {
     /** The office may start a trip without a reading; if one is given it must be sensible. */
     @Transactional
     public TripResponse startTrip(UUID tripId, java.math.BigDecimal startMeterKm) {
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -293,6 +298,8 @@ public class TripService {
         if (trip.getDriver() == null) {
             throw new IllegalStateException("Cannot start a trip without a driver assigned");
         }
+        driverRepository.lock(trip.getDriver().getId());
+        requireWorking(trip.getDriver());
 
         Optional<Trip> existingInProgress = tripRepository.findByDriverIdAndStatus(
                 trip.getDriver().getId(), TripStatus.IN_PROGRESS);
@@ -332,6 +339,7 @@ public class TripService {
 
     @Transactional
     public TripResponse addOrdersToTrip(UUID tripId, AddOrdersToTripRequest request) {
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -386,6 +394,7 @@ public class TripService {
                 if (order.getTrip() == null || !order.getTrip().getId().equals(tripId)) {
                     throw new IllegalStateException("Order " + order.getOrderNumber() + " is not on this trip");
                 }
+                tripOrderLifecycle.requireNotDelivered(order);
                 removed++;
 
                 if (tripOrderLifecycle.isUnresolved(order)) {
@@ -419,12 +428,14 @@ public class TripService {
 
     @Transactional
     public TripResponse updateMileage(UUID tripId, BigDecimal mileageKm) {
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
         if (mileageKm != null && mileageKm.signum() < 0) {
             throw new IllegalStateException("Mileage cannot be negative");
         }
+        TripMeters.requireOpen(trip);
 
         trip.setMileageKm(mileageKm);
         trip = tripRepository.save(trip);
@@ -437,6 +448,7 @@ public class TripService {
 
     @Transactional
     public TripResponse completeTrip(UUID tripId) {
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
@@ -490,6 +502,7 @@ public class TripService {
     /** The office closes a confirmed trip on the driver's behalf. DONE is final. */
     @Transactional
     public TripResponse finishTrip(UUID tripId, java.math.BigDecimal endMeterKm) {
+        tripRepository.lock(tripId);
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
         if (trip.getStatus() != TripStatus.ADMIN_COMPLETED) {
@@ -519,6 +532,19 @@ public class TripService {
         eventPublisher.publishEvent(new DeliveryStatusChangedEvent(
                 this, order, result.previousStatus(), "Added to running trip", LocalDateTime.now()));
         deliveryArranged.send(order);
+    }
+
+    private Driver driverForTrip(UUID driverId) {
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", driverId));
+        requireWorking(driver);
+        return driver;
+    }
+
+    private static void requireWorking(Driver driver) {
+        if (driver.getAvailability() == DriverAvailability.SUSPENDED || Boolean.FALSE.equals(driver.getIsActive())) {
+            throw new IllegalStateException(driver.getUser().getFirstName() + " is blocked. Choose another driver");
+        }
     }
 
     private void syncOrdersDriver(Trip trip) {

@@ -19,6 +19,10 @@ public interface DriverRepository extends JpaRepository<Driver, UUID> {
 
     boolean existsByUserId(UUID userId);
 
+    /** Holds the driver until the transaction ends, so two trips can't both be started for them. */
+    @Query(value = "SELECT id FROM drivers WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
+    UUID lock(@Param("id") UUID id);
+
     @Query("SELECT d FROM Driver d LEFT JOIN FETCH d.user WHERE d.availability = :availability")
     List<Driver> findByAvailability(@Param("availability") DriverAvailability availability);
 

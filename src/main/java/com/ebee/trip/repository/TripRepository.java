@@ -28,10 +28,18 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     Optional<Trip> findById(UUID id);
 
+    /**
+     * Holds the trip until the transaction ends. Call it before reading the trip, so two people changing
+     * one trip (adding an order while it is cancelled, confirmed or started) go one after the other.
+     */
+    @Query(value = "SELECT id FROM delivery_trips WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
+    UUID lock(@Param("id") UUID id);
+
+    /** Trips on the road on any day of the period, so one over a month's end is in both months. */
     @Query("SELECT t FROM Trip t WHERE (:status IS NULL OR t.status = :status) " +
             "AND (:driverId IS NULL OR t.driver.id = :driverId) " +
-            "AND t.startDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) " +
-            "AND t.endDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date)) " +
+            "AND t.endDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) " +
+            "AND t.startDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date)) " +
             "ORDER BY t.startDate, t.createdAt, t.id")
     List<Trip> search(@Param("status") TripStatus status,
                       @Param("driverId") UUID driverId,
@@ -40,8 +48,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     @Query("SELECT t FROM Trip t WHERE (:status IS NULL OR t.status = :status) " +
             "AND (:driverId IS NULL OR t.driver.id = :driverId) " +
-            "AND t.startDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) " +
-            "AND t.endDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date))")
+            "AND t.endDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) " +
+            "AND t.startDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date))")
     Page<Trip> search(@Param("status") TripStatus status,
                       @Param("driverId") UUID driverId,
                       @Param("dateFrom") LocalDate dateFrom,
@@ -51,13 +59,13 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     /** {@link #search} plus a lower-case LIKE pattern on the trip or driver name ("%" matches all). */
     @Query(value = "SELECT t FROM Trip t LEFT JOIN t.driver d LEFT JOIN d.user u WHERE (:status IS NULL OR t.status = :status) "
             + "AND (:driverId IS NULL OR d.id = :driverId) "
-            + "AND t.startDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) "
-            + "AND t.endDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date)) "
+            + "AND t.endDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) "
+            + "AND t.startDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date)) "
             + "AND (LOWER(t.name) LIKE :q OR LOWER(CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, ''))) LIKE :q)",
            countQuery = "SELECT COUNT(t) FROM Trip t LEFT JOIN t.driver d LEFT JOIN d.user u WHERE (:status IS NULL OR t.status = :status) "
             + "AND (:driverId IS NULL OR d.id = :driverId) "
-            + "AND t.startDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) "
-            + "AND t.endDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date)) "
+            + "AND t.endDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) "
+            + "AND t.startDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date)) "
             + "AND (LOWER(t.name) LIKE :q OR LOWER(CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, ''))) LIKE :q)")
     Page<Trip> searchByText(@Param("status") TripStatus status,
                             @Param("driverId") UUID driverId,
@@ -69,8 +77,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     /** Rows of [status, number of trips], filtered the same way as {@link #searchByText}. */
     @Query("SELECT t.status, COUNT(t) FROM Trip t LEFT JOIN t.driver d LEFT JOIN d.user u "
             + "WHERE (:driverId IS NULL OR d.id = :driverId) "
-            + "AND t.startDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) "
-            + "AND t.endDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date)) "
+            + "AND t.endDate >= COALESCE(:dateFrom, CAST('0001-01-01' AS date)) "
+            + "AND t.startDate <= COALESCE(:dateTo, CAST('9999-12-31' AS date)) "
             + "AND (LOWER(t.name) LIKE :q OR LOWER(CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, ''))) LIKE :q) "
             + "GROUP BY t.status")
     List<Object[]> countByStatus(@Param("driverId") UUID driverId,

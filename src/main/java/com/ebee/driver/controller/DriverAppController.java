@@ -89,9 +89,10 @@ public class DriverAppController {
             @RequestParam(value = "driverNotes", required = false) String driverNotes,
             @RequestParam(value = "latitude", required = false) Double latitude,
             @RequestParam(value = "longitude", required = false) Double longitude,
-            @RequestParam(value = "accuracy", required = false) Double accuracy) {
+            @RequestParam(value = "accuracy", required = false) Double accuracy,
+            @RequestParam(value = "cashReceived", required = false) BigDecimal cashReceived) {
         DriverDeliveryResponse response = driverDeliveryService.completeDelivery(orderId, photo, signature, driverNotes,
-                GeoPoint.ifValid(latitude, longitude, accuracy));
+                GeoPoint.ifValid(latitude, longitude, accuracy), cashReceived);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Delivery completed successfully", response));
     }

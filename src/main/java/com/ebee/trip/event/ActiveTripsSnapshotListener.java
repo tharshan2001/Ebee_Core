@@ -1,5 +1,6 @@
 package com.ebee.trip.event;
 
+import com.ebee.delivery.enums.DeliveryStatus;
 import com.ebee.delivery.event.DeliveryStatusChangedEvent;
 import com.ebee.order.repository.OrderRepository;
 import com.ebee.trip.dto.TripResponse;
@@ -58,6 +59,10 @@ public class ActiveTripsSnapshotListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onDeliveryStatusChanged(DeliveryStatusChangedEvent event) {
+        if (event.getPreviousStatus() == DeliveryStatus.FAILED && event.getNewStatus() == DeliveryStatus.PENDING) {
+            broadcast(); // a retry has already taken the order off its trip
+            return;
+        }
         TripStatus tripStatus = orderRepository.findTripStatusByOrderId(event.getOrderId());
         if (tripStatus != TripStatus.IN_PROGRESS) {
             return;

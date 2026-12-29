@@ -44,6 +44,13 @@ public class TripOrderLifecycle {
                 && !TERMINAL_ORDER_STATUSES.contains(order.getStatus());
     }
 
+    /** Its cash and proof belong to this trip. */
+    public void requireNotDelivered(Order order) {
+        if (order.getDeliveryStatus() == DeliveryStatus.DELIVERED) {
+            throw new IllegalStateException("Order " + order.getOrderNumber() + " is already delivered and stays on its trip");
+        }
+    }
+
     public boolean isPendingForAssignment(Order order) {
         return order.getDeliveryStatus() == DeliveryStatus.PENDING && isUnresolved(order);
     }

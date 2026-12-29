@@ -71,11 +71,22 @@ public class DriverContext {
     private final UserRepository userRepository;
     private final DeliveryRepository deliveryRepository;
     private final SecurityService securityService;
+    private final TripRepository tripRepository;
 
     public Driver getCurrentDriver() {
         UUID userId = securityService.getCurrentUserId();
         return driverRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Driver", "userId", userId));
+    }
+
+    /** The running trip, else the one the office has confirmed: it stays mine until I close it with the end meter. */
+    public Optional<Trip> currentTrip(UUID driverId) {
+        return tripRepository.findByDriverIdAndStatusIn(driverId, List.of(TripStatus.IN_PROGRESS, TripStatus.ADMIN_COMPLETED))
+                .stream().min(Comparator.comparing(t -> t.getStatus() != TripStatus.IN_PROGRESS));
+    }
+
+    public void lockDriver(Driver driver) {
+        driverRepository.lock(driver.getId());
     }
 
     public User getCurrentUser() {

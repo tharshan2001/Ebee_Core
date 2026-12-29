@@ -665,8 +665,8 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public Page<OrderResponse> getMyOrdersPaginated(Pageable pageable) {
-        return orderQueryService.getMyOrdersPaginated(pageable);
+    public Page<OrderResponse> getMyOrdersPaginated(OrderStatus status, java.time.LocalDate from, String search, Pageable pageable) {
+        return orderQueryService.getMyOrdersPaginated(status, from, search, pageable);
     }
 
     @Override
@@ -720,8 +720,8 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public Page<OrderResponse> getCustomerOrdersPaginated(UUID customerId, Pageable pageable) {
-        return orderQueryService.getCustomerOrdersPaginated(customerId, pageable);
+    public Page<OrderResponse> getCustomerOrdersPaginated(UUID customerId, OrderStatus status, String search, Pageable pageable) {
+        return orderQueryService.getCustomerOrdersPaginated(customerId, status, search, pageable);
     }
 
 

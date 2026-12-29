@@ -10,6 +10,7 @@ public final class SortUtils {
         String normalisedSort = SortableFields.validate(sort, allowedFor);
         Sort.Direction direction = normalisedSort.endsWith(",asc") ? Sort.Direction.ASC : Sort.Direction.DESC;
         String sortField = normalisedSort.replace(",asc", "").replace(",desc", "");
-        return Sort.by(direction, sortField);
+        // Rows that tie (imported together, same status) would otherwise move between pages.
+        return Sort.by(direction, sortField).and(Sort.by("id"));
     }
 }

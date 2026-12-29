@@ -14,6 +14,8 @@ public interface PayoutRepository extends JpaRepository<Payout, UUID> {
 
     List<Payout> findByAgentIdOrderByCreatedAtDesc(UUID agentId);
 
+    org.springframework.data.domain.Page<Payout> findAllByOrderByCreatedAtDescIdAsc(org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT p FROM Payout p JOIN p.commissionIds cid WHERE cid IN :commissionIds")
     List<Payout> findByCommissionIds(@Param("commissionIds") List<UUID> commissionIds);
 }

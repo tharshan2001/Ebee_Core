@@ -117,11 +117,12 @@ public class OrderQueryService {
     }
 
     @Transactional(readOnly = true)
-    public Page<OrderResponse> getMyOrdersPaginated(Pageable pageable) {
+    public Page<OrderResponse> getMyOrdersPaginated(OrderStatus status, java.time.LocalDate from, String search, Pageable pageable) {
         UUID userId = securityService.getCurrentUserId();
         Agent agent = agentRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Agent", "userId", userId));
-        return orderRepository.findByAgentIdWithDetails(agent.getId(), pageable).map(orderMapper::toResponse);
+        return orderRepository.searchOfAgent(agent.getId(), statuses(status), firstDay(from), pattern(search), pageable)
+                .map(orderMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -188,20 +189,31 @@ public class OrderQueryService {
 
     @Transactional(readOnly = true)
     public Page<OrderResponse> searchOrders(OrderStatus status, java.time.LocalDate from, String search, Pageable pageable) {
-        List<OrderStatus> statuses = status != null ? List.of(status) : List.of(OrderStatus.values());
-        java.time.LocalDateTime start = (from != null ? from : java.time.LocalDate.EPOCH).atStartOfDay();
+        return orderRepository.searchWithDetails(statuses(status), firstDay(from), pattern(search), pageable).map(orderMapper::toResponse);
+    }
+
+    private static List<OrderStatus> statuses(OrderStatus status) {
+        return status != null ? List.of(status) : List.of(OrderStatus.values());
+    }
+
+    private static java.time.LocalDateTime firstDay(java.time.LocalDate from) {
+        return (from != null ? from : java.time.LocalDate.EPOCH).atStartOfDay();
+    }
+
+    private static String pattern(String search) {
         String words = search == null ? "" : search.trim().toLowerCase(java.util.Locale.ROOT)
                 .replace("!", "!!").replace("%", "!%").replace("_", "!_");
-        return orderRepository.searchWithDetails(statuses, start, "%" + words + "%", pageable).map(orderMapper::toResponse);
+        return "%" + words + "%";
     }
 
     @Transactional(readOnly = true)
-    public Page<OrderResponse> getCustomerOrdersPaginated(UUID customerId, Pageable pageable) {
+    public Page<OrderResponse> getCustomerOrdersPaginated(UUID customerId, OrderStatus status, String search, Pageable pageable) {
         customerService.getCustomerById(customerId);
         // Filtered in the query, so the page counts do not include other agents' sales.
         Page<Order> orders = securityService.isAdmin()
-                ? orderRepository.findByCustomerIdWithDetailsFull(customerId, pageable)
-                : orderRepository.findByCustomerIdAndAgentUserId(customerId, securityService.getCurrentUserId(), pageable);
+                ? orderRepository.searchOfCustomer(customerId, statuses(status), pattern(search), pageable)
+                : orderRepository.searchOfCustomerByAgent(customerId, securityService.getCurrentUserId(),
+                        statuses(status), pattern(search), pageable);
         return orders.map(orderMapper::toResponse);
     }
 }

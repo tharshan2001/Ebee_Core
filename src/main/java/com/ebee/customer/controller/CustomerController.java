@@ -4,6 +4,7 @@ import com.ebee.common.repeat.BookOnce;
 import com.ebee.customer.dto.CustomerLocationResponse;
 import com.ebee.customer.service.CustomerLocationService;
 import com.ebee.customer.dto.CustomerBalancePage;
+import com.ebee.customer.dto.CustomerCounts;
 import com.ebee.accounting.dto.LedgerEntryResponse;
 import com.ebee.accounting.entity.CustomerLedger;
 import com.ebee.common.response.ApiResponse;
@@ -156,6 +157,12 @@ public class CustomerController {
         return ResponseEntity.ok(ApiResponse.success("Customers retrieved successfully", response));
     }
 
+    @GetMapping("/counts")
+    @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
+    public ResponseEntity<ApiResponse<CustomerCounts>> getCustomerCounts() {
+        return ResponseEntity.ok(ApiResponse.success("Customer counts retrieved successfully", customerService.getCounts()));
+    }
+
     @GetMapping("/balances")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<CustomerBalancePage>> getCustomerBalances(
@@ -219,7 +226,7 @@ public class CustomerController {
             @PathVariable UUID id,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(PaginationUtils.safePage(page), PaginationUtils.safeSize(size));
         Page<AdvanceTransactionResponse> history = customerService.getAdvanceHistory(id, pageable);
         PageResponse<AdvanceTransactionResponse> response = PageResponse.from(history);
         return ResponseEntity.ok(ApiResponse.success("Advance history retrieved successfully", response));
@@ -254,23 +261,10 @@ public class CustomerController {
             @RequestParam(required = false) String entryType,
             @RequestParam(required = false) LocalDateTime startDate,
             @RequestParam(required = false) LocalDateTime endDate) {
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(PaginationUtils.safePage(page), PaginationUtils.safeSize(size));
+        Page<CustomerLedger> entries = customerService.getCustomerLedger(id, entryType, startDate, endDate, pageable);
 
-        List<CustomerLedger> filteredEntries;
-        if (entryType != null || startDate != null || endDate != null) {
-            filteredEntries = customerService.getCustomerLedgerFiltered(id, entryType, startDate, endDate);
-        } else {
-            filteredEntries = customerService.getCustomerLedger(id, pageable).getContent();
-        }
-
-        int start = (int) pageable.getOffset();
-        int end = Math.min(start + size, filteredEntries.size());
-        List<CustomerLedger> pageContent = start < filteredEntries.size()
-                ? filteredEntries.subList(start, end)
-                : List.of();
-        Page<CustomerLedger> filtered = new org.springframework.data.domain.PageImpl<>(pageContent, pageable, filteredEntries.size());
-
-        PageResponse<LedgerEntryResponse> response = PageResponse.from(filtered.map(this::toLedgerEntryResponse));
+        PageResponse<LedgerEntryResponse> response = PageResponse.from(entries.map(this::toLedgerEntryResponse));
         return ResponseEntity.ok(ApiResponse.success("Customer ledger retrieved successfully", response));
     }
 

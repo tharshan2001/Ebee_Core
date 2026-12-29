@@ -129,6 +129,23 @@ public class DriverService {
         return drivers.map(this::toResponse);
     }
 
+    @Transactional(readOnly = true)
+    public Page<DriverResponse> searchDrivers(DriverAvailability availability, String search, Pageable pageable) {
+        List<DriverAvailability> wanted = availability != null ? List.of(availability) : List.of(DriverAvailability.values());
+        return driverRepository.search(wanted, com.ebee.common.util.SearchPatterns.contains(search), pageable).map(this::toResponse);
+    }
+
+    /** Drivers in each state, with 0 for a state nobody is in. */
+    @Transactional(readOnly = true)
+    public java.util.Map<DriverAvailability, Long> countByAvailability() {
+        java.util.Map<DriverAvailability, Long> counts = new java.util.EnumMap<>(DriverAvailability.class);
+        for (DriverAvailability availability : DriverAvailability.values()) {
+            counts.put(availability, 0L);
+        }
+        driverRepository.countByAvailability().forEach(row -> counts.put((DriverAvailability) row[0], (Long) row[1]));
+        return counts;
+    }
+
     @Transactional
     public DriverResponse updateDriver(UUID id, DriverRequest request) {
         Driver driver = driverRepository.findById(id)

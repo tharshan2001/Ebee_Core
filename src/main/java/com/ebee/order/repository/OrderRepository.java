@@ -94,17 +94,30 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             + "OR c.phoneNumber LIKE :q ESCAPE '!' OR c.phoneNumber2 LIKE :q ESCAPE '!' "
             + "OR LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE :q ESCAPE '!')";
 
-    @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy WHERE o.agent.id = :agentId")
-    Page<Order> findByAgentIdWithDetails(@Param("agentId") UUID agentId, Pageable pageable);
-
     @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy WHERE o.customer.id = :customerId")
     Page<Order> findByCustomerIdWithDetails(@Param("customerId") UUID customerId, Pageable pageable);
 
-    @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.product WHERE o.customer.id = :customerId")
-    Page<Order> findByCustomerIdWithDetailsFull(@Param("customerId") UUID customerId, Pageable pageable);
+    /** The same list for one agent's own orders. */
+    @Query(value = "SELECT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user u LEFT JOIN FETCH o.customer c LEFT JOIN FETCH o.createdBy WHERE a.id = :agentId AND " + LIST_FILTER,
+            countQuery = "SELECT COUNT(o) FROM Order o LEFT JOIN o.agent a LEFT JOIN a.user u LEFT JOIN o.customer c WHERE a.id = :agentId AND " + LIST_FILTER)
+    Page<Order> searchOfAgent(@Param("agentId") UUID agentId, @Param("statuses") java.util.Collection<com.ebee.order.enums.OrderStatus> statuses,
+                              @Param("from") LocalDateTime from, @Param("q") String q, Pageable pageable);
 
-    @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user u LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.product WHERE o.customer.id = :customerId AND u.id = :agentUserId")
-    Page<Order> findByCustomerIdAndAgentUserId(@Param("customerId") UUID customerId, @Param("agentUserId") UUID agentUserId, Pageable pageable);
+    String CUSTOMER_LIST_FILTER = "o.customer.id = :customerId AND o.status IN :statuses "
+            + "AND (LOWER(o.orderNumber) LIKE :q ESCAPE '!' OR CAST(o.totalAmount AS string) LIKE :q ESCAPE '!')";
+
+    /** One customer's orders, for the office. {@code q} is matched against the order number and the total. */
+    @Query(value = "SELECT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user u LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy WHERE " + CUSTOMER_LIST_FILTER,
+            countQuery = "SELECT COUNT(o) FROM Order o WHERE " + CUSTOMER_LIST_FILTER)
+    Page<Order> searchOfCustomer(@Param("customerId") UUID customerId, @Param("statuses") java.util.Collection<com.ebee.order.enums.OrderStatus> statuses,
+                                 @Param("q") String q, Pageable pageable);
+
+    /** The same, limited to the sales of one agent. */
+    @Query(value = "SELECT o FROM Order o LEFT JOIN FETCH o.agent a LEFT JOIN FETCH a.user u LEFT JOIN FETCH o.customer LEFT JOIN FETCH o.createdBy WHERE u.id = :agentUserId AND " + CUSTOMER_LIST_FILTER,
+            countQuery = "SELECT COUNT(o) FROM Order o LEFT JOIN o.agent a LEFT JOIN a.user u WHERE u.id = :agentUserId AND " + CUSTOMER_LIST_FILTER)
+    Page<Order> searchOfCustomerByAgent(@Param("customerId") UUID customerId, @Param("agentUserId") UUID agentUserId,
+                                        @Param("statuses") java.util.Collection<com.ebee.order.enums.OrderStatus> statuses,
+                                        @Param("q") String q, Pageable pageable);
 
     /**
      * Orders a customer-level payment can be applied to, oldest first. LEFT JOIN on product so
@@ -173,6 +186,14 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT o.customer.id, COUNT(o) FROM Order o WHERE " + O_SOLD
             + " AND o.customer.id IN :ids GROUP BY o.customer.id")
     List<Object[]> countSoldOrdersByCustomerIds(@Param("ids") java.util.Collection<java.util.UUID> ids);
+
+    /** Customers with at least one sold order, ever. */
+    @Query("SELECT COUNT(DISTINCT o.customer.id) FROM Order o WHERE " + O_SOLD + " AND o.customer IS NOT NULL")
+    long countCustomersWithSoldOrders();
+
+    /** The same, among the customers an agent may see. */
+    @Query("SELECT COUNT(DISTINCT c.id) FROM Order o JOIN o.customer c WHERE " + O_SOLD + " AND c.createdByUserId = :userId")
+    long countCustomersWithSoldOrdersOfAgent(@Param("userId") UUID userId);
 
     /** Customers with at least one sold order in the period (walk-in orders have no customer). */
     @Query("SELECT COUNT(DISTINCT o.customer.id) FROM Order o WHERE " + O_SOLD

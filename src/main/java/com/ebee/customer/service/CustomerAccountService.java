@@ -119,30 +119,19 @@ public class CustomerAccountService {
         if (!customerRepository.existsById(customerId)) {
             throw new ResourceNotFoundException("Customer", "id", customerId);
         }
-        return advanceTransactionRepository.findByCustomerIdOrderByCreatedAtDesc(customerId, pageable)
+        return advanceTransactionRepository.findByCustomerIdOrderByCreatedAtDescIdAsc(customerId, pageable)
                 .map(this::toAdvanceTransactionResponse);
     }
 
     @Transactional(readOnly = true)
-    public Page<CustomerLedger> getCustomerLedger(UUID customerId, Pageable pageable) {
+    public Page<CustomerLedger> getCustomerLedger(UUID customerId, String entryType, LocalDateTime startDate,
+                                                  LocalDateTime endDate, Pageable pageable) {
         if (!customerRepository.existsById(customerId)) {
             throw new ResourceNotFoundException("Customer", "id", customerId);
         }
-        return customerLedgerRepository.findByCustomerId(customerId, pageable);
-    }
-
-    @Transactional(readOnly = true)
-    public List<CustomerLedger> getCustomerLedgerFiltered(UUID customerId, String entryType,
-                                                          LocalDateTime startDate, LocalDateTime endDate) {
-        if (!customerRepository.existsById(customerId)) {
-            throw new ResourceNotFoundException("Customer", "id", customerId);
-        }
-        List<CustomerLedger> allEntries = customerLedgerRepository.findByCustomerIdOrderByCreatedAtDesc(customerId);
-        return allEntries.stream()
-                .filter(e -> entryType == null || e.getTransactionType().equals(entryType))
-                .filter(e -> startDate == null || !e.getCreatedAt().isBefore(startDate))
-                .filter(e -> endDate == null || !e.getCreatedAt().isAfter(endDate))
-                .toList();
+        return customerLedgerRepository.findPage(customerId, entryType == null ? "" : entryType,
+                startDate != null ? startDate : LocalDateTime.of(1970, 1, 1, 0, 0),
+                endDate != null ? endDate : LocalDateTime.of(9999, 12, 31, 0, 0), pageable);
     }
 
     @Transactional(readOnly = true)

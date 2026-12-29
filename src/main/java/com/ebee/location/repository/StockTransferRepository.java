@@ -19,6 +19,8 @@ public interface StockTransferRepository extends JpaRepository<StockTransfer, UU
 
     List<StockTransfer> findAllByOrderByCreatedAtDesc();
 
+    org.springframework.data.domain.Page<StockTransfer> findAllByOrderByCreatedAtDescIdAsc(org.springframework.data.domain.Pageable pageable);
+
     @org.springframework.data.jpa.repository.Query(value = "SELECT nextval('stock_transfer_number_seq')", nativeQuery = true)
     long nextTransferSequence();
 

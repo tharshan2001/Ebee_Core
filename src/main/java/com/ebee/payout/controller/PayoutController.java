@@ -1,6 +1,7 @@
 package com.ebee.payout.controller;
 
 import com.ebee.common.response.ApiResponse;
+import com.ebee.common.response.PageResponse;
 import com.ebee.payout.dto.PayoutRequest;
 import com.ebee.payout.dto.PayoutResponse;
 import com.ebee.payout.service.PayoutService;
@@ -8,6 +9,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +36,16 @@ public class PayoutController {
     public ResponseEntity<ApiResponse<List<PayoutResponse>>> getAllPayouts() {
         List<PayoutResponse> response = payoutService.getAllPayouts();
         return ResponseEntity.ok(ApiResponse.success("Payouts retrieved successfully", response));
+    }
+
+    @GetMapping("/page")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<PageResponse<PayoutResponse>>> getPayoutsPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.success("Payouts retrieved successfully",
+                PageResponse.from(payoutService.getPayoutsPage(PageRequest.of(
+                        com.ebee.common.util.PaginationUtils.safePage(page), com.ebee.common.util.PaginationUtils.safeSize(size))))));
     }
 
     @GetMapping("/my")

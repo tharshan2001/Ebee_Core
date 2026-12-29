@@ -113,4 +113,6 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
      */
     @Query(value = "SELECT advance_balance FROM customers WHERE id = :id FOR UPDATE", nativeQuery = true)
     java.math.BigDecimal lockAdvanceBalance(@Param("id") java.util.UUID id);
+
+    long countByCreatedByUserId(UUID userId);
 }

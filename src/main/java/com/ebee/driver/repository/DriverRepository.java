@@ -38,4 +38,17 @@ public interface DriverRepository extends JpaRepository<Driver, UUID> {
     @Query(value = "SELECT d FROM Driver d LEFT JOIN FETCH d.user",
            countQuery = "SELECT COUNT(d) FROM Driver d")
     Page<Driver> findAll(Pageable pageable);
+
+    String LIST_FILTER = "d.availability IN :availabilities AND (LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE :q "
+            + "OR LOWER(u.email) LIKE :q OR u.phoneNumber LIKE :q OR LOWER(d.licenseNumber) LIKE :q)";
+
+    /** The driver list. {@code q} is a lower-case LIKE pattern. */
+    @Query(value = "SELECT d FROM Driver d LEFT JOIN FETCH d.user u WHERE " + LIST_FILTER,
+           countQuery = "SELECT COUNT(d) FROM Driver d LEFT JOIN d.user u WHERE " + LIST_FILTER)
+    Page<Driver> search(@Param("availabilities") java.util.Collection<DriverAvailability> availabilities,
+                        @Param("q") String q, Pageable pageable);
+
+    /** Rows: [availability, drivers]. */
+    @Query("SELECT d.availability, COUNT(d) FROM Driver d GROUP BY d.availability")
+    List<Object[]> countByAvailability();
 }

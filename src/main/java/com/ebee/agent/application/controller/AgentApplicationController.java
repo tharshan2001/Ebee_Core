@@ -35,6 +35,17 @@ public class AgentApplicationController {
         return ResponseEntity.ok(ApiResponse.success("Applications retrieved successfully", applications));
     }
 
+    @GetMapping("/page")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<com.ebee.common.response.PageResponse<AgentApplicationResponse>>> page(
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.success("Applications retrieved successfully",
+                com.ebee.common.response.PageResponse.from(service.search(search, org.springframework.data.domain.PageRequest.of(
+                        com.ebee.common.util.PaginationUtils.safePage(page), com.ebee.common.util.PaginationUtils.safeSize(size))))));
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<AgentApplicationResponse>> getById(@PathVariable UUID id) {

@@ -14,6 +14,7 @@ import org.springframework.data.domain.PageRequest;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,10 +36,10 @@ class CustomerOrderPageAccessTest {
         UUID customerId = UUID.randomUUID();
         when(securityService.getCurrentUserId()).thenReturn(agentUserId);
 
-        orderQueryService.getCustomerOrdersPaginated(customerId, PageRequest.of(0, 10));
+        orderQueryService.getCustomerOrdersPaginated(customerId, null, null, PageRequest.of(0, 10));
 
-        verify(orderRepository).findByCustomerIdAndAgentUserId(customerId, agentUserId, PageRequest.of(0, 10));
+        verify(orderRepository).searchOfCustomerByAgent(eq(customerId), eq(agentUserId), any(), eq("%%"), eq(PageRequest.of(0, 10)));
 
-        verify(orderRepository, never()).findByCustomerIdWithDetailsFull(any(), any());
+        verify(orderRepository, never()).searchOfCustomer(any(), any(), any(), any());
     }
 }

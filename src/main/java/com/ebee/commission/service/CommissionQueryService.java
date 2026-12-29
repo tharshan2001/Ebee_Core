@@ -1,6 +1,7 @@
 package com.ebee.commission.service;
 
 import com.ebee.commission.dto.CommissionResponse;
+import com.ebee.commission.dto.CommissionStageTotal;
 import com.ebee.commission.dto.PendingPaymentSummary;
 import com.ebee.commission.entity.Commission;
 import com.ebee.commission.enums.CommissionStatus;
@@ -27,6 +28,7 @@ public class CommissionQueryService {
     private final CommissionRepository commissionRepository;
     private final PayoutRepository payoutRepository;
     private final CommissionMapper mapper;
+    private final ReadyToPay readyToPay;
 
     public PendingPaymentSummary getPendingPaymentSummary(UUID agentId) {
         List<Commission> processing = commissionRepository.findByAgentIdAndStatusWithDetails(agentId, CommissionStatus.PROCESSING);
@@ -67,6 +69,27 @@ public class CommissionQueryService {
                 .toList();
         enrichWithPayoutIds(responses);
         return responses;
+    }
+
+    public Page<CommissionResponse> getCommissionsByStatus(CommissionStatus status, Pageable pageable) {
+        Page<CommissionResponse> page = commissionRepository.findByStatusWithDetails(status, pageable)
+                .map(c -> enrichWithAgentTotals(mapper.toResponse(c), null));
+        enrichWithPayoutIds(page.getContent());
+        return page;
+    }
+
+    /** Count and money at every stage, for one agent or (null) for all of them. */
+    public List<CommissionStageTotal> getStageTotals(UUID agentId) {
+        Map<CommissionStatus, Object[]> rows = (agentId == null ? commissionRepository.totalsByStatus()
+                : commissionRepository.totalsByStatusOfAgent(agentId)).stream()
+                .collect(Collectors.toMap(row -> (CommissionStatus) row[0], row -> row));
+        BigDecimal ready = readyToPay.amount(agentId == null ? null : List.of(agentId));
+        return Arrays.stream(CommissionStatus.values()).map(status -> {
+            Object[] row = rows.get(status);
+            BigDecimal amount = row == null ? BigDecimal.ZERO : (BigDecimal) row[2];
+            return new CommissionStageTotal(status, row == null ? 0 : (Long) row[1], amount,
+                    status == CommissionStatus.PROCESSING ? ready : amount);
+        }).toList();
     }
 
     public CommissionResponse getCommissionById(UUID id) {

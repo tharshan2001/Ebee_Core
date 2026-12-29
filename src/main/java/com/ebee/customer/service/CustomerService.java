@@ -4,6 +4,7 @@ import org.springframework.data.domain.PageRequest;
 import com.ebee.common.util.SearchPatterns;
 import com.ebee.common.response.PageResponse;
 import com.ebee.customer.dto.CustomerBalancePage;
+import com.ebee.customer.dto.CustomerCounts;
 import com.ebee.accounting.entity.CustomerLedger;
 import com.ebee.accounting.repository.CustomerLedgerRepository;
 import com.ebee.accounting.service.LedgerService;
@@ -102,12 +103,9 @@ public class CustomerService {
         return customerAccountService.getAdvanceHistory(customerId, pageable);
     }
 
-    public Page<CustomerLedger> getCustomerLedger(UUID customerId, Pageable pageable) {
-        return customerAccountService.getCustomerLedger(customerId, pageable);
-    }
-
-    public List<CustomerLedger> getCustomerLedgerFiltered(UUID customerId, String entryType, LocalDateTime startDate, LocalDateTime endDate) {
-        return customerAccountService.getCustomerLedgerFiltered(customerId, entryType, startDate, endDate);
+    public Page<CustomerLedger> getCustomerLedger(UUID customerId, String entryType, LocalDateTime startDate,
+                                                  LocalDateTime endDate, Pageable pageable) {
+        return customerAccountService.getCustomerLedger(customerId, entryType, startDate, endDate, pageable);
     }
 
     public BigDecimal getCustomerLedgerBalance(UUID customerId) {
@@ -328,6 +326,16 @@ public class CustomerService {
                 ? customerRepository.findAll(pageable)
                 : customerRepository.findVisibleToAgent(scope, pageable);
         return withSoldOrderCounts(customers.map(this::toResponse));
+    }
+
+    /** How many customers there are and how many have bought, over everyone the signed-in user may see. */
+    @Transactional(readOnly = true)
+    public CustomerCounts getCounts() {
+        UUID scope = agentScope();
+        long total = scope == null ? customerRepository.count() : customerRepository.countByCreatedByUserId(scope);
+        long withOrders = scope == null ? orderRepository.countCustomersWithSoldOrders()
+                : orderRepository.countCustomersWithSoldOrdersOfAgent(scope);
+        return new CustomerCounts(total, withOrders, total - withOrders);
     }
 
     /** Only the signed-in user's own customers, whatever other roles they hold. */

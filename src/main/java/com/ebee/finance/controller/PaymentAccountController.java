@@ -73,6 +73,16 @@ public class PaymentAccountController {
         return ok("Account statement", accounts.statement(id, from, to));
     }
 
+    @GetMapping("/accounts/{id}/statement/page")
+    public ResponseEntity<ApiResponse<com.ebee.finance.dto.AccountStatementPage>> statementPage(@PathVariable UUID id,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ok("Account statement", accounts.statementPage(id, from, to, org.springframework.data.domain.PageRequest.of(
+                        com.ebee.common.util.PaginationUtils.safePage(page), com.ebee.common.util.PaginationUtils.safeSize(size))));
+    }
+
     @BookOnce
     @PostMapping("/transfers")
     public ResponseEntity<ApiResponse<UUID>> transfer(@Valid @RequestBody MoneyMoveRequest r) {

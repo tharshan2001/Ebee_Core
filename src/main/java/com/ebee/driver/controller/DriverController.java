@@ -10,6 +10,7 @@ import com.ebee.driver.service.DriverService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import com.ebee.common.response.PageResponse;
+import com.ebee.common.util.PaginationUtils;
 import com.ebee.common.util.SortUtils;
 import com.ebee.common.util.SortableFields;
 import org.springframework.data.domain.Page;
@@ -44,10 +45,20 @@ public class DriverController {
             @RequestParam(required = false) DriverAvailability availability,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "createdAt,desc") String sort) {
-        Pageable pageable = PageRequest.of(page, size, SortUtils.parse(sort, SortableFields.AllowedFor.AGENT));
-        Page<DriverResponse> responses = driverService.getDrivers(availability, pageable);
+            @RequestParam(defaultValue = "createdAt,desc") String sort,
+            @RequestParam(required = false) String search) {
+        Pageable pageable = PageRequest.of(PaginationUtils.safePage(page), PaginationUtils.safeSize(size),
+                SortUtils.parse(sort, SortableFields.AllowedFor.AGENT));
+        Page<DriverResponse> responses = search != null && !search.isBlank()
+                ? driverService.searchDrivers(availability, search, pageable)
+                : driverService.getDrivers(availability, pageable);
         return ResponseEntity.ok(ApiResponse.success("Drivers retrieved successfully", PageResponse.from(responses)));
+    }
+
+    @GetMapping("/counts")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<java.util.Map<DriverAvailability, Long>>> getDriverCounts() {
+        return ResponseEntity.ok(ApiResponse.success("Driver counts retrieved successfully", driverService.countByAvailability()));
     }
 
     @GetMapping("/available")

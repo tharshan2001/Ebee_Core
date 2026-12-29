@@ -161,6 +161,17 @@ public class InventoryController {
         return ResponseEntity.ok(ApiResponse.success("Expiring stock", inventoryService.expiringStock(days, locationId)));
     }
 
+    @GetMapping("/expiring/page")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<com.ebee.inventory.dto.ExpiringStockPage>> expiringPage(
+            @RequestParam(defaultValue = "30") int days,
+            @RequestParam(required = false) java.util.UUID locationId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.success("Expiring stock", inventoryService.expiringStockPage(days, locationId,
+                PageRequest.of(PaginationUtils.safePage(page), PaginationUtils.safeSize(size)))));
+    }
+
     /** Write off all expired stock (optionally at one location). */
     @PostMapping("/expired/write-off")
     @PreAuthorize("hasRole('ADMIN')")

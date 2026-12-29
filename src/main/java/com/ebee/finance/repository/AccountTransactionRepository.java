@@ -44,9 +44,17 @@ public interface AccountTransactionRepository extends JpaRepository<AccountTrans
     /** Money received through an order's payments, newest first. */
     @Query("SELECT t FROM AccountTransaction t WHERE t.referenceType = 'PAYMENT' "
             + "AND t.direction = com.ebee.finance.entity.AccountTransaction.Direction.IN "
-            + "AND t.referenceId IN (SELECT p.id FROM com.ebee.order.entity.Payment p WHERE p.orderId = :orderId) "
+            + "AND t.referenceId IN (SELECT p.id FROM com.ebee.order.entity.Payment p WHERE p.orderId = :orderId AND p.bouncedOn IS NULL) "
             + "ORDER BY t.createdAt DESC")
     List<AccountTransaction> receiptsForOrder(@Param("orderId") UUID orderId);
+
+    /** Moves out of a cheques-in-hand account since a cheque was put there, oldest first. */
+    @Query("SELECT t FROM AccountTransaction t WHERE t.account.id = :accountId "
+            + "AND t.direction = com.ebee.finance.entity.AccountTransaction.Direction.OUT AND t.transferGroup IS NOT NULL "
+            + "AND t.createdAt >= :since ORDER BY t.createdAt")
+    List<AccountTransaction> depositsSince(@Param("accountId") UUID accountId, @Param("since") java.time.LocalDateTime since);
+
+    List<AccountTransaction> findByTransferGroupAndDirection(UUID transferGroup, AccountTransaction.Direction direction);
 
     /** Opening-balance rows of one account (normally zero or one). */
     List<AccountTransaction> findByAccount_IdAndType(UUID accountId, AccountTransaction.Type type);

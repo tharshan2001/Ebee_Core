@@ -150,13 +150,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     BigDecimal sumRevenueByDateRange(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     /**
-     * Money received in the period less money refunded in it, each by the date it was recorded, whatever has
+     * Money received in the period less money refunded and cheques bounced in it, each by the date it was recorded, whatever has
      * happened to the order since: a cancelled order's money is either refunded (taken off here) or still held
      * as the customer's advance. Spending an advance records a payment but is not new money, so it is taken off
      * again. A bill discount is not money either. Refunds are read from the customer ledger, which has one even with no money account set up.
      */
     @Query("SELECT COALESCE(SUM(p.amount), 0)"
-            + " - COALESCE((SELECT SUM(l.debit) FROM CustomerLedger l WHERE l.transactionType = 'REFUND' AND l.createdAt >= :start AND l.createdAt < :end), 0)"
+            + " - COALESCE((SELECT SUM(l.debit) FROM CustomerLedger l WHERE l.transactionType IN ('REFUND', 'BOUNCED_CHEQUE') AND l.createdAt >= :start AND l.createdAt < :end), 0)"
             // Advance use is stored as a negative amount.
             + " + COALESCE((SELECT SUM(a.amount) FROM CustomerAdvanceTransaction a WHERE a.transactionType = com.ebee.customer.enums.AdvanceTransactionType.ADVANCE_USED AND a.order IS NOT NULL AND a.createdAt >= :start AND a.createdAt < :end), 0)"
             + " + COALESCE((SELECT SUM(b.amount) FROM CustomerAdvanceTransaction b WHERE b.referenceType = com.ebee.customer.enums.AdvanceReferenceType.PAID_AHEAD AND b.createdAt >= :start AND b.createdAt < :end), 0)"

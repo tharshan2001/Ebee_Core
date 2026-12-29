@@ -48,6 +48,7 @@ public class OrderController {
     private final OrderService orderService;
     private final com.ebee.order.service.OrderDiscountService orderDiscountService;
     private final OrderLocationService orderLocationService;
+    private final com.ebee.order.service.ChequeBounceService chequeBounceService;
 
     @BookOnce
     @PostMapping
@@ -238,6 +239,24 @@ public class OrderController {
             @Valid @RequestBody com.ebee.order.dto.UndoDiscountRequest request) {
         return ResponseEntity.ok(ApiResponse.success("Discount undone",
                 orderDiscountService.undoDiscount(id, discountId, request.reason())));
+    }
+
+    /** The office only: what recording this cheque as bounced will do. */
+    @GetMapping("/{id}/payments/{paymentId}/bounce")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<com.ebee.order.dto.BounceChequePreview>> previewBounce(
+            @PathVariable UUID id, @PathVariable UUID paymentId) {
+        return ResponseEntity.ok(ApiResponse.success("Cheque retrieved", chequeBounceService.preview(id, paymentId)));
+    }
+
+    /** The office only: the bank sent the cheque back, so the customer owes it again. */
+    @PostMapping("/{id}/payments/{paymentId}/bounce")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<OrderResponse>> bounceCheque(
+            @PathVariable UUID id, @PathVariable UUID paymentId,
+            @Valid @RequestBody com.ebee.order.dto.BounceChequeRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Cheque recorded as bounced",
+                chequeBounceService.bounce(id, paymentId, request)));
     }
 
     @GetMapping("/{id}/payments")

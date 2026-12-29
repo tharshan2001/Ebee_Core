@@ -66,6 +66,13 @@ public class LedgerService {
                 amount, BigDecimal.ZERO, description, null, null, "ADVANCE", orderId, recordedBy);
     }
 
+    /** A cheque the bank sent back: the customer owes it again. Without a payment for a part no order carries. */
+    @Transactional
+    public CustomerLedger recordCustomerBouncedCheque(UUID customerId, UUID paymentId, BigDecimal amount, LocalDate date, String description, UUID recordedBy) {
+        return postCustomer(customerId, null, paymentId, LedgerTransactionType.BOUNCED_CHEQUE,
+                amount, BigDecimal.ZERO, description, date, null, "PAYMENT", paymentId, recordedBy);
+    }
+
     /** Manual increase of what the customer owes. */
     @Transactional
     public CustomerLedger recordCustomerAdjustment(UUID customerId, BigDecimal debit, LocalDate effectiveDate, String description, String reference, UUID recordedBy) {

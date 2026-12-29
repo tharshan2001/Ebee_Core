@@ -46,6 +46,10 @@ public class Payment {
     @Column(name = "recorded_by_name", length = 255)
     private String recordedByName;
 
+    /** The day the bank sent the cheque back. A bounced payment no longer counts as money received. */
+    @Column(name = "bounced_on")
+    private java.time.LocalDate bouncedOn;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

@@ -83,8 +83,9 @@ public class ExportController {
             @RequestParam(required = false) String format,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(required = false) String status) {
-        return file(format, () -> exports.orders(from, to, status));
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String search) {
+        return file(format, () -> exports.orders(from, to, status, search));
     }
 
     @GetMapping("/activity")

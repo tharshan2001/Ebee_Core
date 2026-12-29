@@ -1,5 +1,6 @@
 package com.ebee.profile;
 
+import com.ebee.common.util.Pictures;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.port.StoragePort;
 import com.ebee.profile.dto.ProfilePhotoResponse;
@@ -49,11 +50,12 @@ public class ProfileService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
-        if (user.getProfilePictureUrl() != null) {
-            storagePort.deleteFile(user.getProfilePictureUrl());
-        }
-
+        Pictures.require(file);
+        String old = user.getProfilePictureUrl();
         String url = storagePort.uploadFile(file, "profiles", "Profile");
+        if (old != null) {
+            storagePort.deleteFile(old); // only now, so a refused picture leaves the old one
+        }
         user.setProfilePictureUrl(url);
         user.setProfilePictureName(file.getOriginalFilename());
         user.setProfilePictureType(file.getContentType());

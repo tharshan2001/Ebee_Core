@@ -121,10 +121,18 @@ public class ExportService {
     }
 
     @Transactional(readOnly = true)
-    public TableFile orders(LocalDate from, LocalDate to, String status) {
+    /** The same orders as the office's list for these filters ({@link com.ebee.order.repository.OrderRepository#LIST_FILTER}). */
+    public TableFile orders(LocalDate from, LocalDate to, String status, String search) {
         Filter f = new Filter();
         f.dateRange("CAST(o.created_at AS date)", from, to);
         f.equalsText("o.status", status);
+        if (search != null && !search.isBlank()) {
+            String like = "%" + search.trim().toLowerCase(java.util.Locale.ROOT).replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+            f.raw("AND (LOWER(o.order_number) LIKE ? ESCAPE '!' "
+                    + "OR LOWER(CONCAT(c.first_name, ' ', c.last_name)) LIKE ? ESCAPE '!' "
+                    + "OR c.phone_number LIKE ? ESCAPE '!' OR c.phone_number_2 LIKE ? ESCAPE '!' "
+                    + "OR LOWER(CONCAT(u.first_name, ' ', u.last_name)) LIKE ? ESCAPE '!') ", java.util.Collections.nCopies(5, like));
+        }
         return table("orders",
                 List.of("Order no", "Date", "Customer", "Phone", "Agent", "Status", "Payment status", "Payment method", "Item code", "Item",
                         "Quantity", "Unit price", "Line total", "Tax", "Order total"),
@@ -133,6 +141,7 @@ public class ExportService {
                         + "oi.quantity, oi.unit_price, oi.subtotal, oi.tax_amount, o.total_amount FROM orders o JOIN order_items oi ON oi.order_id = o.id "
                         + "LEFT JOIN products p ON p.id = oi.product_id LEFT JOIN combos cb ON cb.id = oi.combo_id "
                         + "LEFT JOIN customers c ON c.id = o.customer_id LEFT JOIN agents a ON a.id = o.agent_id "
+                        + "LEFT JOIN users u ON u.id = a.user_id "
                         + "WHERE 1=1 " + f.sql + "ORDER BY o.created_at DESC, o.order_number LIMIT " + MAX_ROWS, f.args.toArray());
     }
 

@@ -2,11 +2,11 @@ package com.ebee.common.repeat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -19,18 +19,22 @@ import java.time.Duration;
 import java.util.HexFormat;
 
 /** Refuses repeats of requests marked {@link BookOnce}. Without Redis nothing is refused: saving comes first. */
-@Slf4j
 @Aspect
 @Component
-@RequiredArgsConstructor
 public class BookOnceAspect {
 
+    private static final Logger log = LoggerFactory.getLogger(BookOnceAspect.class);
     private static final String PREFIX = "book-once:";
     /** Longer than any request takes, so a crash in the middle does not block the entry for long. */
     private static final Duration WHILE_SAVING = Duration.ofSeconds(60);
 
     private final StringRedisTemplate redis;
     private final ObjectMapper objectMapper;
+
+    public BookOnceAspect(StringRedisTemplate redis, ObjectMapper objectMapper) {
+        this.redis = redis;
+        this.objectMapper = objectMapper;
+    }
 
     @Around("@annotation(once)")
     public Object bookOnce(ProceedingJoinPoint call, BookOnce once) throws Throwable {

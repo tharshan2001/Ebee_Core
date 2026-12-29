@@ -313,11 +313,14 @@ class ShopFlowTest extends RealDatabaseTest {
     @Test
     void aFourthUnconfirmedOrderIsRefused() throws Exception {
         Cookie session = signIn(mobile());
-        for (int i = 0; i < 3; i++) {
-            assertThat(statusOf(send("/api/shop/orders", order(1), session))).isEqualTo(201);
+        for (int quantity = 1; quantity <= 3; quantity++) {
+            assertThat(statusOf(send("/api/shop/orders", order(quantity), session))).isEqualTo(201);
         }
 
-        assertThat(statusOf(send("/api/shop/orders", order(1), session))).isEqualTo(409);
+        // A different order, so it is the limit that refuses it and not the guard against sending one twice.
+        var refused = send("/api/shop/orders", order(4), session).andReturn().getResponse();
+        assertThat(refused.getStatus()).isEqualTo(409);
+        assertThat(refused.getContentAsString()).contains("orders waiting for our call");
     }
 
     @Test

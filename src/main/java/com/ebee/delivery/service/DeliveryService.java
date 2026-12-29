@@ -46,12 +46,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class DeliveryService {
 
     private final DeliveryRepository deliveryRepository;
+    private final com.ebee.delivery.repository.DeliveryFailureRepository deliveryFailureRepository;
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
     private final DriverRepository driverRepository;
@@ -223,7 +225,24 @@ public class DeliveryService {
         } else {
             ordersPage = deliveryRepository.findByDeliveryStatusNotNullPaged(pageable);
         }
-        return PageResponse.from(ordersPage.map(this::toDeliveryResponse));
+        Map<UUID, LocalDateTime> failedAt = latestFailures(ordersPage.getContent());
+        return PageResponse.from(ordersPage.map(order -> {
+            DeliveryResponse response = toDeliveryResponse(order);
+            response.setFailedAt(failedAt.get(order.getId()));
+            return response;
+        }));
+    }
+
+    /** When each order that is failed now last failed, read once for the whole page. */
+    private Map<UUID, LocalDateTime> latestFailures(List<Order> orders) {
+        List<UUID> failed = orders.stream()
+                .filter(o -> o.getDeliveryStatus() == DeliveryStatus.FAILED || o.getDeliveryStatus() == DeliveryStatus.FAILED_PERMANENT)
+                .map(Order::getId).toList();
+        if (failed.isEmpty()) {
+            return Map.of();
+        }
+        return deliveryFailureRepository.findLatestByOrderIds(failed).stream()
+                .collect(Collectors.toMap(row -> (UUID) row[0], row -> (LocalDateTime) row[1]));
     }
 
     @Transactional(readOnly = true)

@@ -13,4 +13,6 @@ public class CommissionLiabilityReport {
     private BigDecimal processingAmount;
     private Long approvedCount;
     private Long processingCount;
+    /** Agents with a commission ready to be paid. */
+    private Long processingAgents;
 }

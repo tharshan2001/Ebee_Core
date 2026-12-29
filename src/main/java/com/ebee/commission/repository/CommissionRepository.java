@@ -100,6 +100,9 @@ public interface CommissionRepository extends JpaRepository<Commission, UUID> {
     @Query("SELECT COALESCE(SUM(c.commissionAmount), 0) FROM Commission c WHERE c.status = :status")
     BigDecimal sumCommissionAmountByStatus(@Param("status") CommissionStatus status);
 
+    @Query("SELECT COUNT(DISTINCT c.agent.id) FROM Commission c WHERE c.status = :status")
+    long countAgentsByStatus(@Param("status") CommissionStatus status);
+
     @Query("SELECT COALESCE(SUM(c.commissionAmount), 0) FROM Commission c WHERE c.agent.id = :agentId AND c.status = :status")
     BigDecimal sumCommissionAmountByAgentIdAndStatus(@Param("agentId") UUID agentId, @Param("status") CommissionStatus status);
 

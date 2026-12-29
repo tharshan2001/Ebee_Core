@@ -5,13 +5,18 @@ import com.ebee.inventory.repository.InventoryRepository;
 import com.ebee.product.entity.Product;
 import com.ebee.report.dto.InventorySummaryReport;
 import com.ebee.report.dto.LowStockReport;
+import com.ebee.stock.repository.StockRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -19,6 +24,7 @@ import java.util.List;
 public class InventoryReportService {
 
     private final InventoryRepository inventoryRepository;
+    private final StockRepository stockRepository;
 
     public InventorySummaryReport getSummary() {
         List<Inventory> all = inventoryRepository.findAll();
@@ -36,10 +42,12 @@ public class InventoryReportService {
                 totalValue = totalValue.add(avgCost.multiply(qty));
             }
 
-            if (inv.getReorderLevel() != null && qty.compareTo(inv.getReorderLevel()) <= 0) {
+            // The same rule as the low-stock list: what is promised to orders is not there to sell.
+            BigDecimal free = available(inv);
+            if (inv.getReorderLevel() != null && free.compareTo(inv.getReorderLevel()) <= 0) {
                 lowStock++;
             }
-            if (qty.signum() == 0) outOfStock++;
+            if (free.signum() <= 0) outOfStock++;
         }
 
         return InventorySummaryReport.builder()
@@ -52,15 +60,21 @@ public class InventoryReportService {
 
     public List<LowStockReport> getLowStock() {
         List<Inventory> low = inventoryRepository.findLowStockInventories();
+        Map<UUID, LocalDateTime> since = low.isEmpty() ? Map.of() : stockRepository
+                .findLowSince(low.stream().map(Inventory::getId).toList()).stream()
+                .collect(Collectors.toMap(StockRepository.LowSince::getInventoryId, StockRepository.LowSince::getLowSince));
         List<LowStockReport> list = new ArrayList<>();
 
         for (Inventory inv : low) {
-            BigDecimal qty = inv.getQuantity() != null ? inv.getQuantity() : BigDecimal.ZERO;
+            BigDecimal qty = available(inv);
             BigDecimal reorder = inv.getReorderLevel() != null ? inv.getReorderLevel() : BigDecimal.ZERO;
             BigDecimal shortfall = reorder.subtract(qty).max(BigDecimal.ZERO);
             Product product = inv.getProduct();
 
             list.add(LowStockReport.builder()
+                    .inventoryId(inv.getId())
+                    .locationName(inv.getLocation() != null ? inv.getLocation().getName() : null)
+                    .lowSince(since.get(inv.getId()))
                     .productId(product != null ? product.getId() : null)
                     .productName(product != null ? product.getName() : "Unknown")
                     .itemCode(product != null ? product.getItemCode() : "")
@@ -70,5 +84,10 @@ public class InventoryReportService {
                     .build());
         }
         return list;
+    }
+
+    private static BigDecimal available(Inventory inv) {
+        BigDecimal qty = inv.getQuantity() != null ? inv.getQuantity() : BigDecimal.ZERO;
+        return inv.getReservedQuantity() != null ? qty.subtract(inv.getReservedQuantity()) : qty;
     }
 }

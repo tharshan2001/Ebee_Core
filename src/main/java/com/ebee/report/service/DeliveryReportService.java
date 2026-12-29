@@ -43,13 +43,11 @@ public class DeliveryReportService {
         fail = failureRepository.countByFailedAtGreaterThanEqualAndFailedAtLessThan(start, end);
         total += fail;
 
-        double successRate = total > 0 ? (double) success / total * 100 : 0.0;
-
         return DeliverySummaryReport.builder()
                 .totalDeliveries(total)
                 .successCount(success)
                 .failCount(fail)
-                .successRate(Math.round(successRate * 100.0) / 100.0)
+                .successRate(DriverDeliveryTally.successRate(success, fail))
                 .period(range)
                 .build();
     }

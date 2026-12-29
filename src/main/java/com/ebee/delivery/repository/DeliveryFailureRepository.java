@@ -14,6 +14,10 @@ public interface DeliveryFailureRepository extends JpaRepository<DeliveryFailure
 
     Optional<DeliveryFailure> findFirstByOrderIdOrderByFailedAtDesc(UUID orderId);
 
+    /** Rows: [order id, when its latest attempt failed]. */
+    @Query("SELECT f.orderId, MAX(f.failedAt) FROM DeliveryFailure f WHERE f.orderId IN :orderIds GROUP BY f.orderId")
+    List<Object[]> findLatestByOrderIds(@Param("orderIds") List<UUID> orderIds);
+
     long countByDriverUserId(UUID driverUserId);
 
     long countByDriverUserIdAndFailedAtBetween(UUID driverUserId, LocalDateTime start, LocalDateTime end);

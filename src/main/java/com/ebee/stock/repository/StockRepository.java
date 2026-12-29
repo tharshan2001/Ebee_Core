@@ -46,4 +46,21 @@ public interface StockRepository extends JpaRepository<Stock, UUID> {
 
     @Query("SELECT COUNT(s) > 0 FROM Stock s WHERE s.createdAt >= :since AND s.quantityChange <> 0 AND s.costValue IS NULL")
     boolean existsUncostedSince(@Param("since") LocalDateTime since);
+
+    interface LowSince {
+        UUID getInventoryId();
+
+        LocalDateTime getLowSince();
+    }
+
+    /**
+     * When stock that is low now became low: its first movement after the last one that left enough.
+     * With no such movement (the reorder level was raised, say) it is the last change to the record.
+     */
+    @Query(value = "SELECT i.id AS inventoryId, COALESCE("
+            + "(SELECT MIN(s.created_at) FROM stock s WHERE s.inventory_id = i.id AND s.created_at > COALESCE("
+            + "(SELECT MAX(e.created_at) FROM stock e WHERE e.inventory_id = i.id "
+            + "AND e.quantity_after - COALESCE(e.reserved_quantity_after, 0) > i.reorder_level), CAST('-infinity' AS timestamp))), "
+            + "i.updated_at, i.created_at) AS lowSince FROM inventory i WHERE i.id IN (:ids)", nativeQuery = true)
+    List<LowSince> findLowSince(@Param("ids") Collection<UUID> ids);
 }

@@ -181,6 +181,39 @@ class FailedDeliveryIntegrationTest extends RealDatabaseTest {
     }
 
     @Test
+    void theListSaysWhenADeliveryFailed_untilItIsRetried() {
+        var before = java.time.LocalDateTime.now().minusMinutes(1);
+        OrderResponse order = shippedOrder(1);
+        move(order, DeliveryStatus.FAILED, null);
+        assertThat(listed(order, DeliveryStatus.FAILED).getFailedAt()).isAfter(before);
+
+        move(order, DeliveryStatus.PENDING, null);
+        assertThat(listed(order, DeliveryStatus.PENDING).getFailedAt()).isNull();
+    }
+
+    private com.ebee.delivery.dto.DeliveryResponse listed(OrderResponse order, DeliveryStatus status) {
+        return deliveries.getDeliveriesPaginated(status, null, null, null,
+                        org.springframework.data.domain.PageRequest.of(0, 200, org.springframework.data.domain.Sort.by("createdAt").descending()))
+                .getContent().stream().filter(d -> d.getOrderId().equals(order.getId())).findFirst().orElseThrow();
+    }
+
+    @Test
+    void theDeliveryRate_leavesOutParcelsStillOnTheRoad() {
+        shippedOrder(1);
+        OrderResponse failed = shippedOrder(1);
+        move(failed, DeliveryStatus.FAILED, null);
+        OrderResponse done = shippedOrder(1);
+        orderRepository.findById(done.getId()).orElseThrow().setDeliveryStatus(DeliveryStatus.DELIVERED);
+        em.flush();
+
+        assertThat(reports.getByDriver(today())).filteredOn(r -> r.getDriverId().equals(driverUser.getId()))
+                .singleElement().satisfies(r -> {
+                    assertThat(r.getTotalDeliveries()).isEqualTo(3);
+                    assertThat(r.getSuccessRate()).isEqualTo(50.0);
+                });
+    }
+
+    @Test
     void aPermanentFailure_countsOnceAgainstTheDriver() {
         OrderResponse order = shippedOrder(1);
         move(order, DeliveryStatus.FAILED, null);

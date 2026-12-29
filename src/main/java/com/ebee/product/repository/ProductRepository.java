@@ -66,7 +66,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("SELECT COUNT(DISTINCT p.category) FROM Product p WHERE p.category IS NOT NULL")
     Long countDistinctCategories();
 
-    @Query(value = "SELECT p.category, COUNT(DISTINCT p.id), COALESCE(SUM(oi.quantity * oi.units_per_sales_unit), 0), COALESCE(SUM(oi.subtotal), 0) FROM products p LEFT JOIN order_items oi ON oi.product_id = p.id LEFT JOIN orders o ON o.id = oi.order_id AND o.status NOT IN ('CANCELLED', 'RETURNED') AND o.created_at >= :start AND o.created_at < :end GROUP BY p.category ORDER BY COALESCE(SUM(oi.subtotal), 0) DESC", nativeQuery = true)
+    /** Every category, with what it sold in the period. A line counts only when its order is a sale of that period. */
+    @Query(value = "SELECT p.category, COUNT(DISTINCT p.id), COALESCE(SUM(oi.quantity * oi.units_per_sales_unit) FILTER (WHERE o.id IS NOT NULL), 0), COALESCE(SUM(oi.subtotal) FILTER (WHERE o.id IS NOT NULL), 0) FROM products p LEFT JOIN order_items oi ON oi.product_id = p.id LEFT JOIN orders o ON o.id = oi.order_id AND o.status NOT IN ('CANCELLED', 'RETURNED') AND o.created_at >= :start AND o.created_at < :end GROUP BY p.category ORDER BY 4 DESC, 1", nativeQuery = true)
     List<Object[]> findProductCategorySummary(@Param("start") java.time.LocalDateTime start, @Param("end") java.time.LocalDateTime end);
 
     @Query("SELECT p.id FROM Product p WHERE (LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) AND p.isActive = true")
@@ -86,7 +87,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     long countByIsActiveTrue();
 
-    @Query("SELECT COUNT(DISTINCT i.product.id) FROM Inventory i WHERE i.quantity <= COALESCE(i.reorderLevel, 0)")
+    @Query("SELECT COUNT(DISTINCT i.product.id) FROM Inventory i WHERE i.reorderLevel IS NOT NULL AND i.quantity - i.reservedQuantity <= i.reorderLevel")
     long countLowStockProducts();
 
     @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.featured = true ORDER BY p.createdAt DESC")

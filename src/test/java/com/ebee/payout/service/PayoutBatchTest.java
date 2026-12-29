@@ -88,7 +88,7 @@ class PayoutBatchTest {
     }
 
     @Test
-    void processPayout_refusesWhenACommissionIsNoLongerPaid() {
+    void processPayout_refusesWhenACommissionWasNeverPaid() {
         UUID id = UUID.randomUUID();
         UUID c1 = UUID.randomUUID();
         Payout payout = Payout.builder().id(id).status(com.ebee.payout.enums.PayoutStatus.PENDING)
@@ -98,7 +98,7 @@ class PayoutBatchTest {
                 Commission.builder().id(c1).status(CommissionStatus.CANCELLED).build()));
 
         assertThatThrownBy(() -> payoutService.processPayout(id))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("no longer paid");
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("never paid");
         verify(payoutRepository, never()).save(any());
     }
 }

@@ -51,6 +51,12 @@ public class ProfitCorrectionService {
         book(Kind.EXPENSE, at, amount, amount, category, null, expenseId);
     }
 
+    /** Goods already sold turned out to cost more (positive) or less than they were booked at. Counts today. */
+    @Transactional
+    public void costOfSoldGoodsChanged(UUID purchaseOrderId, BigDecimal amount) {
+        save(Kind.COST, LocalDateTime.now(), amount, null, null, purchaseOrderId);
+    }
+
     private void book(Kind kind, LocalDateTime at, BigDecimal dropped, BigDecimal lost, String category,
                       UUID orderId, UUID referenceId) {
         if (at != null && periods.isClosedOn(at.toLocalDate())) {

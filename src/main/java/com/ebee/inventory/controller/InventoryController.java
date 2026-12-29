@@ -31,6 +31,7 @@ public class InventoryController {
 
     private final InventoryService inventoryService;
     private final com.ebee.order.service.LotTraceService lotTraceService;
+    private final com.ebee.adjustment.service.StockAdjustmentService stockAdjustments;
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
@@ -75,7 +76,7 @@ public class InventoryController {
     @PostMapping("/adjust")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<InventoryResponse>> adjustStock(@Valid @RequestBody StockRequest request) {
-        InventoryResponse response = inventoryService.adjustStock(request);
+        InventoryResponse response = stockAdjustments.adjustFromProduct(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Stock adjusted successfully", response));
     }

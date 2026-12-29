@@ -9,12 +9,14 @@ import com.ebee.adjustment.dto.AdjustmentDtos.Summary;
 import com.ebee.adjustment.dto.AdjustmentDtos.Type;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.security.SecurityService;
+import com.ebee.inventory.dto.InventoryResponse;
 import com.ebee.inventory.dto.LotInfo;
 import com.ebee.inventory.service.InventoryService;
 import com.ebee.location.entity.Location;
 import com.ebee.location.service.LocationService;
 import com.ebee.product.entity.Product;
 import com.ebee.product.repository.ProductRepository;
+import com.ebee.stock.dto.StockRequest;
 import com.ebee.stock.enums.StockMovementType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -186,6 +188,35 @@ public class StockAdjustmentService {
                     "STOCK_ADJUSTMENT", id, "Recovered on " + note, date);
         }
         return get(id);
+    }
+
+    /**
+     * The "Adjust stock" window of a product. Stock taken out there (damaged, or gone without a sale) is a
+     * loss, so it is kept as a stock adjustment and reaches the profit; the rest only changes the count.
+     */
+    @Transactional
+    public InventoryResponse adjustFromProduct(StockRequest request) {
+        boolean out = request.getQuantityChange().signum() < 0;
+        switch (request.getMovementType()) {
+            case IN -> {
+                if (out) {
+                    throw new IllegalArgumentException("Stock In adds stock; the quantity can't be negative");
+                }
+            }
+            case ADJUSTMENT -> { }
+            case OUT, RETURN, DAMAGE -> {
+                if (!out) {
+                    throw new IllegalArgumentException("This type takes stock out; the quantity must be negative");
+                }
+                create(new CreateRequest(request.getLocationId(), null, Type.ABNORMAL, request.getNotes(), null,
+                        List.of(new LineRequest(request.getProductId(), Direction.DECREASE,
+                                request.getQuantityChange().negate(), null, null, null))));
+                return inventoryService.getInventoryAt(request.getProductId(), request.getLocationId());
+            }
+            default -> throw new IllegalArgumentException(
+                    "This stock change is made where it happens (a purchase order, a sale or a production run)");
+        }
+        return inventoryService.adjustStock(request);
     }
 
     @Transactional(readOnly = true)

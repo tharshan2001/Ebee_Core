@@ -46,6 +46,7 @@ class PurchaseOrderRulesTest {
     @Mock private com.ebee.tax.service.TaxService taxService;
     @Mock private com.ebee.tax.service.VatService vatService;
     @Mock private com.ebee.location.service.LocationService locationService;
+    @Mock private com.ebee.accounting.service.ProfitCorrectionService profitCorrections;
     @InjectMocks private PurchaseOrderServiceImpl service;
 
     private PurchaseOrder po(PurchaseOrderStatus status) {

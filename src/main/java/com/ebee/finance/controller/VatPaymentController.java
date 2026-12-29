@@ -1,5 +1,6 @@
 package com.ebee.finance.controller;
 
+import com.ebee.common.repeat.BookOnce;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.finance.dto.VatPaymentRequest;
 import com.ebee.finance.dto.VatPaymentResponse;
@@ -23,6 +24,7 @@ public class VatPaymentController {
         this.vatPayments = vatPayments;
     }
 
+    @BookOnce
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<VatPaymentResponse>> pay(@Valid @RequestBody VatPaymentRequest request) {

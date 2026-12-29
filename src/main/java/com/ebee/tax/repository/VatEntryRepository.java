@@ -11,6 +11,10 @@ import java.util.UUID;
 
 public interface VatEntryRepository extends JpaRepository<VatEntry, UUID> {
 
+    /** One VAT payment at a time: the next one waits and then sees what is still due. */
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(7461002) AS text)", nativeQuery = true)
+    String lockPayments();
+
     /** Rows: [direction, sourceType, Σ taxable, Σ tax] for the period (inclusive). */
     @Query("SELECT v.direction, v.sourceType, COALESCE(SUM(v.taxableAmount), 0), COALESCE(SUM(v.taxAmount), 0) "
             + "FROM VatEntry v WHERE v.entryDate >= :from AND v.entryDate <= :to "

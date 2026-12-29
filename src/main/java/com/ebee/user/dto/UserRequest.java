@@ -1,5 +1,6 @@
 package com.ebee.user.dto;
 
+import com.ebee.common.util.PasswordRules;
 import com.ebee.user.enums.RoleType;
 import com.ebee.user.enums.UserStatus;
 import jakarta.validation.constraints.Email;
@@ -15,6 +16,7 @@ public class UserRequest {
     @Email(message = "Email must be valid")
     private String email;
 
+    @Pattern(regexp = PasswordRules.OPTIONAL, message = PasswordRules.MESSAGE)
     private String password;
 
     @NotBlank(message = "First name is required")

@@ -1,5 +1,6 @@
 package com.ebee.agent.dto;
 
+import com.ebee.common.util.PhoneUtils;
 import com.ebee.agent.enums.AgentCommissionType;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -51,4 +52,9 @@ public class AgentUpdateRequest {
     private String bankName;
 
     private String bankBranch;
+
+    /** In the stored form before it is checked, so +94 77... passes and an empty field means none. */
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber == null || phoneNumber.isBlank() ? null : PhoneUtils.normalize(phoneNumber);
+    }
 }

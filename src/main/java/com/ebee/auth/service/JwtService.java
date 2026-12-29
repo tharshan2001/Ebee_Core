@@ -154,8 +154,11 @@ public class JwtService {
     /** Signing out must work at once, not when the token runs out. Tokens from before sessions carry no id. */
     private boolean sessionStillOpen(Claims claims) {
         String sessionId = claims.get("sid", String.class);
-        return sessionId == null
-                || sessions.existsBySessionIdAndExpiresAtAfter(UUID.fromString(sessionId), LocalDateTime.now());
+        return isSessionOpen(sessionId == null ? null : UUID.fromString(sessionId));
+    }
+
+    public boolean isSessionOpen(UUID sessionId) {
+        return sessionId == null || sessions.existsBySessionIdAndExpiresAtAfter(sessionId, LocalDateTime.now());
     }
 
     public boolean isRefreshTokenValid(String refreshToken, UserDetails userDetails) {

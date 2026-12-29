@@ -10,6 +10,7 @@ import com.ebee.agent.enums.AgentCommissionType;
 import com.ebee.agent.service.AgentService;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -18,7 +19,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
 import com.ebee.common.util.SortUtils;
 
@@ -36,41 +36,7 @@ public class AgentController {
     @PostMapping(consumes = "multipart/form-data")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<AgentWithCredentialsResponse>> createAgent(
-            @RequestParam("email") String email,
-            @RequestParam("firstName") String firstName,
-            @RequestParam("lastName") String lastName,
-            @RequestParam("addressLine1") String addressLine1,
-            @RequestParam(value = "addressLine2", required = false) String addressLine2,
-            @RequestParam("city") String city,
-            @RequestParam(value = "postalCode", required = false) String postalCode,
-            @RequestParam("district") String district,
-            @RequestParam(value = "country", required = false) String country,
-            @RequestParam(value = "phoneNumber", required = false) String phoneNumber,
-            @RequestParam(value = "nicNumber", required = false) String nicNumber,
-            @RequestParam(value = "nicDocument", required = false) MultipartFile nicDocument,
-            @RequestParam(value = "bankPassbookDocument", required = false) MultipartFile bankPassbookDocument,
-            @RequestParam(value = "bankAccountNumber", required = false) String bankAccountNumber,
-            @RequestParam(value = "bankName", required = false) String bankName,
-            @RequestParam(value = "bankBranch", required = false) String bankBranch) {
-
-        AgentRequest request = new AgentRequest();
-        request.setEmail(email);
-        request.setFirstName(firstName);
-        request.setLastName(lastName);
-        request.setAddressLine1(addressLine1);
-        request.setAddressLine2(addressLine2);
-        request.setCity(city);
-        request.setPostalCode(postalCode);
-        request.setDistrict(district);
-        request.setCountry(country);
-        request.setPhoneNumber(phoneNumber);
-        request.setNicNumber(nicNumber);
-        request.setNicDocument(nicDocument);
-        request.setBankPassbookDocument(bankPassbookDocument);
-        request.setBankAccountNumber(bankAccountNumber);
-        request.setBankName(bankName);
-        request.setBankBranch(bankBranch);
-
+            @Valid @ModelAttribute AgentRequest request) {
         AgentWithCredentialsResponse response = agentService.createAgent(request, true);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Agent created successfully", response));
@@ -175,41 +141,7 @@ public class AgentController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<AgentResponse>> updateAgent(
             @PathVariable UUID id,
-            @RequestParam("agentCode") String agentCode,
-            @RequestParam(value = "commissionRate", required = false) java.math.BigDecimal commissionRate,
-            @RequestParam(value = "commissionType", required = false) AgentCommissionType commissionType,
-            @RequestParam("addressLine1") String addressLine1,
-            @RequestParam(value = "addressLine2", required = false) String addressLine2,
-            @RequestParam("city") String city,
-            @RequestParam(value = "postalCode", required = false) String postalCode,
-            @RequestParam("district") String district,
-            @RequestParam(value = "country", required = false) String country,
-            @RequestParam(value = "phoneNumber", required = false) String phoneNumber,
-            @RequestParam(value = "nicNumber", required = false) String nicNumber,
-            @RequestParam(value = "nicDocument", required = false) MultipartFile nicDocument,
-            @RequestParam(value = "bankPassbookDocument", required = false) MultipartFile bankPassbookDocument,
-            @RequestParam(value = "bankAccountNumber", required = false) String bankAccountNumber,
-            @RequestParam(value = "bankName", required = false) String bankName,
-            @RequestParam(value = "bankBranch", required = false) String bankBranch) {
-
-        AgentUpdateRequest request = new AgentUpdateRequest();
-        request.setAgentCode(agentCode);
-        request.setCommissionRate(commissionRate);
-        request.setCommissionType(commissionType);
-        request.setAddressLine1(addressLine1);
-        request.setAddressLine2(addressLine2);
-        request.setCity(city);
-        request.setPostalCode(postalCode);
-        request.setDistrict(district);
-        request.setCountry(country);
-        request.setPhoneNumber(phoneNumber);
-        request.setNicNumber(nicNumber);
-        request.setNicDocument(nicDocument);
-        request.setBankPassbookDocument(bankPassbookDocument);
-        request.setBankAccountNumber(bankAccountNumber);
-        request.setBankName(bankName);
-        request.setBankBranch(bankBranch);
-
+            @Valid @ModelAttribute AgentUpdateRequest request) {
         AgentResponse response = agentService.updateAgent(id, request);
         return ResponseEntity.ok(ApiResponse.success("Agent updated successfully", response));
     }

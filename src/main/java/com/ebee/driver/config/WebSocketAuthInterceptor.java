@@ -21,6 +21,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -53,6 +54,8 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private final ShopAuthService shopAuth;
     private final AccessTokenPort accessTokens;
 
+    /** The device's session, kept so that signing out also ends what this connection may send. */
+    private static final String SIGNED_IN = "signedInSession";
     private static final String CUSTOMER_AUTHORITY = "ROLE_SHOP_CUSTOMER";
     private static final String CUSTOMER_QUEUE = "/user" + OrderPartiesFeed.DESTINATION;
 
@@ -120,6 +123,9 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                     List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))
             );
             accessor.setUser(authentication);
+            if (accessor.getSessionAttributes() != null) {
+                accessor.getSessionAttributes().put(SIGNED_IN, Optional.ofNullable(jwtService.extractSessionId(token)));
+            }
             log.info("WebSocket CONNECT OK: email={} role={}", email, role);
         } catch (MessageDeliveryException e) {
             throw e;
@@ -235,6 +241,11 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             RoleType role = extractRole(accessor);
             if (role == null || role != RoleType.DRIVER) {
                 throw new MessageDeliveryException((Message<?>) null, "Only drivers may send location updates via STOMP");
+            }
+            if (accessor.getSessionAttributes() != null
+                    && accessor.getSessionAttributes().get(SIGNED_IN) instanceof Optional<?> signedIn
+                    && !accessTokens.isSignedIn((UUID) signedIn.orElse(null))) {
+                throw new MessageDeliveryException((Message<?>) null, "Session expired. Log in again.");
             }
         }
     }

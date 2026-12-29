@@ -52,6 +52,15 @@ class OtpServiceTest {
     }
 
     @Test
+    void aNewResetCodeGetsItsOwnTries() {
+        when(userRepository.findByEmail("user@ebee.com")).thenReturn(java.util.Optional.empty());
+
+        otpService.generateAndSendOtp("user@ebee.com");
+
+        verify(redisTemplate).delete("otp:attempts:user@ebee.com");
+    }
+
+    @Test
     void verifyOtp_validOtp_returnsTrue() {
         String email = "user@ebee.com";
         when(redisTemplate.hasKey("otp:attempts:" + email)).thenReturn(false);

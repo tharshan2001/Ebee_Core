@@ -15,6 +15,7 @@ import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.security.SecurityService;
 import com.ebee.common.service.CodeGenerationService;
 import com.ebee.common.util.PasswordGenerator;
+import com.ebee.common.util.EmailUtils;
 import com.ebee.common.util.PhoneUtils;
 import com.ebee.agent.repository.AgentRepository;
 import com.ebee.commission.entity.CommissionConfig;
@@ -67,6 +68,7 @@ public class AgentServiceImpl implements AgentService {
     @Override
     public AgentWithCredentialsResponse createAgent(AgentRequest request, boolean createdByAdmin) {
         request.setPhoneNumber(PhoneUtils.normalize(request.getPhoneNumber()));
+        request.setEmail(EmailUtils.normalize(request.getEmail()));
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already exists: " + request.getEmail());
         }

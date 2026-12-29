@@ -41,7 +41,7 @@ public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
 
     private final Map<String, SessionInfo> sessions = new ConcurrentHashMap<>();
 
-    record SessionInfo(String driverName, UUID driverId) {}
+    record SessionInfo(String driverName, UUID driverId, UUID sessionId) {}
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -70,6 +70,12 @@ public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
             if (request == null || !validator.validate(request).isEmpty()
                     || !Double.isFinite(request.latitude()) || !Double.isFinite(request.longitude())) {
                 send(session, "ERROR:Invalid location JSON");
+                return;
+            }
+            if (!accessTokens.isSignedIn(info.sessionId())) {
+                sessions.remove(session.getId());
+                send(session, "ERROR:Forbidden");
+                session.close(CloseStatus.POLICY_VIOLATION);
                 return;
             }
             driverLocationService.updateLocation(info.driverId(), info.driverName(), request);
@@ -112,7 +118,7 @@ public class DriverLocationWebSocketHandler extends TextWebSocketHandler {
 
             UUID driverId = driverOpt.get().getId();
             sessions.put(session.getId(), new SessionInfo(
-                    user.get().getFirstName() + " " + user.get().getLastName(), driverId));
+                    user.get().getFirstName() + " " + user.get().getLastName(), driverId, jwtService.extractSessionId(token)));
             send(session, "AUTH_OK");
             sendGpsConfig(session);
             log.info("Raw WS auth OK: session={} driverId={}", session.getId(), driverId);

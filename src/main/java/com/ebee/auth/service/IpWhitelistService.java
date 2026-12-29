@@ -17,6 +17,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -108,6 +110,19 @@ public class IpWhitelistService {
         return false;
     }
 
+    /** One IPv4 address, a range of them, or one IPv6 address: what {@link #ipMatches} can compare. */
+    static boolean isAddress(String text) {
+        String octet = "(25[0-5]|2[0-4]\\d|1?\\d?\\d)";
+        if (text.matches("(" + octet + "\\.){3}" + octet + "(/(3[0-2]|[12]?\\d))?")) return true;
+        if (!text.contains(":") || !text.matches("[0-9a-fA-F:.]+")) return false;
+        try {
+            InetAddress.getByName(text); // with a colon it is only read, never looked up
+            return true;
+        } catch (UnknownHostException e) {
+            return false;
+        }
+    }
+
     private static boolean cidrMatches(String cidr, String ip) {
         String[] parts = cidr.split("/");
         if (parts.length != 2) return false;
@@ -154,6 +169,11 @@ public class IpWhitelistService {
         }
 
         String normalizedIp = normalizeIp(request.getIpAddress());
+        for (String part : normalizedIp.split(",", -1)) {
+            if (!isAddress(part.trim())) {
+                throw new IllegalArgumentException("'" + part.trim() + "' isn't an IP address, like 203.94.72.10 or 203.94.72.0/24");
+            }
+        }
 
         if (ipWhitelistRepository.existsByUserIdAndIpAddress(request.getUserId(), normalizedIp)) {
             throw new IllegalArgumentException("IP " + request.getIpAddress() + " is already whitelisted for this user");

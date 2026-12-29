@@ -1,5 +1,6 @@
 package com.ebee.user.dto;
 
+import com.ebee.common.util.PasswordRules;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -12,6 +13,7 @@ public class UserUpdateRequest {
     @Email(message = "Email must be valid")
     private String email;
 
+    @Pattern(regexp = PasswordRules.OPTIONAL, message = PasswordRules.MESSAGE)
     private String password;
 
     /** Required when you change your own email or password. */

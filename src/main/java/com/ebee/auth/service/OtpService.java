@@ -40,6 +40,10 @@ public class OtpService {
     public void generateAndSendOtp(String email, String purpose) {
         String otp = generateOtp();
         redisTemplate.opsForValue().set(OTP_KEY_PREFIX + owner(email, purpose), sha256Hex(otp), OTP_TTL_SECONDS, TimeUnit.SECONDS);
+        if (PASSWORD_RESET.equals(purpose)) {
+            // A new code gets its own tries. How often one can be asked for is limited (RateLimitingService).
+            redisTemplate.delete(OTP_ATTEMPTS_KEY_PREFIX + owner(email, purpose));
+        }
 
         User user = userRepository.findByEmail(email).orElse(null);
         String subject = "Ebee code for " + purpose;

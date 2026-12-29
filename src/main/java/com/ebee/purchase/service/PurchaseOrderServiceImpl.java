@@ -76,6 +76,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private final com.ebee.tax.service.TaxService taxService;
     private final com.ebee.tax.service.VatService vatService;
     private final com.ebee.location.service.LocationService locationService;
+    private final com.ebee.accounting.service.ProfitCorrectionService profitCorrections;
 
     public PurchaseOrderServiceImpl(PurchaseOrderRepository purchaseOrderRepository,
                                     PurchaseOrderAttachmentRepository attachmentRepository,
@@ -89,7 +90,8 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                                     PurchaseOrderPaymentService purchaseOrderPaymentService,
                                     com.ebee.tax.service.TaxService taxService,
                                     com.ebee.tax.service.VatService vatService,
-                                    com.ebee.location.service.LocationService locationService) {
+                                    com.ebee.location.service.LocationService locationService,
+                                    com.ebee.accounting.service.ProfitCorrectionService profitCorrections) {
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.attachmentRepository = attachmentRepository;
         this.supplierRepository = supplierRepository;
@@ -103,6 +105,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         this.taxService = taxService;
         this.vatService = vatService;
         this.locationService = locationService;
+        this.profitCorrections = profitCorrections;
     }
 
     @Retryable(retryFor = DuplicatePoNumberException.class, maxAttempts = 5, backoff = @Backoff(delay = 50, multiplier = 2))
@@ -506,7 +509,11 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         // Judge every line of the order, not only the ones in this request: lines left out may still hold stock.
         boolean allFullyReturned = order.getItems().stream().allMatch(PurchaseOrderServiceImpl::isFullyReturned);
 
-        inventoryService.returnToSupplier(poLocationId(order), productIds, quantities, unitCosts, notes);
+        BigDecimal stockCost = inventoryService.returnToSupplier(poLocationId(order), productIds, quantities, unitCosts, notes)
+                .stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        // When the batch bought here is used up, other stock goes back in its place at its own cost. The supplier
+        // still credits this order's price, so the difference belongs to the goods that were sold.
+        profitCorrections.costOfSoldGoodsChanged(order.getId(), stockCost.subtract(returnTotal.subtract(returnTax)));
         vatService.post(com.ebee.tax.entity.VatEntry.Direction.INPUT,
                 com.ebee.tax.entity.VatEntry.SourceType.PURCHASE_RETURN, order.getId(), order.getPoNumber(),
                 returnTotal.subtract(returnTax).negate(), returnTax.negate());

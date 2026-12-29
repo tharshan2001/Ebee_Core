@@ -131,11 +131,12 @@ public class PayoutService {
         }
 
         // The cash left when each commission was paid; closing a statement must not claim otherwise.
+        // One paid and then cancelled (its order came back) was still paid: the agent owes it back separately.
         long notPaid = commissionRepository.findAllById(payout.getCommissionIds()).stream()
-                .filter(c -> c.getStatus() != com.ebee.commission.enums.CommissionStatus.PAID).count();
+                .filter(c -> c.getStatus() != com.ebee.commission.enums.CommissionStatus.PAID && c.getPaidAt() == null).count();
         if (notPaid > 0) {
             throw new IllegalStateException("Payout " + id + " includes " + notPaid
-                    + " commission(s) that are no longer paid; it cannot be closed");
+                    + " commission(s) that were never paid; it cannot be closed");
         }
         payout.setStatus(PayoutStatus.PROCESSED);
         payout.setPaidAt(LocalDateTime.now());

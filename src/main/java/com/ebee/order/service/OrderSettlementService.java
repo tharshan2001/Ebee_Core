@@ -141,6 +141,9 @@ public class OrderSettlementService {
         for (ReturnLine line : lines) {
             OrderItem item = line.item();
             BigDecimal total = asked.merge(item, line.quantity(), BigDecimal::add);
+            if (line.quantity().stripTrailingZeros().scale() > 3) {
+                throw new IllegalArgumentException("A quantity can have at most 3 decimals: " + line.quantity().toPlainString());
+            }
             if (line.quantity().signum() <= 0 || total.compareTo(item.getReturnableQuantity()) > 0) {
                 throw new IllegalArgumentException("Cannot return " + total + " of "
                         + lineName(item) + ". Returnable: " + item.getReturnableQuantity());
@@ -151,30 +154,52 @@ public class OrderSettlementService {
         for (ReturnLine line : lines) {
             reversedTax = reversedTax.add(line.item().getUnitTax().multiply(line.quantity()).setScale(2, java.math.RoundingMode.HALF_UP));
         }
-        restoreStock(order, lines, reason);
-        for (ReturnLine line : lines) {
-            line.item().setReturnedQuantity(line.item().getReturnedQuantity().add(line.quantity()));
+        List<BigDecimal> costs = restoreStock(order, lines, reason);
+        for (int i = 0; i < lines.size(); i++) {
+            takeOffLine(lines.get(i), costs.get(i));
+        }
+        // Part returns are each rounded to the cent; the last one takes whatever cents are left.
+        if (order.getItems().stream().allMatch(OrderItem::isFullyReturned)) {
+            returnedValue = lastCents(returnedValue, order.getTotalAmount());
+            reversedTax = lastCents(reversedTax, order.getTaxTotal());
         }
         order.setTaxTotal(order.getTaxTotal().subtract(reversedTax).max(BigDecimal.ZERO));
         postCreditNoteVat(order, returnedValue, reversedTax);
 
         BigDecimal newTotal = order.getTotalAmount().subtract(returnedValue).max(BigDecimal.ZERO);
         order.setTotalAmount(newTotal);
-        recordReturnForReports(order, lines, returnedValue.subtract(reversedTax));
+        recordReturnForReports(order, costs, returnedValue.subtract(reversedTax));
         return settleValueReduction(order, returnedValue, newTotal, refundChoice, paidBy, reason,
                 AdvanceReferenceType.ORDER_RETURNED);
+    }
+
+    /**
+     * Marks the quantity returned. A line sold from batches of different cost keeps the cost of the units
+     * the customer still has, so the profit and the stock agree on what came back.
+     */
+    private static void takeOffLine(ReturnLine line, BigDecimal costBack) {
+        OrderItem item = line.item();
+        BigDecimal kept = item.getQuantity().subtract(item.getReturnedQuantity());
+        BigDecimal left = kept.subtract(line.quantity());
+        if (item.getCostPrice() != null && left.signum() > 0) {
+            BigDecimal costLeft = item.getCostPrice().multiply(kept).subtract(costBack).max(BigDecimal.ZERO);
+            item.setCostPrice(costLeft.divide(left, 4, java.math.RoundingMode.HALF_UP));
+        }
+        item.setReturnedQuantity(item.getReturnedQuantity().add(line.quantity()));
+    }
+
+    private static final BigDecimal A_FEW_CENTS = new BigDecimal("0.05");
+
+    private static BigDecimal lastCents(BigDecimal amount, BigDecimal remaining) {
+        return remaining.subtract(amount).abs().compareTo(A_FEW_CENTS) <= 0 ? remaining : amount;
     }
 
     /**
      * Dates the return (value without VAT, and cost of the goods) so reports show it in the month it
      * happened rather than lowering the month the order was sold in.
      */
-    private void recordReturnForReports(Order order, List<ReturnLine> lines, BigDecimal netValue) {
-        BigDecimal cost = BigDecimal.ZERO;
-        for (ReturnLine line : lines) {
-            BigDecimal unitCost = line.item().getCostPrice() != null ? line.item().getCostPrice() : BigDecimal.ZERO;
-            cost = cost.add(unitCost.multiply(line.quantity()));
-        }
+    private void recordReturnForReports(Order order, List<BigDecimal> costs, BigDecimal netValue) {
+        BigDecimal cost = costs.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         orderReturnRepository.save(new com.ebee.order.entity.OrderReturn(order.getId(),
                 netValue.max(BigDecimal.ZERO), cost.setScale(2, java.math.RoundingMode.HALF_UP)));
     }
@@ -257,13 +282,19 @@ public class OrderSettlementService {
 
     // ── Stock ──────────────────────────────────────────────────────────
 
-    /** Restore stock for the given lines. Combo lines expand to their component products. */
-    public void restoreStock(Order order, List<ReturnLine> lines, String reason) {
+    /**
+     * Restore stock for the given lines. Combo lines expand to their component products.
+     *
+     * @return what the goods of each line cost, as they went back into stock
+     */
+    public List<BigDecimal> restoreStock(Order order, List<ReturnLine> lines, String reason) {
         StockRows rows = new StockRows();
+        List<BigDecimal> lineCosts = new ArrayList<>();
         String note = reason + " - Order " + order.getOrderNumber();
 
         for (ReturnLine line : lines) {
             OrderItem item = line.item();
+            int firstRow = rows.unitCosts.size();
             List<com.ebee.order.entity.OrderItemLot> soldLots = item.getId() != null
                     ? orderItemLotRepository.findByOrderItemIdOrderByCreatedAtAsc(item.getId()) : List.of();
             if (item.getCombo() != null) {
@@ -279,12 +310,15 @@ public class OrderSettlementService {
                         : item.getCostPrice().divide(BigDecimal.valueOf(item.getUnitsPerSalesUnit()), 4, java.math.RoundingMode.HALF_UP);
                 returnUnits(rows, soldLots, item.getProduct().getId(), stockUnits, unitCost, note);
             }
+            lineCosts.add(rows.costFrom(firstRow, item.getCostPrice() == null ? BigDecimal.ZERO
+                    : item.getCostPrice().multiply(line.quantity())));
         }
         if (!rows.productIds.isEmpty()) {
             // Back to where it was shipped from (pre-V127 orders were backfilled to the default location).
             UUID locationId = order.getLocation() != null ? order.getLocation().getId() : null;
             inventoryService.returnStock(locationId, rows.productIds, rows.quantities, rows.unitCosts, rows.lots, rows.notes);
         }
+        return lineCosts;
     }
 
     /** Stock rows to put back, one per (product, lot). */
@@ -301,6 +335,18 @@ public class OrderSettlementService {
             unitCosts.add(unitCost);
             lots.add(lot);
             notes.add(note);
+        }
+
+        /** Cost of the rows added since {@code first}, or {@code otherwise} when one has no known cost. */
+        BigDecimal costFrom(int first, BigDecimal otherwise) {
+            BigDecimal cost = BigDecimal.ZERO;
+            for (int i = first; i < unitCosts.size(); i++) {
+                if (unitCosts.get(i) == null) {
+                    return otherwise;
+                }
+                cost = cost.add(unitCosts.get(i).multiply(quantities.get(i)));
+            }
+            return first == unitCosts.size() ? otherwise : cost;
         }
     }
 

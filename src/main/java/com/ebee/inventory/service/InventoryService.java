@@ -147,6 +147,12 @@ public class InventoryService {
         return inventoryMapper.toResponse(inventory);
     }
 
+    /** Stock for a product at one location (null = the default one). */
+    @Transactional(readOnly = true)
+    public InventoryResponse getInventoryAt(UUID productId, UUID locationId) {
+        return inventoryMapper.toResponse(inventoryAt(productId, locationId));
+    }
+
     /** Stock for a product at every location. */
     @Transactional(readOnly = true)
     public List<InventoryResponse> getStockByLocation(UUID productId) {
@@ -362,12 +368,16 @@ public class InventoryService {
     /**
      * Sends goods back to a supplier. Recorded as its own movement type, and the batches bought at
      * {@code unitCosts} (the purchase price) are the ones taken out, so average cost stays right.
+     *
+     * @return what the goods of each row were held at, which is another amount once those batches are used up
      */
     @Transactional
-    public List<StockResponse> returnToSupplier(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
+    public List<BigDecimal> returnToSupplier(UUID locationId, List<UUID> productIds, List<BigDecimal> quantities,
                                                 List<BigDecimal> unitCosts, List<String> notes) {
-        return applyMovements(locationId, productIds, quantities, StockMovementType.PURCHASE_RETURN, notes,
-                unitCosts, null, null, null);
+        List<BigDecimal> costs = new ArrayList<>();
+        applyMovements(locationId, productIds, quantities, StockMovementType.PURCHASE_RETURN, notes,
+                unitCosts, null, costs, null);
+        return costs;
     }
 
     @Transactional
@@ -573,7 +583,8 @@ public class InventoryService {
             if (outbound) {
                 BigDecimal preferredCost = movementType == StockMovementType.PURCHASE_RETURN && returnUnitCosts != null
                         ? returnUnitCosts.get(i) : null;
-                List<com.ebee.inventory.dto.LotAllocation> taken = consumeLayers(inv, qty, preferredCost);
+                List<com.ebee.inventory.dto.LotAllocation> taken = consumeLayers(inv, qty, preferredCost,
+                        movementType == StockMovementType.PURCHASE_RETURN);
                 cost = totalCost(taken);
                 if (lineCostsOut != null) {
                     lineCostsOut.add(cost);
@@ -922,22 +933,25 @@ public class InventoryService {
      * Other products: oldest received first (FIFO).
      */
     private List<com.ebee.inventory.dto.LotAllocation> consumeLayers(Inventory inventory, BigDecimal quantity) {
-        return consumeLayers(inventory, quantity, null);
+        return consumeLayers(inventory, quantity, null, false);
     }
 
     /**
      * Takes stock from the batches. With a {@code preferredCost} (a purchase return) the batches bought at
      * that price go first, oldest first, so the goods sent back leave at the cost they came in at and the
      * remaining batches keep their own cost; anything not covered falls back to the normal order.
+     * Expired batches are only taken when {@code expiredToo}: they are never sold, but a supplier can take them back.
      */
     private List<com.ebee.inventory.dto.LotAllocation> consumeLayers(Inventory inventory, BigDecimal quantity,
-                                                                     BigDecimal preferredCost) {
+                                                                     BigDecimal preferredCost, boolean expiredToo) {
         List<InventoryLayer> layers = new ArrayList<>(inventoryLayerRepository
                 .findByInventoryIdAndRemainingQuantityGreaterThanOrderByReceivedAtAsc(inventory.getId(), BigDecimal.ZERO));
         boolean byExpiry = inventory.getProduct() != null && inventory.getProduct().tracksExpiry();
         if (byExpiry) {
             java.time.LocalDate today = java.time.LocalDate.now();
-            layers.removeIf(l -> l.isExpired(today));
+            if (!expiredToo) {
+                layers.removeIf(l -> l.isExpired(today));
+            }
             layers.sort(Comparator.comparing(InventoryLayer::getExpiryDate, Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparing(InventoryLayer::getReceivedAt));
         }

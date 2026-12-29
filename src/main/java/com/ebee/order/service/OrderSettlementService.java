@@ -1,5 +1,6 @@
 package com.ebee.order.service;
 
+import com.ebee.accounting.entity.ProfitCorrection.Kind;
 import com.ebee.accounting.service.LedgerService;
 import com.ebee.common.security.SecurityService;
 import com.ebee.combo.entity.ComboItem;
@@ -48,13 +49,15 @@ public class OrderSettlementService {
     private final com.ebee.order.repository.OrderItemLotRepository orderItemLotRepository;
     private final com.ebee.order.repository.OrderReturnRepository orderReturnRepository;
     private final BillDiscounts billDiscounts;
+    private final com.ebee.accounting.service.ProfitCorrectionService profitCorrections;
 
     public OrderSettlementService(InventoryService inventoryService, LedgerService ledgerService,
                                   CustomerService customerService, SecurityService securityService,
                                   VatService vatService, com.ebee.finance.service.MoneyAccountService moneyAccountService,
                                   com.ebee.order.repository.OrderItemLotRepository orderItemLotRepository,
                                   com.ebee.order.repository.OrderReturnRepository orderReturnRepository,
-                                  BillDiscounts billDiscounts) {
+                                  BillDiscounts billDiscounts,
+                                  com.ebee.accounting.service.ProfitCorrectionService profitCorrections) {
         this.inventoryService = inventoryService;
         this.ledgerService = ledgerService;
         this.customerService = customerService;
@@ -64,6 +67,7 @@ public class OrderSettlementService {
         this.orderItemLotRepository = orderItemLotRepository;
         this.orderReturnRepository = orderReturnRepository;
         this.billDiscounts = billDiscounts;
+        this.profitCorrections = profitCorrections;
     }
 
     /** A quantity of one order line being taken back. */
@@ -95,9 +99,30 @@ public class OrderSettlementService {
                     .toList();
             restoreStock(order, lines, reason);
         }
+        keepClosedMonths(order);
         BigDecimal remainingValue = order.getTotalAmount();
         return settleValueReduction(order, remainingValue, BigDecimal.ZERO, refundChoice, reason,
                 AdvanceReferenceType.ORDER_CANCELLED);
+    }
+
+    /**
+     * A cancelled order and its returns leave the reports. The months of the sale and of each return
+     * keep what they showed when they are closed; the change then counts today.
+     */
+    private void keepClosedMonths(Order order) {
+        BigDecimal sold = order.getTotalAmount().subtract(order.getTaxTotal());
+        BigDecimal cost = order.getItems().stream()
+                .filter(i -> i.getCostPrice() != null)
+                .map(i -> i.getCostPrice().multiply(i.getQuantity().subtract(i.getReturnedQuantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        for (com.ebee.order.entity.OrderReturn back : orderReturnRepository.findByOrderId(order.getId())) {
+            sold = sold.add(back.getNetAmount());
+            cost = cost.add(back.getCostAmount());
+            profitCorrections.orderDropped(Kind.REVENUE, order.getId(), back.getCreatedAt(), back.getNetAmount().negate());
+            profitCorrections.orderDropped(Kind.COST, order.getId(), back.getCreatedAt(), back.getCostAmount().negate());
+        }
+        profitCorrections.orderDropped(Kind.REVENUE, order.getId(), order.getCreatedAt(), sold);
+        profitCorrections.orderDropped(Kind.COST, order.getId(), order.getCreatedAt(), cost);
     }
 
     /**

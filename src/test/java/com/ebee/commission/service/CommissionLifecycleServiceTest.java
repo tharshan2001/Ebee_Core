@@ -40,6 +40,7 @@ class CommissionLifecycleServiceTest {
     @Mock private com.ebee.agent.repository.AgentRepository agentRepository;
 
     @Mock private CommissionHold hold;
+    @Mock private com.ebee.accounting.service.ProfitCorrectionService profitCorrections;
 
     @InjectMocks private CommissionLifecycleService commissionLifecycleService;
 

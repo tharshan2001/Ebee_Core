@@ -70,6 +70,7 @@ public class CustomerAccountService {
     private final CustomerLedgerRepository customerLedgerRepository;
     private final SecurityService securityService;
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
+    private final com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
 
     /** Everyone changing a customer's money waits here in turn, so what is read next is still true when saved. */
     public void syncCustomerOutstanding(Customer customer) {
@@ -223,6 +224,7 @@ public class CustomerAccountService {
         if (newBalance.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Advance balance cannot be negative");
         }
+        accountingPeriodService.requireOpenCurrentPeriod("a customer advance");
 
         CustomerAdvanceTransaction transaction = CustomerAdvanceTransaction.builder()
                 .customer(customer)
@@ -250,6 +252,7 @@ public class CustomerAccountService {
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
 
+        accountingPeriodService.requireBookableDate(request.date(), "an amount owed");
         BigDecimal previousOutstanding = customer.getOutstandingBalance();
         BigDecimal amountAdded = request.amount();
         BigDecimal newOutstanding = previousOutstanding.add(amountAdded);

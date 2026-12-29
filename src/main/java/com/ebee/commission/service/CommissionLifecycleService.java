@@ -39,6 +39,7 @@ public class CommissionLifecycleService {
     private final SecurityService securityService;
     private final AgentRepository agentRepository;
     private final CommissionHold hold;
+    private final com.ebee.accounting.service.ProfitCorrectionService profitCorrections;
 
     @Transactional
     public CommissionResponse approveCommission(UUID commissionId) {
@@ -103,6 +104,8 @@ public class CommissionLifecycleService {
         }
         boolean creditWasPosted = commission.getStatus() == CommissionStatus.CALCULATED
                 || commission.getStatus() == CommissionStatus.APPROVED;
+        profitCorrections.commissionReduced(commission.getId(), commission.getCreatedAt(),
+                commission.getCommissionAmount(), commission.getCommissionAmount());
         commission.setStatus(CommissionStatus.REJECTED);
         commission.setErrorMessage(reason);
         commission = commissionRepository.save(commission);
@@ -131,6 +134,9 @@ public class CommissionLifecycleService {
                 return;
             }
 
+            // Taken before the clawback below changes what is still earned.
+            profitCorrections.commissionReduced(commission.getId(), commission.getCreatedAt(),
+                    commission.getCommissionAmount(), commission.getEarnedAmount());
             if (commission.getStatus() == CommissionStatus.PAID) {
                 // Already paid out: the agent owes back whatever they haven't already returned (D2).
                 Agent agent = lockedAgent(commission);
@@ -208,12 +214,15 @@ public class CommissionLifecycleService {
             if (commission.getStatus() == CommissionStatus.PAID) {
                 BigDecimal excess = commission.getEarnedAmount().subtract(newAmount);
                 if (excess.signum() > 0) {
+                    // The row keeps the amount paid, so the part taken back is booked on its own.
+                    profitCorrections.commissionReduced(commission.getId(), commission.getCreatedAt(), BigDecimal.ZERO, excess);
                     clawBack(commission, excess, label);
                 }
                 agent.setTotalSales(agent.getTotalSales().subtract(salesDrop));
             } else {
                 BigDecimal delta = commission.getCommissionAmount().subtract(newAmount);
                 UUID actor = securityService.getCurrentUserId();
+                profitCorrections.commissionReduced(commission.getId(), commission.getCreatedAt(), delta, delta);
                 if (delta.signum() > 0) {
                     ledgerService.recordAgentCommissionReversal(agent.getId(), commission.getId(), delta,
                             "Commission reduced: " + label + " (reversal)", actor);

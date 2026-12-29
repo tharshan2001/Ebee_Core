@@ -86,23 +86,24 @@ public class StockAdjustmentService {
     private final LocationService locationService;
     private final ProductRepository productRepository;
     private final SecurityService securityService;
+    private final com.ebee.accounting.service.AccountingPeriodService periods;
 
     public StockAdjustmentService(JdbcTemplate jdbc, InventoryService inventoryService, LocationService locationService,
-                                  ProductRepository productRepository, SecurityService securityService) {
+                                  ProductRepository productRepository, SecurityService securityService,
+                                  com.ebee.accounting.service.AccountingPeriodService periods) {
         this.jdbc = jdbc;
         this.inventoryService = inventoryService;
         this.locationService = locationService;
         this.productRepository = productRepository;
         this.securityService = securityService;
+        this.periods = periods;
     }
 
     @Transactional
     public Detail create(CreateRequest request) {
         Location location = locationService.resolve(request.locationId(), null);
         LocalDate date = request.adjustmentDate() != null ? request.adjustmentDate() : LocalDate.now();
-        if (date.isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("An adjustment can't be dated in the future");
-        }
+        periods.requireBookableDate(date, "a stock adjustment");
         Map<UUID, Product> products = productRepository.findAllById(
                 request.lines().stream().map(LineRequest::productId).distinct().toList()).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));

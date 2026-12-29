@@ -71,6 +71,7 @@ class DriverAppServiceTest {
     @Mock private TripRepository tripRepository;
     @Mock private com.ebee.trip.service.DeliveryArrangedNotice deliveryArranged;
     @Mock private TripMapper tripMapper;
+    @Mock private com.ebee.expense.service.ExpenseService expenseService;
 
     @InjectMocks private DriverAppService driverAppService;
     @InjectMocks private DriverTripService driverTripService;

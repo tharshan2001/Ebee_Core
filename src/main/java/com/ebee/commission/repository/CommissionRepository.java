@@ -68,7 +68,8 @@ public interface CommissionRepository extends JpaRepository<Commission, UUID> {
     @Query("SELECT COALESCE(SUM(c.commissionAmount), 0) FROM Commission c WHERE c.status NOT IN ('CANCELLED', 'REJECTED')")
     BigDecimal sumAllCommissionLocked();
 
-    @Query("SELECT COALESCE(SUM(c.commissionAmount), 0) FROM Commission c WHERE c.status NOT IN ('CANCELLED', 'REJECTED') AND c.createdAt >= :start AND c.createdAt < :end")
+    /** What commissions cost in the period, with later reductions booked when they happened (see ProfitCorrectionService). */
+    @Query("SELECT COALESCE(SUM(c.commissionAmount), 0) + COALESCE((SELECT SUM(pc.amount) FROM ProfitCorrection pc WHERE pc.kind = com.ebee.accounting.entity.ProfitCorrection.Kind.COMMISSION AND pc.bookedAt >= :start AND pc.bookedAt < :end), 0) FROM Commission c WHERE c.status NOT IN ('CANCELLED', 'REJECTED') AND c.createdAt >= :start AND c.createdAt < :end")
     BigDecimal sumCommissionLockedByDateRange(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Query("SELECT c.agent.id, COALESCE(SUM(c.commissionAmount), 0) FROM Commission c WHERE c.agent.id IN :agentIds AND c.status NOT IN ('CANCELLED', 'REJECTED') AND c.createdAt >= :start AND c.createdAt < :end GROUP BY c.agent.id")

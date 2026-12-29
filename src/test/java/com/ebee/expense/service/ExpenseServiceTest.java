@@ -49,6 +49,7 @@ class ExpenseServiceTest {
     @Mock private StoragePort storagePort;
     @Mock private com.ebee.trip.repository.TripRepository tripRepository;
     @Mock private com.ebee.accounting.service.AccountingPeriodService accountingPeriodService;
+    @Mock private com.ebee.accounting.service.ProfitCorrectionService profitCorrections;
 
     @org.mockito.Mock private com.ebee.finance.service.MoneyAccountService moneyAccountService;
     @Mock private com.ebee.notification.DriverNotifier driverNotifier;
@@ -169,7 +170,8 @@ class ExpenseServiceTest {
         when(securityService.getCurrentUserId()).thenReturn(currentUserId);
         when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
 
-        Expense saved = Expense.builder().id(expenseId).status(ExpenseStatus.APPROVED).approvedBy(admin).approvedAt(LocalDateTime.now()).build();
+        Expense saved = Expense.builder().id(expenseId).status(ExpenseStatus.APPROVED).category(ExpenseCategory.PETROL)
+                .amount(new BigDecimal("5000")).dateIncurred(LocalDate.now()).approvedBy(admin).approvedAt(LocalDateTime.now()).build();
         when(expenseRepository.save(any())).thenReturn(saved);
         when(expenseMapper.toResponse(saved)).thenReturn(new ExpenseResponse());
 
@@ -189,7 +191,7 @@ class ExpenseServiceTest {
         UUID expenseId = UUID.randomUUID();
         UUID accountId = UUID.randomUUID();
         Expense expense = Expense.builder().id(expenseId).status(ExpenseStatus.PENDING)
-                .category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).build();
+                .category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).dateIncurred(LocalDate.now()).build();
         when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
         when(securityService.getCurrentUserId()).thenReturn(currentUserId);
         when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
@@ -342,7 +344,7 @@ class ExpenseServiceTest {
     void approveExpense_withNoAccountAnywhere_isRefused_andNothingIsSaved() {
         UUID expenseId = UUID.randomUUID();
         Expense expense = Expense.builder().id(expenseId).status(ExpenseStatus.PENDING)
-                .createdBy(agent).category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).build();
+                .createdBy(agent).category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).dateIncurred(LocalDate.now()).build();
         when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
         when(securityService.getCurrentUserId()).thenReturn(currentUserId);
         when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
@@ -358,7 +360,7 @@ class ExpenseServiceTest {
     void approveExpense_cannotApproveYourOwn() {
         UUID expenseId = UUID.randomUUID();
         Expense expense = Expense.builder().id(expenseId).status(ExpenseStatus.PENDING)
-                .createdBy(admin).category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).build();
+                .createdBy(admin).category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).dateIncurred(LocalDate.now()).build();
         when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
         when(securityService.getCurrentUserId()).thenReturn(currentUserId);
         when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
@@ -369,8 +371,6 @@ class ExpenseServiceTest {
 
     @Test
     void createExpense_dateInTheFuture_orInAClosedMonth_isRefused() {
-        when(securityService.getCurrentUserId()).thenReturn(currentUserId);
-        when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));
         request.setDateIncurred(LocalDate.now().plusDays(1));
         assertThatThrownBy(() -> expenseService.createExpense(request, null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("future");
@@ -390,7 +390,7 @@ class ExpenseServiceTest {
     void cancelExpense_returnsTheMoney_andDropsTheExpense() {
         UUID expenseId = UUID.randomUUID();
         Expense expense = Expense.builder().id(expenseId).status(ExpenseStatus.APPROVED)
-                .category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).build();
+                .category(ExpenseCategory.PARKING).amount(new BigDecimal("300")).dateIncurred(LocalDate.now()).build();
         when(expenseRepository.findByIdForUpdate(expenseId)).thenReturn(Optional.of(expense));
         when(securityService.getCurrentUserId()).thenReturn(currentUserId);
         when(userRepository.findById(currentUserId)).thenReturn(Optional.of(admin));

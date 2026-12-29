@@ -4,6 +4,7 @@ import com.ebee.export.dto.TableFile;
 import com.ebee.export.service.ExportService;
 import com.ebee.export.service.ExportWriter;
 import com.ebee.export.service.ExportWriter.Format;
+import com.ebee.product.dto.ProductListFilter;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -33,8 +34,13 @@ public class ExportController {
     }
 
     @GetMapping("/products")
-    public ResponseEntity<byte[]> products(@RequestParam(required = false) String format) {
-        return file(format, exports::products);
+    public ResponseEntity<byte[]> products(@RequestParam(required = false) String format,
+                                           @RequestParam(required = false) String search,
+                                           @RequestParam(required = false) String category,
+                                           @RequestParam(required = false) String stock,
+                                           @RequestParam(required = false) String active) {
+        ProductListFilter filter = new ProductListFilter(search, category, stock, active);
+        return file(format, () -> exports.products(filter));
     }
 
     @GetMapping("/combos")

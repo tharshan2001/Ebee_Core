@@ -28,11 +28,10 @@ public interface ProductService {
 
     Page<ProductResponse> getAllProductsPaginated(Pageable pageable, String category, String stock);
 
-    Page<ProductResponse> getActiveProductsPaginated(Pageable pageable, String category, String stock);
+    /** The product list; {@code stockSort} is "asc", "desc" or null. Only admins see products taken off sale. */
+    Page<ProductResponse> listProducts(com.ebee.product.dto.ProductListFilter filter, String stockSort, Pageable pageable);
 
     Map<String, Object> getProductStats();
-
-    Page<ProductResponse> searchProducts(String search, Pageable pageable, String category, String stock);
 
     List<ProductResponse> searchProducts(String search);
 

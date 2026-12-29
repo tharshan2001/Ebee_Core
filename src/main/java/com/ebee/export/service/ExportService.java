@@ -2,6 +2,7 @@ package com.ebee.export.service;
 
 import com.ebee.audit.enums.AuditCategory;
 import com.ebee.export.dto.TableFile;
+import com.ebee.product.dto.ProductListFilter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +30,26 @@ public class ExportService {
     }
 
     @Transactional(readOnly = true)
-    public TableFile products() {
+    public TableFile products(ProductListFilter filter) {
+        // Same rules as the product list (ProductRepository.LIST_FILTER).
+        String available = "(SELECT SUM(i.quantity - i.reserved_quantity) FROM inventory i WHERE i.product_id = p.id)";
+        String reorderReached = "EXISTS (SELECT 1 FROM inventory r WHERE r.product_id = p.id AND r.reorder_level IS NOT NULL "
+                + "AND r.quantity - r.reserved_quantity <= r.reorder_level)";
+        Filter where = new Filter();
+        if (!filter.search().isEmpty()) {
+            where.raw("AND (LOWER(p.name) LIKE LOWER(CONCAT('%', ?::text, '%')) OR LOWER(p.item_code) LIKE LOWER(CONCAT('%', ?::text, '%'))) ",
+                    List.of(filter.search(), filter.search()));
+        }
+        where.equalsText("p.category", filter.category());
+        if (!filter.active().isEmpty()) {
+            where.raw("AND p.is_active = ? ", List.of(Boolean.valueOf(filter.active())));
+        }
+        switch (filter.stock()) {
+            case "out" -> where.raw("AND " + available + " <= 0 ", List.of());
+            case "low" -> where.raw("AND " + available + " > 0 AND " + reorderReached + " ", List.of());
+            case "in" -> where.raw("AND " + available + " > 0 AND NOT " + reorderReached + " ", List.of());
+            default -> { }
+        }
         return table("products",
                 List.of("Name", "Item code", "Type", "Variation of (code)", "Variation", "Category", "Sub-category", "Brand", "Unit",
                         "Price", "Cost price", "Alert quantity", "Shelf life (days)", "Weight (kg)", "Not for selling", "Tracks expiry",
@@ -38,7 +58,7 @@ public class ExportService {
                         + "p.price, p.cost_price, p.alert_quantity, p.shelf_life_days, p.weight, p.not_for_selling, p.tracks_expiry, p.is_active, "
                         + "COALESCE((SELECT SUM(i.quantity) FROM inventory i WHERE i.product_id = p.id), 0) "
                         + "FROM products p LEFT JOIN products par ON par.id = p.parent_product_id LEFT JOIN units u ON u.id = p.unit_id "
-                        + "ORDER BY p.name LIMIT " + MAX_ROWS);
+                        + "WHERE 1 = 1 " + where.sql + "ORDER BY p.name LIMIT " + MAX_ROWS, where.args.toArray());
     }
 
     @Transactional(readOnly = true)

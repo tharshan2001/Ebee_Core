@@ -47,13 +47,6 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.inventories LEFT JOIN FETCH p.images")
     List<Product> findAllWithInventoryAndImages();
 
-    // These listings have no ORDER BY of their own: one would outrank the sort the caller asks for.
-    @Query("SELECT p.id FROM Product p")
-    Page<UUID> findProductIds(Pageable pageable);
-
-    @Query("SELECT p.id FROM Product p WHERE p.category = :category")
-    Page<UUID> findProductIdsByCategory(@Param("category") String category, Pageable pageable);
-
     @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.inventories LEFT JOIN FETCH p.images WHERE p.id IN :ids")
     List<Product> findProductsWithRelationsByIds(@Param("ids") Set<UUID> ids);
 
@@ -89,6 +82,38 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     @Query("SELECT COUNT(DISTINCT i.product.id) FROM Inventory i WHERE i.reorderLevel IS NOT NULL AND i.quantity - i.reservedQuantity <= i.reorderLevel")
     long countLowStockProducts();
+
+    /** What is free to sell across every location; null for a product with no stock record. */
+    String AVAILABLE = "(SELECT SUM(i.quantity - i.reservedQuantity) FROM Inventory i WHERE i.product = p)";
+
+    /** Some location is at or below its reorder level. */
+    String REORDER_REACHED = "EXISTS (SELECT 1 FROM Inventory r WHERE r.product = p AND r.reorderLevel IS NOT NULL "
+            + "AND r.quantity - r.reservedQuantity <= r.reorderLevel)";
+
+    /** "in", "low" and "out" never overlap: a product with nothing left is out, not low. */
+    String LIST_FILTER = "FROM Product p WHERE "
+            + "(:search = '' OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(p.itemCode) LIKE LOWER(CONCAT('%', :search, '%'))) "
+            + "AND (:category = '' OR p.category = :category) "
+            + "AND (:active = '' OR (:active = 'true' AND p.isActive = true) OR (:active = 'false' AND p.isActive = false)) "
+            + "AND (:stock = '' OR (:stock = 'out' AND " + AVAILABLE + " <= 0) "
+            + "OR (:stock = 'low' AND " + AVAILABLE + " > 0 AND " + REORDER_REACHED + ") "
+            + "OR (:stock = 'in' AND " + AVAILABLE + " > 0 AND NOT " + REORDER_REACHED + "))";
+
+    /**
+     * The product list. An empty filter means any. {@code stockSort} is "asc", "desc" or empty; the
+     * pageable's own sort follows it.
+     */
+    @Query(value = "SELECT p.id " + LIST_FILTER
+            + " ORDER BY CASE WHEN :stockSort = 'asc' THEN COALESCE(" + AVAILABLE + ", 0) ELSE 0 END ASC, "
+            + "CASE WHEN :stockSort = 'desc' THEN COALESCE(" + AVAILABLE + ", 0) ELSE 0 END DESC",
+           countQuery = "SELECT COUNT(p) " + LIST_FILTER)
+    Page<UUID> findListedProductIds(@Param("search") String search, @Param("category") String category,
+                                    @Param("active") String active, @Param("stock") String stock,
+                                    @Param("stockSort") String stockSort, Pageable pageable);
+
+    @Query("SELECT COUNT(p) " + LIST_FILTER)
+    long countListedProducts(@Param("search") String search, @Param("category") String category,
+                             @Param("active") String active, @Param("stock") String stock);
 
     @Query("SELECT p.id FROM Product p WHERE p.isActive = true AND p.featured = true ORDER BY p.createdAt DESC")
     Page<UUID> findFeaturedProductIds(Pageable pageable);

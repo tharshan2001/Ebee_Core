@@ -3,6 +3,7 @@ package com.ebee.product.controller;
 import com.ebee.common.enums.DiscountType;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
+import com.ebee.product.dto.ProductListFilter;
 import com.ebee.product.dto.ProductRequest;
 import com.ebee.product.dto.ProductResponse;
 import com.ebee.product.dto.ProductSearchResponse;
@@ -15,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -128,6 +130,10 @@ public class ProductController {
         return ResponseEntity.ok(ApiResponse.success("Product retrieved successfully", response));
     }
 
+    /**
+     * The product list. {@code active} is "true", "false" or "all"; left out, a search returns products
+     * on sale only (what the product pickers need) and the plain list returns everything an admin may see.
+     */
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<ProductResponse>>> getAllProducts(
             @RequestParam(defaultValue = "0") int page,
@@ -135,20 +141,22 @@ public class ProductController {
             @RequestParam(defaultValue = "createdAt,desc") String sort,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String category,
-            @RequestParam(required = false) String stock) {
+            @RequestParam(required = false) String stock,
+            @RequestParam(required = false) String active) {
+        boolean searching = search != null && !search.isBlank();
+        String shown = active == null && searching ? "true" : active;
+        return listed(new ProductListFilter(search, category, stock, shown), sort, page, size, "Products retrieved successfully");
+    }
 
-        Pageable pageable = PageRequest.of(
-                PaginationUtils.safePage(page),
-                PaginationUtils.safeSize(size),
-                SortUtils.parse(sort, SortableFields.AllowedFor.PRODUCT));
-
-        Page<ProductResponse> productsPage = search != null && !search.trim().isEmpty()
-                ? productService.searchProducts(search.trim(), pageable, category, stock)
-                : productService.getAllProductsPaginated(pageable, category, stock);
-
-        PageResponse<ProductResponse> response = PageResponse.from(productsPage);
-
-        return ResponseEntity.ok(ApiResponse.success("Products retrieved successfully", response));
+    /** Stock is a total across locations, not a column, so it is sorted by the query itself. */
+    private ResponseEntity<ApiResponse<PageResponse<ProductResponse>>> listed(ProductListFilter filter, String sort,
+                                                                              int page, int size, String message) {
+        boolean byStock = sort.equals("stock,asc") || sort.equals("stock,desc");
+        // The id settles ties, so no product repeats or goes missing between pages.
+        Sort order = SortUtils.parse(byStock ? "name,asc" : sort, SortableFields.AllowedFor.PRODUCT).and(Sort.by("id"));
+        Pageable pageable = PageRequest.of(PaginationUtils.safePage(page), PaginationUtils.safeSize(size), order);
+        Page<ProductResponse> products = productService.listProducts(filter, byStock ? sort.substring(6) : null, pageable);
+        return ResponseEntity.ok(ApiResponse.success(message, PageResponse.from(products)));
     }
 
     @GetMapping("/search")
@@ -180,17 +188,8 @@ public class ProductController {
             @RequestParam(defaultValue = "createdAt,desc") String sort,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String stock) {
-
-        Pageable pageable = PageRequest.of(
-                PaginationUtils.safePage(page),
-                PaginationUtils.safeSize(size),
-                SortUtils.parse(sort, SortableFields.AllowedFor.PRODUCT));
-
-        Page<ProductResponse> productsPage = productService.getActiveProductsPaginated(pageable, category, stock);
-
-        PageResponse<ProductResponse> response = PageResponse.from(productsPage);
-
-        return ResponseEntity.ok(ApiResponse.success("Active products retrieved successfully", response));
+        return listed(new ProductListFilter(null, category, stock, "true"), sort, page, size,
+                "Active products retrieved successfully");
     }
 
     @GetMapping("/featured")

@@ -57,7 +57,7 @@ public class ProductVisibilityAdvice implements ResponseBodyAdvice<Object> {
         boolean admin = caller != null && caller.isAuthenticated() && caller.getAuthorities().stream().anyMatch(a ->
                 a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"));
         if (!admin) {
-            stats.keySet().removeAll(java.util.Set.of("total", "active", "lowStock"));
+            stats.keySet().removeAll(java.util.Set.of("total", "active", "lowStock", "outOfStock"));
         }
     }
 

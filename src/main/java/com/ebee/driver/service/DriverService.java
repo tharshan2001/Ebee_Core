@@ -7,6 +7,7 @@ import com.ebee.audit.service.AuditLogService;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.security.SecurityService;
 import com.ebee.common.util.PasswordGenerator;
+import com.ebee.common.util.EmailUtils;
 import com.ebee.common.util.PhoneUtils;
 import com.ebee.notification.NotificationPort;
 import com.ebee.notification.model.PushRequest;
@@ -54,6 +55,7 @@ public class DriverService {
     @Transactional
     public DriverWithCredentialsResponse createDriver(DriverRequest request) {
         request.setPhoneNumber(PhoneUtils.normalize(request.getPhoneNumber()));
+        request.setEmail(EmailUtils.normalize(request.getEmail()));
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already exists: " + request.getEmail());
         }
@@ -128,7 +130,12 @@ public class DriverService {
                 .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", id));
 
         User user = driver.getUser();
-        user.setEmail(request.getEmail());
+        if (!user.getEmail().equalsIgnoreCase(request.getEmail().trim())) {
+            if (userRepository.existsByEmailAndIdNot(request.getEmail(), user.getId())) {
+                throw new IllegalArgumentException("Email already exists: " + request.getEmail());
+            }
+            user.setEmail(EmailUtils.normalize(request.getEmail()));
+        }
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
         if (request.getPhoneNumber() != null) {

@@ -1,5 +1,6 @@
 package com.ebee.agent.dto;
 
+import com.ebee.common.util.PhoneUtils;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -50,4 +51,9 @@ public class AgentRequest {
     private String bankName;
 
     private String bankBranch;
+
+    /** In the stored form before it is checked, so +94 77... passes and an empty field means none. */
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber == null || phoneNumber.isBlank() ? null : PhoneUtils.normalize(phoneNumber);
+    }
 }

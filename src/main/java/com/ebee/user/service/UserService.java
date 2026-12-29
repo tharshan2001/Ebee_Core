@@ -4,6 +4,7 @@ import com.ebee.auth.service.SessionService;
 import com.ebee.common.exception.ResourceNotFoundException;
 import com.ebee.common.security.SecurityService;
 import com.ebee.common.util.PasswordGenerator;
+import com.ebee.common.util.EmailUtils;
 import com.ebee.common.util.PhoneUtils;
 import com.ebee.notification.NotificationPort;
 import com.ebee.user.dto.UserProfileResponse;
@@ -50,6 +51,7 @@ public class UserService {
         }
 
         request.setPhoneNumber(PhoneUtils.normalize(request.getPhoneNumber()));
+        request.setEmail(EmailUtils.normalize(request.getEmail()));
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already exists: " + request.getEmail());
         }
@@ -120,16 +122,20 @@ public class UserService {
         assertMayManage(user);
 
         request.setPhoneNumber(PhoneUtils.normalize(request.getPhoneNumber()));
-        if (!user.getEmail().equals(request.getEmail()) &&
-            userRepository.existsByEmailAndIdNot(request.getEmail(), id)) {
+        boolean newEmail = !user.getEmail().equalsIgnoreCase(request.getEmail().trim());
+        if (newEmail && userRepository.existsByEmailAndIdNot(request.getEmail(), id)) {
             throw new IllegalArgumentException("Email already exists: " + request.getEmail());
         }
 
         requireCurrentPasswordForOwnCredentials(user, request);
-        user.setEmail(request.getEmail());
+        if (newEmail) {
+            user.setEmail(EmailUtils.normalize(request.getEmail()));
+        }
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
-        user.setPhoneNumber(request.getPhoneNumber());
+        if (request.getPhoneNumber() != null) {
+            user.setPhoneNumber(request.getPhoneNumber());
+        }
         encodePasswordIfPresent(user, request.getPassword());
 
         User updatedUser = userRepository.save(user);
@@ -174,7 +180,7 @@ public class UserService {
             return;
         }
         boolean newPassword = request.getPassword() != null && !request.getPassword().isEmpty();
-        if (!newPassword && user.getEmail().equals(request.getEmail())) {
+        if (!newPassword && user.getEmail().equalsIgnoreCase(request.getEmail().trim())) {
             return;
         }
         if (request.getCurrentPassword() == null

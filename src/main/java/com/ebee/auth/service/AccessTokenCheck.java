@@ -7,6 +7,8 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
+import java.util.UUID;
+
 @Service
 public class AccessTokenCheck implements AccessTokenPort {
 
@@ -27,5 +29,10 @@ public class AccessTokenCheck implements AccessTokenPort {
         } catch (JwtException | AuthenticationException e) {
             return false;
         }
+    }
+
+    @Override
+    public boolean isSignedIn(UUID sessionId) {
+        return jwtService.isSessionOpen(sessionId);
     }
 }

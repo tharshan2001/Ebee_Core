@@ -23,7 +23,7 @@ public class CommissionConfigController {
     private final CommissionConfigService configService;
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<CommissionConfigResponse>> createConfig(
             @Valid @RequestBody CommissionConfigRequest request) {
         CommissionConfigResponse response = configService.createConfig(request);
@@ -32,7 +32,7 @@ public class CommissionConfigController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<CommissionConfigResponse>> updateConfig(
             @PathVariable UUID id,
             @RequestBody CommissionConfigRequest request) {
@@ -41,7 +41,7 @@ public class CommissionConfigController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<Void>> deleteConfig(@PathVariable UUID id) {
         configService.deleteConfig(id);
         return ResponseEntity.ok(ApiResponse.success("Commission config deactivated successfully"));

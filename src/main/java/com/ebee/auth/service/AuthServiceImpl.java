@@ -29,9 +29,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -83,9 +86,16 @@ public class AuthServiceImpl implements AuthService {
             throw new IllegalStateException("Too many attempts. Try again later.");
         }
 
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(email, request.getPassword())
-        );
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, request.getPassword()));
+        } catch (InternalAuthenticationServiceException e) {
+            if (e.getCause() instanceof DisabledException) {
+                throw refusalOfBlocked(email, request.getPassword());
+            }
+            throw e;
+        }
 
         rateLimitingService.resetLoginAttempts(loginKey);
 
@@ -135,6 +145,13 @@ public class AuthServiceImpl implements AuthService {
                 .licenseNumber(driverOpt != null ? driverOpt.map(Driver::getLicenseNumber).orElse(null) : null)
                 .driverAvailability(driverOpt != null ? driverOpt.map(d -> d.getAvailability().name()).orElse(null) : null)
                 .build();
+    }
+
+    /** Only someone who knows the password hears that the account is blocked. */
+    private AuthenticationException refusalOfBlocked(String email, String password) {
+        boolean theirs = userRepository.findByEmail(email)
+                .filter(user -> passwordEncoder.matches(password, user.getPassword())).isPresent();
+        return theirs ? new DisabledException("User account is not active") : new BadCredentialsException("Bad credentials");
     }
 
     /** Only a device the person has not used before is worth an alert. */
@@ -264,6 +281,7 @@ public class AuthServiceImpl implements AuthService {
             sessionService.endAll(user.getId());
         }
         agentRepository.clearFcmTokenOfUser(user.getId());
+        driverRepository.clearFcmTokenOfUser(user.getId());
         auditLogService.record(AuditAction.LOGOUT, "User", user.getId(),
                 "User " + user.getEmail() + " logged out");
     }
@@ -308,7 +326,7 @@ public class AuthServiceImpl implements AuthService {
     public String verifyOtp(String email, String otp) {
         Optional<User> userOpt = userRepository.findByEmail(email);
 
-        if (userOpt.isEmpty() || !otpService.verifyOtp(email, otp)) {
+        if (userOpt.isEmpty() || !otpService.verifyOtp(userOpt.get().getEmail(), otp)) {
             throw new IllegalArgumentException("Invalid or expired code");
         }
 

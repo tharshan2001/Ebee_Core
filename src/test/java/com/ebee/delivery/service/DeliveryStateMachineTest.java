@@ -58,7 +58,7 @@ class DeliveryStateMachineTest {
 
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.PICKED_UP, null, false))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid delivery status transition");
+                .hasMessageContaining("This delivery is ");
     }
 
     // ---------- Happy path ----------
@@ -119,8 +119,8 @@ class DeliveryStateMachineTest {
         Order order = orderWithStatus(DeliveryStatus.ASSIGNED);
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.PENDING, null, true))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid delivery status transition")
-                .hasMessageContaining("ASSIGNED");
+                .hasMessageContaining("This delivery is ")
+                .hasMessageContaining("marked waiting");
     }
 
     @Test
@@ -128,8 +128,8 @@ class DeliveryStateMachineTest {
         Order order = orderWithStatus(DeliveryStatus.PICKED_UP);
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.ASSIGNED, null, true))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid delivery status transition")
-                .hasMessageContaining("PICKED_UP → ASSIGNED");
+                .hasMessageContaining("This delivery is ")
+                .hasMessage("This delivery is picked up, so it can't be marked on a trip");
     }
 
     @Test
@@ -137,7 +137,7 @@ class DeliveryStateMachineTest {
         Order order = orderWithStatus(DeliveryStatus.IN_TRANSIT);
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.PICKED_UP, null, true))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid delivery status transition");
+                .hasMessageContaining("This delivery is ");
     }
 
     @Test
@@ -145,7 +145,7 @@ class DeliveryStateMachineTest {
         Order order = orderWithStatus(DeliveryStatus.ASSIGNED);
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.DELIVERED, null, true))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid delivery status transition");
+                .hasMessageContaining("This delivery is ");
     }
 
     @Test
@@ -153,7 +153,7 @@ class DeliveryStateMachineTest {
         Order order = orderWithStatus(DeliveryStatus.PICKED_UP);
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.DELIVERED, null, true))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid delivery status transition");
+                .hasMessageContaining("This delivery is ");
     }
 
     // ---------- Failed transitions ----------
@@ -181,8 +181,8 @@ class DeliveryStateMachineTest {
     void failed_permanentRejectedForNonAdmin() {
         Order order = orderWithStatus(DeliveryStatus.FAILED);
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.FAILED_PERMANENT, "x", false))
-                .isInstanceOf(SecurityException.class)
-                .hasMessageContaining("Only admins");
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class)
+                .hasMessageContaining("Only the office");
     }
 
     @Test
@@ -190,7 +190,7 @@ class DeliveryStateMachineTest {
         Order order = orderWithStatus(DeliveryStatus.FAILED);
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.DELIVERED, null, true))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid delivery status transition");
+                .hasMessageContaining("This delivery is ");
     }
 
     @Test
@@ -198,7 +198,7 @@ class DeliveryStateMachineTest {
         Order order = orderWithStatus(DeliveryStatus.FAILED);
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.ASSIGNED, null, true))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid delivery status transition");
+                .hasMessageContaining("This delivery is ");
     }
 
     // ---------- Terminal states ----------
@@ -208,8 +208,8 @@ class DeliveryStateMachineTest {
         Order order = orderWithStatus(DeliveryStatus.DELIVERED);
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.IN_TRANSIT, null, true))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid delivery status transition")
-                .hasMessageContaining("DELIVERED");
+                .hasMessageContaining("This delivery is ")
+                .hasMessageContaining("This delivery is delivered");
     }
 
     @Test
@@ -217,7 +217,7 @@ class DeliveryStateMachineTest {
         Order order = orderWithStatus(DeliveryStatus.FAILED_PERMANENT);
         assertThatThrownBy(() -> stateMachine.transition(order, DeliveryStatus.PENDING, null, true))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid delivery status transition");
+                .hasMessageContaining("This delivery is ");
     }
 
     // ---------- Same status (idempotency) ----------

@@ -262,9 +262,7 @@ public class AccountingPeriodService {
         // Share-lock the row so a concurrent close waits for this posting to finish (and vice versa).
         period = accountingPeriodRepository.findByIdForShare(period.getId()).orElse(period);
         if (period.getStatus() != PeriodStatus.OPEN) {
-            throw new PeriodClosedException("Accounting period " + today.getYear() + "-"
-                    + String.format("%02d", today.getMonthValue()) + " is " + period.getStatus()
-                    + "; reopen it before recording " + transactionType);
+            throw new PeriodClosedException(monthName(today) + " is closed. Reopen it before recording " + transactionType);
         }
         return period;
     }

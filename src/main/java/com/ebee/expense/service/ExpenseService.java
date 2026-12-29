@@ -306,7 +306,7 @@ public class ExpenseService {
     /** Approved spending leaves {@code accountId}, or the default account for expenses when none is given. */
     private void payOut(Expense expense, UUID accountId) {
         // Cash goes out of the books now: not into a closed month, and not into thin air.
-        accountingPeriodService.requireOpenCurrentPeriod("Expense");
+        accountingPeriodService.requireOpenCurrentPeriod("an expense");
         if (accountId == null && moneyAccountService.defaultAccountName("EXPENSE").isEmpty()) {
             throw new IllegalStateException(
                     "No account is set to pay expenses from. Choose an account, or set a default EXPENSE account in Finance.");
@@ -333,7 +333,7 @@ public class ExpenseService {
         }
         User admin = userRepository.findById(securityService.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", securityService.getCurrentUserId()));
-        accountingPeriodService.requireOpenCurrentPeriod("Expense cancellation");
+        accountingPeriodService.requireOpenCurrentPeriod("a cancelled expense");
         moneyAccountService.reverseOutgoing("EXPENSE", expense.getId(),
                 com.ebee.finance.entity.AccountTransaction.Type.EXPENSE, "Expense cancelled: " + reason.trim());
         expense.setStatus(ExpenseStatus.CANCELLED);

@@ -39,7 +39,7 @@ class FinancialReportStockLossTest {
         LocalDate to = LocalDate.of(2026, 12, 31);
         when(adjustments.sumStockLosses(from, to)).thenReturn(new BigDecimal("800"));
 
-        FinancialReportService service = new FinancialReportService(orders, items, commissions,
+        FinancialReportService service = new FinancialReportService(orders, items, commissions, new com.ebee.commission.service.ReadyToPay(commissions),
                 mock(ProductRepository.class), expenses, adjustments);
         FinancialReport report = service.getProfitLoss(new PeriodRange(from, to));
 

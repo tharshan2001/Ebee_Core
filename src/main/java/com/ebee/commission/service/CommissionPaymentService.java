@@ -40,6 +40,7 @@ public class CommissionPaymentService {
     private final com.ebee.finance.service.MoneyAccountService moneyAccountService;
     private final AgentRepository agentRepository;
     private final CommissionHold hold;
+    private final ReadyToPay readyToPay;
 
     @Transactional
     public CommissionResponse markAsPaid(UUID commissionId) {
@@ -133,6 +134,7 @@ public class CommissionPaymentService {
         BigDecimal totalPaid = BigDecimal.ZERO;
         int count = 0;
         List<CommissionResponse> paidList = new ArrayList<>();
+        java.util.Set<UUID> agents = new java.util.HashSet<>();
 
         for (UUID id : commissionIds) {
             Commission c = getCommissionEntity(id);
@@ -145,6 +147,7 @@ public class CommissionPaymentService {
             c.setPaidAt(LocalDateTime.now());
 
             Agent agent = lockedAgent(c);
+            agents.add(agent.getId());
             agent.setTotalCommission(agent.getTotalCommission() != null ? agent.getTotalCommission().add(c.getCommissionAmount()) : c.getCommissionAmount());
             agent.setTotalSales(agent.getTotalSales() != null ? agent.getTotalSales().add(c.getOrderAmount()) : c.getOrderAmount());
 
@@ -163,7 +166,7 @@ public class CommissionPaymentService {
             paidList.add(mapper.toResponse(c));
         }
 
-        BigDecimal remaining = commissionRepository.sumCommissionAmountByStatus(CommissionStatus.PROCESSING);
+        BigDecimal remaining = readyToPay.amount(agents);
 
         return BatchPaymentResponse.builder()
                 .totalPaid(totalPaid)

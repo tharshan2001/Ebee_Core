@@ -14,6 +14,6 @@ public record AdjustOutstandingRequest(
         @NotNull(message = "Date is required")
         LocalDate date,
 
-        @NotNull(message = "Description is required")
+        @jakarta.validation.constraints.NotBlank(message = "Description is required")
         String description
 ) {}

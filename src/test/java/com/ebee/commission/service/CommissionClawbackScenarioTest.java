@@ -71,7 +71,7 @@ class CommissionClawbackScenarioTest {
         when(agentRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         payments = new CommissionPaymentService(commissionRepo, mapper, notifications, audit, ledgerService, security,
-                payoutAccounts(), agentRepo, mock(CommissionHold.class));
+                payoutAccounts(), agentRepo, mock(CommissionHold.class), new ReadyToPay(commissionRepo));
         lifecycle = new CommissionLifecycleService(commissionRepo, mapper, notifications, payments, audit,
                 ledgerService, security, agentRepo, mock(CommissionHold.class),
                 mock(com.ebee.accounting.service.ProfitCorrectionService.class));

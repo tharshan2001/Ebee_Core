@@ -535,7 +535,10 @@ public class AgentServiceImpl implements AgentService {
     }
 
     private AgentResponse toAgentResponse(Agent agent) {
-        return toAgentResponse(agent, commissionRepository.sumCommissionAmountByAgentId(agent.getId()));
+        AgentResponse response = toAgentResponse(agent, commissionRepository.sumCommissionAmountByAgentId(agent.getId()));
+        // As on the Commissions page: every sale that still earns, not only those already paid out.
+        response.setTotalSales(commissionRepository.sumSalesByAgentId(agent.getId()));
+        return response;
     }
 
     private AgentResponse toAgentResponse(Agent agent, BigDecimal totalCommission) {
@@ -567,14 +570,19 @@ public class AgentServiceImpl implements AgentService {
                         row -> (BigDecimal) row[1]
                 ));
 
+        Map<UUID, BigDecimal> salesMap = commissionRepository.sumSalesByAgentIds(agentIds).stream()
+                .collect(Collectors.toMap(row -> (UUID) row[0], row -> (BigDecimal) row[1]));
+
         CommissionConfig defaultConfig = commissionConfigRepository
                 .findFirstByTypeAndIsActiveTrue(CommissionType.DEFAULT)
                 .orElse(null);
 
         return agents.stream()
-                .map(agent -> toAgentResponse(agent,
-                        commissionMap.getOrDefault(agent.getId(), BigDecimal.ZERO),
-                        defaultConfig))
+                .map(agent -> {
+                    AgentResponse response = toAgentResponse(agent, commissionMap.getOrDefault(agent.getId(), BigDecimal.ZERO), defaultConfig);
+                    response.setTotalSales(salesMap.getOrDefault(agent.getId(), BigDecimal.ZERO));
+                    return response;
+                })
                 .toList();
     }
 

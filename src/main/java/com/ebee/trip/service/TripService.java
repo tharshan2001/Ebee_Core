@@ -265,7 +265,7 @@ public class TripService {
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
         if (trip.getStatus() != TripStatus.PLANNED) {
-            throw new IllegalStateException("Only PLANNING trips can be deleted");
+            throw new IllegalStateException("Only a trip that has not started can be deleted");
         }
         if (orderRepository.countByTripId(trip.getId()) > 0) {
             throw new IllegalStateException("Cannot delete a trip that has orders assigned");
@@ -293,7 +293,7 @@ public class TripService {
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
         if (trip.getStatus() != TripStatus.PLANNED) {
-            throw new IllegalStateException("Only PLANNING trips can be started");
+            throw new IllegalStateException("This trip has already been started or is over");
         }
         if (trip.getDriver() == null) {
             throw new IllegalStateException("Cannot start a trip without a driver assigned");
@@ -453,7 +453,7 @@ public class TripService {
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", "id", tripId));
 
         if (trip.getStatus() != TripStatus.IN_PROGRESS) {
-            throw new IllegalStateException("Only IN_PROGRESS trips can be confirmed");
+            throw new IllegalStateException("Only a trip that is on the road can be confirmed");
         }
 
         List<Order> orders = tripOrderLifecycle.getTripOrders(trip.getId());

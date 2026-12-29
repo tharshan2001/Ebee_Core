@@ -43,7 +43,7 @@ public interface CommissionRepository extends JpaRepository<Commission, UUID> {
     @Query("SELECT c FROM Commission c JOIN FETCH c.agent a JOIN FETCH a.user WHERE c.status = :status")
     List<Commission> findByStatusWithDetails(@Param("status") CommissionStatus status);
 
-    @Query("SELECT c FROM Commission c JOIN FETCH c.agent a JOIN FETCH a.user WHERE c.agent.id = :agentId")
+    @Query("SELECT c FROM Commission c JOIN FETCH c.agent a JOIN FETCH a.user WHERE c.agent.id = :agentId ORDER BY c.calculatedAt DESC, c.id")
     List<Commission> findByAgentIdWithDetails(@Param("agentId") UUID agentId);
 
     @Query(value = "SELECT c FROM Commission c JOIN FETCH c.agent a JOIN FETCH a.user WHERE a.id = :agentId",
@@ -100,6 +100,11 @@ public interface CommissionRepository extends JpaRepository<Commission, UUID> {
 
     @Query("SELECT COALESCE(SUM(c.commissionAmount), 0) FROM Commission c WHERE c.status = :status")
     BigDecimal sumCommissionAmountByStatus(@Param("status") CommissionStatus status);
+
+    /** For each of these agents: what is ready to pay, and what the agent owes us, which comes off it first. */
+    @Query("SELECT a.id, SUM(c.commissionAmount), a.clawbackBalance FROM Commission c JOIN c.agent a "
+            + "WHERE c.status = com.ebee.commission.enums.CommissionStatus.PROCESSING GROUP BY a.id, a.clawbackBalance")
+    List<Object[]> readyToPayByAgent();
 
     @Query("SELECT COUNT(DISTINCT c.agent.id) FROM Commission c WHERE c.status = :status")
     long countAgentsByStatus(@Param("status") CommissionStatus status);

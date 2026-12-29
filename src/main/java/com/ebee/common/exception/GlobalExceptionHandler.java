@@ -77,6 +77,18 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Invalid email or password"));
     }
 
+    @ExceptionHandler(SignInRequiredException.class)
+    public ResponseEntity<ApiResponse<Void>> handleSignInRequired(SignInRequiredException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error(ex.getMessage()));
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.support.MissingServletRequestPartException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingFile(
+            org.springframework.web.multipart.support.MissingServletRequestPartException ex) {
+        log.warn("Missing file: {}", ex.getRequestPartName());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponse.error("Choose a file first"));
+    }
+
     @ExceptionHandler(CredentialsExpiredException.class)
     public ResponseEntity<ApiResponse<Void>> handleCredentialsExpired(CredentialsExpiredException ex) {
         log.warn("Credentials expired: {}", ex.getMessage());
@@ -175,7 +187,23 @@ public class GlobalExceptionHandler {
                     .body(ApiResponse.error("This value is already taken"));
         }
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ApiResponse.error("Couldn't save"));
+                .body(ApiResponse.error(reasonNotSaved(message)));
+    }
+
+    private static final java.util.regex.Pattern TOO_LONG = java.util.regex.Pattern.compile("too long for type character varying\\((\\d+)\\)");
+
+    /** PostgreSQL does not name the field, so say what kind of value to look for. */
+    private static String reasonNotSaved(String message) {
+        if (message != null) {
+            java.util.regex.Matcher tooLong = TOO_LONG.matcher(message);
+            if (tooLong.find()) {
+                return "One of the texts is too long. It can have at most " + tooLong.group(1) + " characters";
+            }
+            if (message.contains("numeric field overflow") || message.contains("out of range")) {
+                return "One of the numbers is too large";
+            }
+        }
+        return "Couldn't save. Check the values and try again";
     }
 
     @ExceptionHandler(Exception.class)

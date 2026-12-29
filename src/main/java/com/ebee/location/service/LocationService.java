@@ -16,11 +16,14 @@ public class LocationService {
 
     private final LocationRepository locationRepository;
     private final com.ebee.agent.repository.AgentRepository agentRepository;
+    private final com.ebee.inventory.repository.InventoryRepository inventoryRepository;
 
     public LocationService(LocationRepository locationRepository,
-                           com.ebee.agent.repository.AgentRepository agentRepository) {
+                           com.ebee.agent.repository.AgentRepository agentRepository,
+                           com.ebee.inventory.repository.InventoryRepository inventoryRepository) {
         this.locationRepository = locationRepository;
         this.agentRepository = agentRepository;
+        this.inventoryRepository = inventoryRepository;
     }
 
     /** Set (or clear, with null) the location an agent's orders ship from by default. */
@@ -99,6 +102,10 @@ public class LocationService {
         if (r.active() != null) {
             if (!r.active() && l.isDefaultLocation()) {
                 throw new IllegalArgumentException("The default location can't be deactivated; make another location the default first");
+            }
+            // Stock can't be sent out of a location that is off, so it would be stuck there.
+            if (!r.active() && l.isActive() && inventoryRepository.existsByLocationIdAndQuantityNot(id, java.math.BigDecimal.ZERO)) {
+                throw new IllegalArgumentException(l.getName() + " still holds stock. Move it to another location first");
             }
             l.setActive(r.active());
         }

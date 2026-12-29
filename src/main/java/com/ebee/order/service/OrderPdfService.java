@@ -145,7 +145,7 @@ public class OrderPdfService {
                 address,
                 order.getAgent() != null ? order.getAgent().getUser().getFirstName() + " " + order.getAgent().getUser().getLastName() : null,
                 order.getAgent() != null ? order.getAgent().getAgentCode() : null,
-                order.getPaymentMethod() != null ? order.getPaymentMethod().name() : "Cash",
+                order.getPaymentMethod() != null ? order.getPaymentMethod().words() : "Cash",
                 order.getPaymentStatus() != null ? order.getPaymentStatus().name() : "PAID",
                 order.getOutstandingBalance(),
                 lineItems,

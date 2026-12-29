@@ -311,7 +311,8 @@ public class OrderPaymentService {
                         p.getChequeNumber(),
                         p.getProofFileUrl(),
                         p.getRecordedByName(),
-                        p.getCreatedAt()))
+                        p.getCreatedAt(),
+                        p.getBouncedOn()))
                 .toList();
     }
 
@@ -418,7 +419,8 @@ public class OrderPaymentService {
                         p.getChequeNumber(),
                         p.getProofFileUrl(),
                         p.getRecordedByName(),
-                        p.getCreatedAt()
+                        p.getCreatedAt(),
+                        p.getBouncedOn()
                 ))
                 .toList();
     }

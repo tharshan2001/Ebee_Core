@@ -50,9 +50,13 @@ public interface CustomerLedgerRepository extends JpaRepository<CustomerLedger, 
     @Query("SELECT l.customerId, COUNT(l) FROM CustomerLedger l WHERE l.transactionType = 'ADVANCE' GROUP BY l.customerId")
     List<Object[]> countLegacyAdvanceByCustomer();
 
-    /** Rows: [customerId, debit − credit] for entries before the cutoff (positive = customer owes us). */
+    /**
+     * Rows: [customerId, debit − credit] for entries before the cutoff (positive = customer owes us).
+     * A bounced cheque counts from the day it came back, the day its money left the account.
+     */
     @Query("SELECT l.customerId, COALESCE(SUM(l.debit) - SUM(l.credit), 0) FROM CustomerLedger l "
-            + "WHERE l.createdAt < :before GROUP BY l.customerId")
+            + "WHERE (l.transactionType <> 'BOUNCED_CHEQUE' AND l.createdAt < :before) "
+            + "OR (l.transactionType = 'BOUNCED_CHEQUE' AND CAST(l.effectiveDate AS LocalDateTime) < :before) GROUP BY l.customerId")
     List<Object[]> balancesBefore(@Param("before") LocalDateTime before);
 
     boolean existsByCustomerId(UUID customerId);

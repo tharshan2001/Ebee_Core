@@ -14,5 +14,7 @@ public record PaymentResponse(
         String chequeNumber,
         @PrivateFile("payment-proofs/") String proofFileUrl,
         String recordedByName,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        /** Set when the cheque came back. */
+        java.time.LocalDate bouncedOn
 ) {}

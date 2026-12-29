@@ -184,8 +184,8 @@ class PurchaseOrderFinishingTest extends RealDatabaseTest {
                 List.of(new IngredientInput(honey.getId(), bd("1"), BigDecimal.ZERO)))).id();
 
         assertThatThrownBy(() -> production.create(new RunRequest(recipe, bd("1"), null, LocalDate.now(), bd("500"),
-                null, null, null, null))).hasMessageContaining("recipe makes 2");
+                null, null, null, null, null))).hasMessageContaining("recipe makes 2");
         assertThat(production.create(new RunRequest(recipe, bd("1"), null, LocalDate.now(), bd("3"),
-                null, null, null, null)).summary().quantityMade()).isEqualByComparingTo("3");
+                null, null, null, null, null)).summary().quantityMade()).isEqualByComparingTo("3");
     }
 }

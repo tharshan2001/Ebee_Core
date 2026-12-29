@@ -126,7 +126,7 @@ public class ProductionService {
             expiry = date.plusDays(finished.getShelfLifeDays());
         }
         inventoryService.productionIn(location.getId(), finishedId, made, unitCost, new LotInfo(lot, expiry, date),
-                refNo + " - made from recipe");
+                refNo + " - made from recipe", r.newCostPrice());
 
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO production_runs (id, ref_no, recipe_id, finished_product_id, location_id, run_date, batches, planned_quantity, "

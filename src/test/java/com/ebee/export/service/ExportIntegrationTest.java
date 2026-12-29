@@ -85,7 +85,7 @@ class ExportIntegrationTest extends AbstractIntegrationTest {
 
         RecipeResponse recipe = recipes.create(new RecipeRequest(mix.getId(), new BigDecimal("10"), new BigDecimal("100"), null, true,
                 List.of(new IngredientInput(rice.getId(), new BigDecimal("2"), null), new IngredientInput(oil.getId(), new BigDecimal("1"), null))));
-        production.create(new RunRequest(recipe.id(), BigDecimal.ONE, null, LocalDate.now(), null, null, null, null, null));
+        production.create(new RunRequest(recipe.id(), BigDecimal.ONE, null, LocalDate.now(), null, null, null, null, null, null));
 
         TableFile p = exports.products(new com.ebee.product.dto.ProductListFilter(tag, null, null, null));
         assertThat(p.rows()).anyMatch(r -> ("Rice " + tag).equals(r.get(col(p, "Name"))));

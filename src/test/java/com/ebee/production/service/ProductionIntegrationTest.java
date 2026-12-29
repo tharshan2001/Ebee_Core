@@ -91,7 +91,7 @@ class ProductionIntegrationTest extends AbstractIntegrationTest {
         RecipeResponse r = recipe();
 
         RunDetail run = production.create(new RunRequest(r.id(), new BigDecimal("2"), null, LocalDate.now(),
-                new BigDecimal("76"), null, null, LocalDate.now().plusDays(180), "first run"));
+                new BigDecimal("76"), null, null, LocalDate.now().plusDays(180), "first run", null));
 
         // 2 batches: 4.08 kg chilli, 7 l oil taken; 80 planned, 76 made.
         assertThat(onHand(chilli.getId())).isEqualByComparingTo("7.92");
@@ -123,7 +123,7 @@ class ProductionIntegrationTest extends AbstractIntegrationTest {
         long before = jdbc.queryForObject("SELECT COUNT(*) FROM production_runs", Long.class);
 
         // 3 batches need 10.5 l of oil; only 9 on hand.
-        assertThatThrownBy(() -> production.create(new RunRequest(r.id(), new BigDecimal("3"), null, null, null, null, null, null, null)))
+        assertThatThrownBy(() -> production.create(new RunRequest(r.id(), new BigDecimal("3"), null, null, null, null, null, null, null, null)))
                 .isInstanceOf(RuntimeException.class);
 
         assertThat(onHand(chilli.getId())).isEqualByComparingTo("12");
@@ -162,12 +162,36 @@ class ProductionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void aUsedRecipeIsSwitchedOff_notDeleted() {
         RecipeResponse r = recipe();
-        production.create(new RunRequest(r.id(), BigDecimal.ONE, null, null, null, null, null, null, null));
+        production.create(new RunRequest(r.id(), BigDecimal.ONE, null, null, null, null, null, null, null, null));
 
         recipes.delete(r.id());
 
         assertThat(recipes.get(r.id()).active()).isFalse();
-        assertThatThrownBy(() -> production.create(new RunRequest(r.id(), BigDecimal.ONE, null, null, null, null, null, null, null)))
+        assertThatThrownBy(() -> production.create(new RunRequest(r.id(), BigDecimal.ONE, null, null, null, null, null, null, null, null)))
                 .hasMessageContaining("switched off");
+    }
+
+    @Test
+    void theCostPriceStaysUnlessTheAdminApprovesANewOne() {
+        RecipeResponse r = recipe();
+        inventory.recordPurchaseStocks(List.of(oil.getId()), List.of(new BigDecimal("9")), List.of(new BigDecimal("690")), List.of("stock"));
+        // The first run of a product without a cost price fills it in: 5,961 over 40 pieces
+        run(r, null);
+        assertThat(costOf(paste)).isEqualByComparingTo("149.03");
+
+        jdbc.update("UPDATE recipes SET extra_cost = 2400 WHERE id = ?", r.id());
+        run(r, null);
+        assertThat(costOf(paste)).isEqualByComparingTo("149.03");
+
+        run(r, new BigDecimal("169.03"));
+        assertThat(costOf(paste)).isEqualByComparingTo("169.03");
+    }
+
+    private void run(RecipeResponse r, BigDecimal newCostPrice) {
+        production.create(new RunRequest(r.id(), BigDecimal.ONE, null, null, null, null, null, null, null, newCostPrice));
+    }
+
+    private BigDecimal costOf(ProductResponse product) {
+        return products.getProductById(product.getId()).getCostPrice();
     }
 }

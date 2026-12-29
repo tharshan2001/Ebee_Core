@@ -52,4 +52,27 @@ class SortableFieldsTest {
         assertThat(SortableFields.validate("totalAmount,desc", SortableFields.ORDER))
                 .isEqualTo("totalAmount,desc");
     }
+
+    @Test
+    void validateField_blank_returnsCreatedAt() {
+        assertThat(SortableFields.validateField("  ", SortableFields.PURCHASE_ORDER))
+                .isEqualTo("createdAt");
+        assertThat(SortableFields.validateField(null, SortableFields.PURCHASE_ORDER))
+                .isEqualTo("createdAt");
+    }
+
+    @Test
+    void validateField_allowedPurchaseOrderField_returnsField() {
+        assertThat(SortableFields.validateField("poNumber", SortableFields.PURCHASE_ORDER))
+                .isEqualTo("poNumber");
+        assertThat(SortableFields.validateField("outstandingBalance", SortableFields.PURCHASE_ORDER))
+                .isEqualTo("outstandingBalance");
+    }
+
+    @Test
+    void validateField_disallowedField_throws() {
+        assertThatThrownBy(() -> SortableFields.validateField("password", SortableFields.PURCHASE_ORDER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Invalid sort field 'password'");
+    }
 }

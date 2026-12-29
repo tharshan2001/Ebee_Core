@@ -1,5 +1,6 @@
 package com.ebee.shop.controller;
 
+import com.ebee.common.repeat.BookOnce;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.util.RequestUtils;
 import com.ebee.shop.dto.ShopRequests;
@@ -100,6 +101,7 @@ public class ShopController {
         return ResponseEntity.ok(ApiResponse.success("Notifications are on", null));
     }
 
+    @BookOnce(seconds = 30)
     @PostMapping("/orders")
     public ResponseEntity<ApiResponse<ShopResponses.ShopOrder>> placeOrder(
             @CookieValue(name = COOKIE, required = false) String token,

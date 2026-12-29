@@ -1,5 +1,6 @@
 package com.ebee.expense.controller;
 
+import com.ebee.common.repeat.BookOnce;
 import com.ebee.expense.enums.ExpenseCategory;
 import com.ebee.expense.dto.ExpenseSummary;
 import com.ebee.common.util.PaginationUtils;
@@ -37,6 +38,7 @@ public class ExpenseController {
 
     private final ExpenseService expenseService;
 
+    @BookOnce
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT', 'DRIVER')")
     public ResponseEntity<ApiResponse<ExpenseResponse>> createExpense(

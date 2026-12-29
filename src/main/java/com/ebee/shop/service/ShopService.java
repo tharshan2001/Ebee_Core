@@ -125,6 +125,8 @@ public class ShopService {
 
     @Transactional
     public ShopResponses.ShopOrder placeOrder(String phone, ShopRequests.PlaceOrder request) {
+        // One order at a time per phone, or two at the same moment both pass the limit below.
+        orders.lockNumbering("shop-order:" + phone);
         customers.findByPhoneNumber(phone).ifPresent(customer -> {
             long waiting = orders.findByCustomerIdWithDetails(customer.getId()).stream()
                     .filter(order -> order.getCreatedBy() == null && order.getStatus() == OrderStatus.PENDING)

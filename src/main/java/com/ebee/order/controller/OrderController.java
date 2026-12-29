@@ -1,5 +1,6 @@
 package com.ebee.order.controller;
 
+import com.ebee.common.repeat.BookOnce;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.common.response.PageResponse;
 import com.ebee.common.util.PaginationUtils;
@@ -48,6 +49,7 @@ public class OrderController {
     private final com.ebee.order.service.OrderDiscountService orderDiscountService;
     private final OrderLocationService orderLocationService;
 
+    @BookOnce
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
     public ResponseEntity<ApiResponse<OrderResponse>> createOrder(@Valid @RequestBody OrderRequest request) {
@@ -202,6 +204,7 @@ public class OrderController {
         return ResponseEntity.ok(ApiResponse.success("Order returned successfully", response));
     }
 
+    @BookOnce
     @PostMapping("/{id}/payment")
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT')")
     public ResponseEntity<ApiResponse<OrderResponse>> recordPayment(

@@ -1,5 +1,6 @@
 package com.ebee.finance.controller;
 
+import com.ebee.common.repeat.BookOnce;
 import com.ebee.common.response.ApiResponse;
 import com.ebee.finance.dto.AccountStatement;
 import com.ebee.finance.dto.BalanceSheet;
@@ -72,22 +73,26 @@ public class PaymentAccountController {
         return ok("Account statement", accounts.statement(id, from, to));
     }
 
+    @BookOnce
     @PostMapping("/transfers")
     public ResponseEntity<ApiResponse<UUID>> transfer(@Valid @RequestBody MoneyMoveRequest r) {
         return ok("Transfer recorded", accounts.transfer(r.fromAccountId(), requireTo(r), r.amount(), r.date(), r.note()));
     }
 
+    @BookOnce
     @PostMapping("/cheque-deposits")
     public ResponseEntity<ApiResponse<UUID>> depositCheques(@Valid @RequestBody MoneyMoveRequest r) {
         return ok("Cheques deposited", accounts.depositCheques(r.fromAccountId(), requireTo(r), r.amount(), r.date(), r.note()));
     }
 
+    @BookOnce
     @PostMapping("/owner-deposits")
     public ResponseEntity<ApiResponse<UUID>> ownerDeposit(@Valid @RequestBody MoneyMoveRequest r) {
         return ok("Owner deposit recorded",
                 accounts.ownerMovement(r.fromAccountId(), Direction.IN, r.amount(), r.date(), r.note()).getId());
     }
 
+    @BookOnce
     @PostMapping("/owner-withdrawals")
     public ResponseEntity<ApiResponse<UUID>> ownerWithdrawal(@Valid @RequestBody MoneyMoveRequest r) {
         return ok("Owner withdrawal recorded",

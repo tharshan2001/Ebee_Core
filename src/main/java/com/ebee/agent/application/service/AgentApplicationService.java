@@ -83,6 +83,12 @@ public class AgentApplicationService {
     }
 
     @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<AgentApplicationResponse> search(
+            String search, org.springframework.data.domain.Pageable pageable) {
+        return repository.search(com.ebee.common.util.SearchPatterns.contains(search), pageable).map(this::mapToResponse);
+    }
+
+    @Transactional(readOnly = true)
     public Result<AgentApplicationResponse> getById(UUID id) {
         return repository.findById(id)
                 .map(app -> Result.<AgentApplicationResponse>ok(mapToResponse(app)))

@@ -57,10 +57,16 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
     Page<Agent> findAllWithUser(Pageable pageable);
 
     @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user WHERE LOWER(a.agentCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.nicNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(CAST(a.district AS string)) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(CONCAT(a.user.firstName, ' ', a.user.lastName)) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.email) LIKE LOWER(CONCAT('%', :search, '%'))")
-    Page<Agent> findBySearchTerm(@Param("search") String search, Pageable pageable);
-
-    @Query("SELECT a FROM Agent a LEFT JOIN FETCH a.user WHERE LOWER(a.agentCode) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.phoneNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.nicNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(CAST(a.district AS string)) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(CONCAT(a.user.firstName, ' ', a.user.lastName)) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(a.user.email) LIKE LOWER(CONCAT('%', :search, '%'))")
     List<Agent> findBySearchTerm(@Param("search") String search);
+
+    String LIST_FILTER = "a.isActive IN :active AND (LOWER(a.agentCode) LIKE :q "
+            + "OR LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE :q OR LOWER(u.phoneNumber) LIKE :q OR LOWER(u.email) LIKE :q "
+            + "OR LOWER(a.nicNumber) LIKE :q OR LOWER(CAST(a.district AS string)) LIKE :q)";
+
+    /** Agents in one of the given states. {@code q} is a lower-case LIKE pattern. */
+    @Query(value = "SELECT a FROM Agent a LEFT JOIN FETCH a.user u WHERE " + LIST_FILTER,
+           countQuery = "SELECT COUNT(a) FROM Agent a LEFT JOIN a.user u WHERE " + LIST_FILTER)
+    Page<Agent> search(@Param("active") java.util.Collection<Boolean> active, @Param("q") String q, Pageable pageable);
 
     @Query("SELECT COUNT(a) FROM Agent a WHERE a.isActive = true")
     Long countActive();

@@ -110,6 +110,15 @@ public class BackupController {
         return ResponseEntity.ok(ApiResponse.success("Audit logs retrieved", logs));
     }
 
+    @GetMapping("/audit/page")
+    public ResponseEntity<ApiResponse<com.ebee.common.response.PageResponse<BackupAuditLog>>> getAuditLogsPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.success("Audit logs retrieved",
+                com.ebee.common.response.PageResponse.from(auditLogService.getLogs(org.springframework.data.domain.PageRequest.of(
+                        com.ebee.common.util.PaginationUtils.safePage(page), com.ebee.common.util.PaginationUtils.safeSize(size))))));
+    }
+
     private void verifyOtp(Authentication authentication, String otp) {
         if (!otpService.verifyOtp(authentication.getName(), otp, OTP_PURPOSE)) {
             throw new IllegalArgumentException("Invalid or expired OTP");

@@ -83,12 +83,15 @@ public class OrderController {
     public ResponseEntity<ApiResponse<PageResponse<OrderResponse>>> getMyOrdersPaginated(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "createdAt,desc") String sort) {
+            @RequestParam(defaultValue = "createdAt,desc") String sort,
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from) {
         Pageable pageable = PageRequest.of(
                 PaginationUtils.safePage(page),
                 PaginationUtils.safeSize(size),
                 SortUtils.parse(sort, SortableFields.AllowedFor.ORDER));
-        PageResponse<OrderResponse> response = PageResponse.from(orderService.getMyOrdersPaginated(pageable));
+        PageResponse<OrderResponse> response = PageResponse.from(orderService.getMyOrdersPaginated(status, from, search, pageable));
         return ResponseEntity.ok(ApiResponse.success("Orders retrieved successfully", response));
     }
 
@@ -128,12 +131,14 @@ public class OrderController {
             @PathVariable UUID customerId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "createdAt,desc") String sort) {
+            @RequestParam(defaultValue = "createdAt,desc") String sort,
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) String search) {
         Pageable pageable = PageRequest.of(
                 PaginationUtils.safePage(page),
                 PaginationUtils.safeSize(size),
                 SortUtils.parse(sort, SortableFields.AllowedFor.ORDER));
-        Page<OrderResponse> ordersPage = orderService.getCustomerOrdersPaginated(customerId, pageable);
+        Page<OrderResponse> ordersPage = orderService.getCustomerOrdersPaginated(customerId, status, search, pageable);
         PageResponse<OrderResponse> response = PageResponse.from(ordersPage);
         return ResponseEntity.ok(ApiResponse.success("Orders retrieved successfully", response));
     }

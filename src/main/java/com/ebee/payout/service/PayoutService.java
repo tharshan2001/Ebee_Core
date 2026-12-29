@@ -45,6 +45,12 @@ public class PayoutService {
         return payoutMapper.toResponseList(payouts);
     }
 
+    /** Every statement, newest first, a page at a time. */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<PayoutResponse> getPayoutsPage(org.springframework.data.domain.Pageable pageable) {
+        return payoutRepository.findAllByOrderByCreatedAtDescIdAsc(pageable).map(payoutMapper::toResponse);
+    }
+
     @Transactional(readOnly = true)
     public PayoutResponse getPayoutById(UUID id) {
         Payout payout = payoutRepository.findById(id)

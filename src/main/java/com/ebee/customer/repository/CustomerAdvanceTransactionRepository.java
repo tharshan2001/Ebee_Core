@@ -15,7 +15,7 @@ import java.util.UUID;
 @Repository
 public interface CustomerAdvanceTransactionRepository extends JpaRepository<CustomerAdvanceTransaction, UUID> {
 
-    Page<CustomerAdvanceTransaction> findByCustomerIdOrderByCreatedAtDesc(UUID customerId, Pageable pageable);
+    Page<CustomerAdvanceTransaction> findByCustomerIdOrderByCreatedAtDescIdAsc(UUID customerId, Pageable pageable);
 
     List<CustomerAdvanceTransaction> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
 

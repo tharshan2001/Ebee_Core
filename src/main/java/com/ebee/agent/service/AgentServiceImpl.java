@@ -299,36 +299,19 @@ public class AgentServiceImpl implements AgentService {
     }
 
     @Override
-    public Page<AgentResponse> getAllAgentsPaginated(Pageable pageable) {
-        if (!securityService.isAdmin()) {
-            UUID currentUserId = securityService.getCurrentUserId();
-            Agent agent = agentRepository.findByUserId(currentUserId).orElse(null);
-            if (agent == null) {
-                return Page.empty();
-            }
-            return new PageImpl<>(List.of(toAgentResponse(agent)), pageable, 1);
-        }
-        Page<Agent> agents = agentRepository.findAllWithUser(pageable);
-        List<AgentResponse> responses = toAgentResponseBatch(agents.getContent());
-        return new PageImpl<>(responses, pageable, agents.getTotalElements());
+    @Transactional(readOnly = true)
+    public Page<AgentResponse> listAgents(String search, Boolean active, Pageable pageable) {
+        Page<Agent> agents = agentRepository.search(active != null ? List.of(active) : List.of(true, false),
+                com.ebee.common.util.SearchPatterns.contains(search), pageable);
+        return new PageImpl<>(toAgentResponseBatch(agents.getContent()), pageable, agents.getTotalElements());
     }
 
     @Override
-    public Page<AgentResponse> searchAgentsPaginated(String search, Pageable pageable) {
-        if (!securityService.isAdmin()) {
-            UUID currentUserId = securityService.getCurrentUserId();
-            Agent agent = agentRepository.findByUserId(currentUserId).orElse(null);
-            if (agent == null) {
-                return Page.empty();
-            }
-            boolean matches = agent.getAgentCode().toLowerCase().contains(search.toLowerCase())
-                    || agent.getUser().getFirstName().toLowerCase().contains(search.toLowerCase())
-                    || agent.getUser().getLastName().toLowerCase().contains(search.toLowerCase());
-            return matches ? new PageImpl<>(List.of(toAgentResponse(agent)), pageable, 1) : Page.empty();
-        }
-        Page<Agent> agents = agentRepository.findBySearchTerm(search, pageable);
-        List<AgentResponse> responses = toAgentResponseBatch(agents.getContent());
-        return new PageImpl<>(responses, pageable, agents.getTotalElements());
+    @Transactional(readOnly = true)
+    public com.ebee.agent.dto.AgentCounts getCounts() {
+        long total = agentRepository.count();
+        long active = agentRepository.countActive();
+        return new com.ebee.agent.dto.AgentCounts(total, active, total - active, commissionRepository.sumAllCommissionLocked());
     }
 
     @Transactional(readOnly = true)

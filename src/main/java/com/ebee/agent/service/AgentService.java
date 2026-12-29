@@ -35,9 +35,10 @@ public interface AgentService {
 
     List<AgentResponse> getAllAgents();
 
-    Page<AgentResponse> getAllAgentsPaginated(Pageable pageable);
+    /** The office's agent list. {@code search} and {@code active} may each be null. */
+    Page<AgentResponse> listAgents(String search, Boolean active, Pageable pageable);
 
-    Page<AgentResponse> searchAgentsPaginated(String search, Pageable pageable);
+    com.ebee.agent.dto.AgentCounts getCounts();
 
     List<AgentResponse> searchAgents(String search);
 

@@ -43,7 +43,7 @@ public interface OrderService {
 
     List<OrderResponse> getMyOrders();
 
-    Page<OrderResponse> getMyOrdersPaginated(Pageable pageable);
+    Page<OrderResponse> getMyOrdersPaginated(OrderStatus status, java.time.LocalDate from, String search, Pageable pageable);
 
     List<OrderResponse> getOrdersByCustomerId(UUID customerId);
 
@@ -66,7 +66,7 @@ public interface OrderService {
     /** Orders matching every filter given: status, first day, and words to find. Each may be null. */
     Page<OrderResponse> searchOrders(OrderStatus status, java.time.LocalDate from, String search, Pageable pageable);
 
-    Page<OrderResponse> getCustomerOrdersPaginated(UUID customerId, Pageable pageable);
+    Page<OrderResponse> getCustomerOrdersPaginated(UUID customerId, OrderStatus status, String search, Pageable pageable);
 
     OrderResponse updateOrderStatus(UUID id, OrderStatus status);
 

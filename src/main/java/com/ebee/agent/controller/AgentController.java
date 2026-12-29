@@ -114,20 +114,25 @@ public class AgentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt,desc") String sort,
-            @RequestParam(required = false) String search) {
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Boolean active) {
 
         Pageable pageable = PageRequest.of(
                 PaginationUtils.safePage(page),
                 PaginationUtils.safeSize(size),
                 SortUtils.parse(sort, SortableFields.AllowedFor.AGENT));
 
-        Page<AgentResponse> agentsPage = search != null && !search.trim().isEmpty()
-                ? agentService.searchAgentsPaginated(search.trim(), pageable)
-                : agentService.getAllAgentsPaginated(pageable);
+        Page<AgentResponse> agentsPage = agentService.listAgents(search, active, pageable);
 
         PageResponse<AgentResponse> response = PageResponse.from(agentsPage);
 
         return ResponseEntity.ok(ApiResponse.success("Agents retrieved successfully", response));
+    }
+
+    @GetMapping("/counts")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<com.ebee.agent.dto.AgentCounts>> getAgentCounts() {
+        return ResponseEntity.ok(ApiResponse.success("Agent counts retrieved successfully", agentService.getCounts()));
     }
 
     @GetMapping("/code/{agentCode}")

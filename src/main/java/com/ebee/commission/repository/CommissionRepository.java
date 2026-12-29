@@ -40,6 +40,18 @@ public interface CommissionRepository extends JpaRepository<Commission, UUID> {
            countQuery = "SELECT COUNT(c) FROM Commission c")
     Page<Commission> findAllWithDetails(Pageable pageable);
 
+    @Query(value = "SELECT c FROM Commission c JOIN FETCH c.agent a JOIN FETCH a.user WHERE c.status = :status",
+           countQuery = "SELECT COUNT(c) FROM Commission c WHERE c.status = :status")
+    Page<Commission> findByStatusWithDetails(@Param("status") CommissionStatus status, Pageable pageable);
+
+    /** Rows: [status, commissions, Σ amount], over every agent. */
+    @Query("SELECT c.status, COUNT(c), COALESCE(SUM(c.commissionAmount), 0) FROM Commission c GROUP BY c.status")
+    List<Object[]> totalsByStatus();
+
+    /** The same for one agent. */
+    @Query("SELECT c.status, COUNT(c), COALESCE(SUM(c.commissionAmount), 0) FROM Commission c WHERE c.agent.id = :agentId GROUP BY c.status")
+    List<Object[]> totalsByStatusOfAgent(@Param("agentId") UUID agentId);
+
     @Query("SELECT c FROM Commission c JOIN FETCH c.agent a JOIN FETCH a.user WHERE c.status = :status")
     List<Commission> findByStatusWithDetails(@Param("status") CommissionStatus status);
 

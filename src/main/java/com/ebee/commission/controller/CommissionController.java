@@ -87,13 +87,46 @@ public class CommissionController {
     public ResponseEntity<ApiResponse<PageResponse<CommissionResponse>>> getAllCommissions(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "calculatedAt,desc") String sort,
+            @RequestParam(required = false) com.ebee.commission.enums.CommissionStatus status) {
+        Pageable pageable = PageRequest.of(
+                PaginationUtils.safePage(page),
+                PaginationUtils.safeSize(size),
+                SortUtils.parse(sort, SortableFields.AllowedFor.COMMISSION));
+        Page<CommissionResponse> commissionPage = status != null
+                ? queryService.getCommissionsByStatus(status, pageable)
+                : queryService.getAllCommissions(pageable);
+        return ResponseEntity.ok(ApiResponse.success("Commissions retrieved successfully", PageResponse.from(commissionPage)));
+    }
+
+    @GetMapping("/agent/{agentId}/paginated")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<PageResponse<CommissionResponse>>> getCommissionsByAgentPaginated(
+            @PathVariable UUID agentId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "calculatedAt,desc") String sort) {
         Pageable pageable = PageRequest.of(
                 PaginationUtils.safePage(page),
                 PaginationUtils.safeSize(size),
                 SortUtils.parse(sort, SortableFields.AllowedFor.COMMISSION));
-        Page<CommissionResponse> commissionPage = queryService.getAllCommissions(pageable);
-        return ResponseEntity.ok(ApiResponse.success("Commissions retrieved successfully", PageResponse.from(commissionPage)));
+        return ResponseEntity.ok(ApiResponse.success("Commissions retrieved successfully",
+                PageResponse.from(queryService.getCommissionsByAgent(agentId, pageable))));
+    }
+
+    /** Count and money at each stage, over every page. */
+    @GetMapping("/stage-totals")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<List<com.ebee.commission.dto.CommissionStageTotal>>> getStageTotals(
+            @RequestParam(required = false) UUID agentId) {
+        return ResponseEntity.ok(ApiResponse.success("Commission totals retrieved successfully", queryService.getStageTotals(agentId)));
+    }
+
+    @GetMapping("/my/stage-totals")
+    @PreAuthorize("hasRole('AGENT')")
+    public ResponseEntity<ApiResponse<List<com.ebee.commission.dto.CommissionStageTotal>>> getMyStageTotals() {
+        return ResponseEntity.ok(ApiResponse.success("Commission totals retrieved successfully",
+                queryService.getStageTotals(getCurrentAgentId())));
     }
 
     @GetMapping("/pending-payment")

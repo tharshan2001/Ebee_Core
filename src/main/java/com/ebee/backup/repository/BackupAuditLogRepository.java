@@ -10,4 +10,6 @@ import java.util.UUID;
 @Repository
 public interface BackupAuditLogRepository extends JpaRepository<BackupAuditLog, UUID> {
     List<BackupAuditLog> findAllByOrderByCreatedAtDesc();
+
+    org.springframework.data.domain.Page<BackupAuditLog> findAllByOrderByCreatedAtDescIdAsc(org.springframework.data.domain.Pageable pageable);
 }

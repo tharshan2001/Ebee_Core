@@ -29,4 +29,8 @@ public class BackupAuditLogService {
     public List<BackupAuditLog> getRecentLogs() {
         return repository.findAllByOrderByCreatedAtDesc();
     }
+
+    public org.springframework.data.domain.Page<BackupAuditLog> getLogs(org.springframework.data.domain.Pageable pageable) {
+        return repository.findAllByOrderByCreatedAtDescIdAsc(pageable);
+    }
 }

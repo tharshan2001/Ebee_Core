@@ -873,17 +873,30 @@ public class InventoryService {
         List<InventoryLayer> layers = locationId != null
                 ? inventoryLayerRepository.findExpiringByAtLocation(until, locationId)
                 : inventoryLayerRepository.findExpiringBy(until);
-        return layers.stream().map(l -> {
-            Inventory inv = l.getInventory();
-            return new com.ebee.inventory.dto.ExpiringStockResponse(l.getId(), inv.getProduct().getId(),
-                    inv.getProduct().getName(), inv.getProduct().getItemCode(),
-                    inv.getLocation() != null ? inv.getLocation().getId() : null,
-                    inv.getLocation() != null ? inv.getLocation().getName() : null,
-                    l.getLotNumber(), l.getExpiryDate(),
-                    java.time.temporal.ChronoUnit.DAYS.between(today, l.getExpiryDate()),
-                    l.getRemainingQuantity(), l.getUnitCost(),
-                    l.getUnitCost().multiply(l.getRemainingQuantity()));
-        }).toList();
+        return layers.stream().map(l -> toExpiring(l, today)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public com.ebee.inventory.dto.ExpiringStockPage expiringStockPage(int days, UUID locationId,
+                                                                      org.springframework.data.domain.Pageable pageable) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        UUID location = locationId != null ? locationId : new UUID(0, 0);
+        var page = inventoryLayerRepository.findExpiringPage(today.plusDays(Math.max(days, 0)), locationId == null, location, pageable)
+                .map(l -> toExpiring(l, today));
+        return new com.ebee.inventory.dto.ExpiringStockPage(com.ebee.common.response.PageResponse.from(page),
+                inventoryLayerRepository.countExpiring(today.minusDays(1), locationId == null, location));
+    }
+
+    private static com.ebee.inventory.dto.ExpiringStockResponse toExpiring(InventoryLayer l, java.time.LocalDate today) {
+        Inventory inv = l.getInventory();
+        return new com.ebee.inventory.dto.ExpiringStockResponse(l.getId(), inv.getProduct().getId(),
+                inv.getProduct().getName(), inv.getProduct().getItemCode(),
+                inv.getLocation() != null ? inv.getLocation().getId() : null,
+                inv.getLocation() != null ? inv.getLocation().getName() : null,
+                l.getLotNumber(), l.getExpiryDate(),
+                java.time.temporal.ChronoUnit.DAYS.between(today, l.getExpiryDate()),
+                l.getRemainingQuantity(), l.getUnitCost(),
+                l.getUnitCost().multiply(l.getRemainingQuantity()));
     }
 
     /**

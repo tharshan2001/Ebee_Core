@@ -304,6 +304,20 @@ public class MoneyAccountService {
         return new AccountStatement(account.getId(), account.getName(), from, to, opening, running, lines);
     }
 
+    @Transactional(readOnly = true)
+    public com.ebee.finance.dto.AccountStatementPage statementPage(UUID accountId, LocalDate from, LocalDate to,
+                                                                   org.springframework.data.domain.Pageable pageable) {
+        PaymentAccount account = requireAccount(accountId);
+        BigDecimal opening = balance(accountId, from.minusDays(1));
+        var lines = transactionRepository.statementPage(accountId, from, to, pageable).map(row -> {
+            AccountTransaction t = (AccountTransaction) row[0];
+            return new AccountStatement.Line(t.getId(), t.getTxnDate(), t.getType(), t.getDirection(), t.getAmount(),
+                    opening.add((BigDecimal) row[1]), t.getReferenceType(), t.getReferenceId(), t.getDescription());
+        });
+        return new com.ebee.finance.dto.AccountStatementPage(account.getId(), account.getName(), from, to, opening,
+                to.isBefore(from) ? opening : balance(accountId, to), com.ebee.common.response.PageResponse.from(lines));
+    }
+
     // ── internal moves and owner money ─────────────────────────────────
 
     /** Move money between your own accounts (e.g. cash banked). Not income or spending. */

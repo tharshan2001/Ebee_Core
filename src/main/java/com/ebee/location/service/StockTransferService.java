@@ -122,6 +122,13 @@ public class StockTransferService {
         return transferRepository.findAllByOrderByCreatedAtDesc();
     }
 
+    /** Transfers, newest first, a page at a time. */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<com.ebee.location.dto.StockTransferResponse> page(
+            org.springframework.data.domain.Pageable pageable) {
+        return transferRepository.findAllByOrderByCreatedAtDescIdAsc(pageable).map(com.ebee.location.dto.StockTransferResponse::of);
+    }
+
     private StockTransfer lock(UUID id) {
         return transferRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("StockTransfer", "id", id));

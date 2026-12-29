@@ -1,6 +1,7 @@
 package com.ebee.location.controller;
 
 import com.ebee.common.response.ApiResponse;
+import com.ebee.common.response.PageResponse;
 import com.ebee.inventory.dto.InventoryResponse;
 import com.ebee.inventory.service.InventoryService;
 import com.ebee.location.dto.LocationRequest;
@@ -10,6 +11,7 @@ import com.ebee.location.dto.StockTransferResponse;
 import com.ebee.location.service.LocationService;
 import com.ebee.location.service.StockTransferService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -62,7 +65,7 @@ public class LocationController {
     @PutMapping("/agents/{agentId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Void>> setAgentHome(@PathVariable UUID agentId,
-            @org.springframework.web.bind.annotation.RequestParam(required = false) UUID locationId) {
+            @RequestParam(required = false) UUID locationId) {
         locationService.setAgentHomeLocation(agentId, locationId);
         return ResponseEntity.ok(ApiResponse.success("Agent home location updated"));
     }
@@ -80,6 +83,15 @@ public class LocationController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<List<StockTransferResponse>>> transfers() {
         return ok("Stock transfers", transferService.list().stream().map(StockTransferResponse::of).toList());
+    }
+
+    @GetMapping("/transfers/page")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<PageResponse<StockTransferResponse>>> transfersPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ok("Stock transfers", PageResponse.from(transferService.page(PageRequest.of(
+                        com.ebee.common.util.PaginationUtils.safePage(page), com.ebee.common.util.PaginationUtils.safeSize(size)))));
     }
 
     @GetMapping("/transfers/{id}")

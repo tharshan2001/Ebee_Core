@@ -28,6 +28,16 @@ public interface AccountTransactionRepository extends JpaRepository<AccountTrans
     List<AccountTransaction> statement(@Param("accountId") UUID accountId,
                                        @Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** One page of the statement, oldest first. Rows: [transaction, Σ movement in the period up to and including it]. */
+    @Query(value = "SELECT t, SUM(CASE WHEN t.direction = com.ebee.finance.entity.AccountTransaction.Direction.IN "
+            + "THEN t.amount ELSE -t.amount END) OVER (ORDER BY t.txnDate, t.createdAt, t.id) FROM AccountTransaction t "
+            + "WHERE t.account.id = :accountId AND t.txnDate >= :from AND t.txnDate <= :to ORDER BY t.txnDate, t.createdAt, t.id",
+           countQuery = "SELECT COUNT(t) FROM AccountTransaction t WHERE t.account.id = :accountId "
+            + "AND t.txnDate >= :from AND t.txnDate <= :to")
+    org.springframework.data.domain.Page<Object[]> statementPage(@Param("accountId") UUID accountId, @Param("from") LocalDate from,
+                                                                 @Param("to") LocalDate to,
+                                                                 org.springframework.data.domain.Pageable pageable);
+
     /** Rows: [type, direction, Σ amount] for the period, excluding internal moves. */
     @Query("SELECT t.type, t.direction, COALESCE(SUM(t.amount), 0) FROM AccountTransaction t "
             + "WHERE t.txnDate >= :from AND t.txnDate <= :to "

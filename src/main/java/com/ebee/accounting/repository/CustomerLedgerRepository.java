@@ -19,8 +19,6 @@ public interface CustomerLedgerRepository extends JpaRepository<CustomerLedger, 
 
     List<CustomerLedger> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
 
-    Page<CustomerLedger> findByCustomerId(UUID customerId, Pageable pageable);
-
     List<CustomerLedger> findByOrderId(UUID orderId);
 
     List<CustomerLedger> findByPaymentId(UUID paymentId);
@@ -65,4 +63,10 @@ public interface CustomerLedgerRepository extends JpaRepository<CustomerLedger, 
     @Query("SELECT COALESCE(SUM(l.debit) - SUM(l.credit), 0) FROM CustomerLedger l "
             + "WHERE l.transactionType = 'ADJUSTMENT' AND (l.orderId IS NULL OR l.credit > 0)")
     BigDecimal sumManualAdjustments();
+
+    /** One page of a customer's ledger, newest first. An empty {@code type} matches every entry. */
+    @Query("SELECT l FROM CustomerLedger l WHERE l.customerId = :customerId AND (:type = '' OR l.transactionType = :type) "
+            + "AND l.createdAt >= :from AND l.createdAt <= :to ORDER BY l.createdAt DESC, l.id")
+    Page<CustomerLedger> findPage(@Param("customerId") UUID customerId, @Param("type") String type,
+                                  @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, Pageable pageable);
 }

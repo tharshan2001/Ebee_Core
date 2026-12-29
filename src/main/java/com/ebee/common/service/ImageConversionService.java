@@ -38,10 +38,7 @@ public class ImageConversionService {
      * should be kept: it is already smaller, or WebP cannot be written on this machine.
      */
     public byte[] convertToWebP(byte[] original, int maxEdge) throws IOException {
-        BufferedImage image = ImageIO.read(new ByteArrayInputStream(original));
-        if (image == null) {
-            throw new IOException("Cannot read image");
-        }
+        BufferedImage image = read(original);
         int orientation = orientation(original);
         boolean oversized = Math.max(image.getWidth(), image.getHeight()) > maxEdge;
         try {
@@ -51,6 +48,21 @@ public class ImageConversionService {
             log.error("WebP library did not load, keeping the original image", e);
             return null;
         }
+    }
+
+    /** A damaged picture fails in many ways inside the readers; to the person it is one thing. */
+    private BufferedImage read(byte[] original) {
+        BufferedImage image;
+        try {
+            image = ImageIO.read(new ByteArrayInputStream(original));
+        } catch (IOException | RuntimeException e) {
+            log.info("Picture refused: {}", e.toString());
+            image = null;
+        }
+        if (image == null) {
+            throw new IllegalArgumentException("This picture is damaged and can't be opened. Choose another one.");
+        }
+        return image;
     }
 
     private byte[] encode(BufferedImage image) throws IOException {

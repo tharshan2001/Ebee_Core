@@ -17,7 +17,8 @@ public class DriverRequest {
     @NotBlank
     private String lastName;
 
-    @Pattern(regexp = "^0\\d{9}$", message = "Phone must be 10 digits starting with 0")
+    /** Left out keeps the number; an empty one removes it. */
+    @Pattern(regexp = "^$|^0\\d{9}$", message = "Phone must be 10 digits starting with 0")
     private String phoneNumber;
 
     private String licenseNumber;

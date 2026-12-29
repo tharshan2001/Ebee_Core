@@ -188,4 +188,29 @@ class DriverServiceTest {
 
         verify(notificationPort, never()).sendPush(any());
     }
+
+    @Test
+    void anEmptyPhoneRemovesTheNumberAndALeftOutOneKeepsIt() {
+        UUID driverId = UUID.randomUUID();
+        User user = User.builder().id(UUID.randomUUID()).email("driver@ebee.com").phoneNumber("0771234567").build();
+        Driver driver = Driver.builder().id(driverId).user(user).availability(DriverAvailability.AVAILABLE).build();
+        when(driverRepository.findById(driverId)).thenReturn(Optional.of(driver));
+        when(driverRepository.save(any(Driver.class))).thenReturn(driver);
+        com.ebee.driver.dto.DriverRequest request = new com.ebee.driver.dto.DriverRequest();
+        request.setEmail("driver@ebee.com");
+        request.setFirstName("Ravi");
+        request.setLastName("Kumar");
+
+        driverService.updateDriver(driverId, request);
+        assertThat(user.getPhoneNumber()).isEqualTo("0771234567");
+
+        request.setPhoneNumber("");
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            assertThat(factory.getValidator().validate(request)).isEmpty();
+            driverService.updateDriver(driverId, request);
+            assertThat(user.getPhoneNumber()).isNull();
+            request.setPhoneNumber("123");
+            assertThat(factory.getValidator().validate(request)).hasSize(1);
+        }
+    }
 }

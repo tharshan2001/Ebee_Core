@@ -61,6 +61,8 @@ public class MinioService implements StoragePort {
                 uploadContentType = contentType;
                 fileBytes = file.getBytes();
             }
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Failed to process file {}: {}", file.getOriginalFilename(), e.getMessage(), e);
             throw new RuntimeException("Failed to process file", e);

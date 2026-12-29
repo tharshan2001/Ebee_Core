@@ -10,6 +10,7 @@ import com.ebee.common.security.SecurityService;
 import com.ebee.common.port.StoragePort;
 import com.ebee.common.util.DateUtils;
 import com.ebee.common.util.PhoneUtils;
+import com.ebee.common.util.Pictures;
 import com.ebee.delivery.enums.DeliveryStatus;
 import com.ebee.delivery.event.DeliveryStatusChangedEvent;
 import com.ebee.delivery.repository.DeliveryRepository;
@@ -295,6 +296,7 @@ public class DriverAppService {
     public DriverProfileResponse uploadProfilePhoto(MultipartFile photo) {
         User user = driverContext.getCurrentUser();
         if (photo != null && !photo.isEmpty()) {
+            Pictures.require(photo);
             String photoUrl = storagePort.uploadFile(photo, "profiles", "Profile");
             user.setProfilePictureUrl(photoUrl);
             user.setProfilePictureName(photo.getOriginalFilename());

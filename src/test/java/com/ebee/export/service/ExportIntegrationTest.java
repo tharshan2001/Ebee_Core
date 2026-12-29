@@ -109,7 +109,7 @@ class ExportIntegrationTest extends AbstractIntegrationTest {
         TableFile rec = exports.recipes();
         assertThat(rec.rows()).filteredOn(r -> ("Mix " + tag).equals(r.get(col(rec, "Finished product")))).hasSize(2);
 
-        TableFile ord = exports.orders(null, null, null);   // no orders in this test; the query must still run
+        TableFile ord = exports.orders(null, null, null, null);   // no orders in this test; the query must still run
         assertThat(ord.headers()).contains("Order no", "Item", "Line total");
     }
 }

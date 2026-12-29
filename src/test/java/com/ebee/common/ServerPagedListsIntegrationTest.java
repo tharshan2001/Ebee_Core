@@ -164,6 +164,22 @@ class ServerPagedListsIntegrationTest extends RealDatabaseTest {
         });
         assertThat(commissions.getStageTotals(null)).filteredOn(t -> t.status() == CommissionStatus.PROCESSING)
                 .singleElement().satisfies(t -> assertThat(t.count()).isEqualTo(page.getTotalElements()));
+
+        // What an agent owes from returns comes off what is paid to them, and never off another agent's money.
+        BigDecimal before = toPay(null);
+        agent.setClawbackBalance(new BigDecimal("135.00"));
+        agentRepository.saveAndFlush(agent);
+        assertThat(toPay(agent.getId())).isEqualByComparingTo("165");
+        assertThat(toPay(null)).isEqualByComparingTo(before.subtract(new BigDecimal("135")));
+        agent.setClawbackBalance(new BigDecimal("900.00"));
+        agentRepository.saveAndFlush(agent);
+        assertThat(toPay(agent.getId())).isZero();
+        assertThat(toPay(null)).isEqualByComparingTo(before.subtract(new BigDecimal("300")));
+    }
+
+    private BigDecimal toPay(UUID agentId) {
+        return commissions.getStageTotals(agentId).stream().filter(t -> t.status() == CommissionStatus.PROCESSING)
+                .findFirst().orElseThrow().toPay();
     }
 
     @Test

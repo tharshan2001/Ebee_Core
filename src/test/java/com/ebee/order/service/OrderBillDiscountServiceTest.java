@@ -96,7 +96,7 @@ class OrderBillDiscountServiceTest {
         assertThat(expense.getValue().getOrder()).isSameAs(order);
 
         ArgumentCaptor<Payment> payment = ArgumentCaptor.forClass(Payment.class);
-        verify(paymentRepository).save(payment.capture());
+        verify(paymentRepository).saveAndFlush(payment.capture());
         assertThat(payment.getValue().getPaymentMethod()).isEqualTo(PaymentMethod.DISCOUNT);
         verify(ledgerService).recordCustomerPayment(any(), any(), any(), any(), any());
     }
@@ -115,7 +115,7 @@ class OrderBillDiscountServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("more than the balance");
         verify(expenseRepository, never()).save(any(Expense.class));
-        verify(paymentRepository, never()).save(any(Payment.class));
+        verify(paymentRepository, never()).saveAndFlush(any(Payment.class));
     }
 
     @Test

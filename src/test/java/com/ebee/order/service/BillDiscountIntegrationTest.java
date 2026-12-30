@@ -128,6 +128,76 @@ class BillDiscountIntegrationTest extends RealDatabaseTest {
                 .stream().map(AccountTransaction::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    private OrderRequest newOrder(PaymentMethod method, String cash, String discount, String reason) {
+        OrderItemRequest item = new OrderItemRequest();
+        item.setProductItemCode(board.getItemCode());
+        item.setQuantity(BigDecimal.valueOf(4));
+        OrderRequest request = new OrderRequest();
+        request.setAgentCode(agent.getAgentCode());
+        request.setCustomerPhoneNumber(customer.getPhoneNumber());
+        request.setPaymentMethod(method);
+        request.setPaidAmount(cash == null ? null : new BigDecimal(cash));
+        request.setItems(List.of(item));
+        request.setBillDiscount(new BigDecimal(discount));
+        request.setBillDiscountReason(reason);
+        return request;
+    }
+
+    @Test
+    void aDiscountGivenWithTheOrderIsBookedLikeOneGivenLater() {
+        OrderResponse paid = orders.createOrder(newOrder(PaymentMethod.CASH, "13400", "1000", "Regular customer"));
+        assertMoney(paid, "13400", "1000", "0");
+        assertThat(paid.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(paid.getTotalAmount()).isEqualByComparingTo("14400");
+    }
+
+    @Test
+    void onDeliveryTheDriverCollectsTheRest() {
+        OrderResponse cod = orders.createOrder(newOrder(PaymentMethod.COD, null, "1000", "Regular customer"));
+        assertMoney(cod, "0", "1000", "13400");
+    }
+
+    @Test
+    void aDiscountWithTheOrderIsRefusedWhenItIsTooMuchOrUnexplained() {
+        assertThatThrownBy(() -> orders.createOrder(newOrder(PaymentMethod.CASH, "14000", "1000", "Regular customer")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("balance of 400");
+        assertThatThrownBy(() -> orders.createOrder(newOrder(PaymentMethod.COD, null, "1000", " ")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("reason is required");
+    }
+
+    @Test
+    void anAgentCannotGiveABillDiscountWithAnOrder() {
+        OrderRequest request = newOrder(PaymentMethod.COD, null, "1000", "Regular customer");
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(agent.getUser().getEmail(), null,
+                        List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_AGENT"))));
+        assertThatThrownBy(() -> orders.createOrder(request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        assertThat(orderRepository.findByCustomerIdWithDetails(customer.getId())).isEmpty();
+    }
+
+    @Test
+    void thePreviewTellsTheProductsOwnDiscountFromTheExtraOne() {
+        board.setDiscountType("PERCENTAGE");
+        board.setDiscountValue(BigDecimal.TEN);
+        board.setMaxDiscountType("PERCENTAGE");
+        board.setMaxDiscountValue(BigDecimal.TEN);
+        board = productRepository.saveAndFlush(board);
+        OrderItemRequest item = new OrderItemRequest();
+        item.setProductItemCode(board.getItemCode());
+        item.setQuantity(BigDecimal.ONE);
+        item.setDiscountType(com.ebee.common.enums.DiscountType.PERCENTAGE);
+        item.setDiscountValue(new BigDecimal("5"));
+        com.ebee.order.dto.OrderPreviewRequest request = new com.ebee.order.dto.OrderPreviewRequest();
+        request.setItems(List.of(item));
+
+        var line = orders.previewOrder(request).lines().get(0);
+
+        assertThat(line.listUnitPrice()).isEqualByComparingTo("3600");
+        assertThat(line.productUnitPrice()).isEqualByComparingTo("3240");
+        assertThat(line.unitPrice()).isEqualByComparingTo("3078");
+    }
+
     @Test
     void returningPartTakesTheSameShareOfTheDiscount() {
         UUID id = order("11400");

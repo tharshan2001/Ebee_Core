@@ -9,7 +9,8 @@ import java.util.List;
  */
 public record OrderPreviewResponse(List<Line> lines, BigDecimal total, BigDecimal taxTotal, List<Shortage> shortages) {
 
-    public record Line(BigDecimal unitPrice, BigDecimal listUnitPrice, BigDecimal subtotal) {}
+    /** {@code productUnitPrice} is after the product's own discount, before any extra one given on this order. */
+    public record Line(BigDecimal unitPrice, BigDecimal listUnitPrice, BigDecimal productUnitPrice, BigDecimal subtotal) {}
 
     /** Quantities are in stock units. */
     public record Shortage(String productName, BigDecimal requested, BigDecimal available) {}

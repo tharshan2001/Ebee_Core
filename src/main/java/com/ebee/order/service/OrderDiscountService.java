@@ -105,7 +105,7 @@ public class OrderDiscountService {
                 .recordedBy(userId)
                 .recordedByName(admin.getEmail())
                 .build();
-        paymentRepository.save(payment);
+        paymentRepository.saveAndFlush(payment);  // the ledger row references it; batched inserts would reorder
 
         ledgerService.recordCustomerPayment(order.getCustomer().getId(), payment.getId(), amount,
                 "Discount on Order " + order.getOrderNumber() + ": " + reason, userId);

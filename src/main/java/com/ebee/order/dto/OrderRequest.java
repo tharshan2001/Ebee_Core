@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -43,4 +45,12 @@ public class OrderRequest {
     private java.util.UUID locationId;
 
     private String proofFileUrl;
+
+    /** A flat discount on the whole bill, in LKR, given by the office as the order is placed. */
+    @Positive(message = "The bill discount must be more than zero")
+    private BigDecimal billDiscount;
+
+    /** Why the bill discount is given; needed with it. */
+    @Size(max = 255, message = "The reason must be 255 characters or less")
+    private String billDiscountReason;
 }

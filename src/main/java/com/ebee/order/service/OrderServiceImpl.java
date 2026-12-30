@@ -26,6 +26,7 @@ import com.ebee.product.entity.Product;
 import com.ebee.product.repository.ProductRepository;
 import com.ebee.user.entity.User;
 import com.ebee.user.repository.UserRepository;
+import com.ebee.order.dto.GiveDiscountRequest;
 import com.ebee.order.dto.OrderItemRequest;
 import com.ebee.order.dto.OrderPreviewRequest;
 import com.ebee.order.dto.OnlineQuote;
@@ -106,6 +107,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderQueryService orderQueryService;
     private final OrderLifecycleService orderLifecycleService;
     private final OnlineCharges onlineCharges;
+    private final OrderDiscountService orderDiscountService;
 
     @Retryable(retryFor = DuplicateOrderNumberException.class, maxAttempts = 5, backoff = @Backoff(delay = 50, multiplier = 2))
     @Transactional
@@ -147,6 +149,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private OrderResponse place(OrderRequest request, Agent agent, User createdBy, Online online) {
+        requireBillDiscountAllowed(request);
         CreationContext ctx = new CreationContext();
         var taxSettings = taxService.getSettings();
         ctx.vatOn = taxSettings.isVatRegistered();
@@ -234,7 +237,8 @@ public class OrderServiceImpl implements OrderService {
             }
             OrderItem priced = ctx.order.getItems().get(next);
             lines.add(new OrderPreviewResponse.Line(
-                    priced.getUnitPrice(), priced.getOriginalUnitPrice(), priced.getSubtotal()));
+                    priced.getUnitPrice(), priced.getOriginalUnitPrice(),
+                    ctx.productPrices.getOrDefault(priced, priced.getUnitPrice()), priced.getSubtotal()));
         }
         return new OrderPreviewResponse(lines, ctx.totalAmount, ctx.taxTotal, findShortages(ctx));
     }
@@ -273,6 +277,8 @@ public class OrderServiceImpl implements OrderService {
         Map<UUID, BigDecimal> rateCache = new java.util.HashMap<>();
         /** Which stock rows (indexes into stockProductIds) belong to each order line. */
         Map<OrderItem, List<Integer>> lineRows = new java.util.IdentityHashMap<>();
+        /** Each line's price after the product's own discount, before any extra one given on this order. */
+        Map<OrderItem, BigDecimal> productPrices = new java.util.IdentityHashMap<>();
         /** A preview reports shortages for the whole order instead of failing on the first. */
         boolean preview;
     }
@@ -404,6 +410,8 @@ public class OrderServiceImpl implements OrderService {
             BigDecimal originalUnitPrice = com.ebee.tax.service.TaxCalculator.forUnit(
                     quote.listPrice(), rate, ctx.pricesIncludeTax).grossUnitPrice();
             BigDecimal unitPrice = tax.grossUnitPrice();
+            BigDecimal productUnitPrice = com.ebee.tax.service.TaxCalculator.forUnit(
+                    product.getEffectivePrice(quote.listPrice(), quote.unitsPerSalesUnit()), rate, ctx.pricesIncludeTax).grossUnitPrice();
             BigDecimal subtotal = unitPrice.multiply(itemRequest.getQuantity()).setScale(2, RoundingMode.HALF_UP);
             BigDecimal lineTax = tax.unitTax().multiply(itemRequest.getQuantity()).setScale(2, RoundingMode.HALF_UP);
 
@@ -425,6 +433,7 @@ public class OrderServiceImpl implements OrderService {
                     .build();
 
             ctx.order.getItems().add(item);
+            ctx.productPrices.put(item, productUnitPrice);
             ctx.totalAmount = ctx.totalAmount.add(subtotal);
             ctx.taxTotal = ctx.taxTotal.add(lineTax);
 
@@ -577,6 +586,18 @@ public class OrderServiceImpl implements OrderService {
         return comboPrice;
     }
 
+    private void requireBillDiscountAllowed(OrderRequest request) {
+        if (request.getBillDiscount() == null) {
+            return;
+        }
+        if (!securityService.isAdmin()) {
+            throw new org.springframework.security.access.AccessDeniedException("Only the office can give a bill discount");
+        }
+        if (request.getBillDiscountReason() == null || request.getBillDiscountReason().isBlank()) {
+            throw new IllegalArgumentException("A reason is required for the bill discount");
+        }
+    }
+
     private void recordPostSaveOperations(Order savedOrder, CreationContext ctx, OrderRequest request) {
         recordSoldLots(ctx);
         if (ctx.customer != null) {
@@ -613,6 +634,11 @@ public class OrderServiceImpl implements OrderService {
         if (ctx.customer != null) {
             BigDecimal previousOutstanding = ctx.customer.getOutstandingBalance();
             BigDecimal previousAdvance = ctx.customer.getAdvanceBalance();
+            if (request.getBillDiscount() != null) {
+                // Same save as the order: a discount that is refused takes the order back with it.
+                orderDiscountService.giveDiscount(savedOrder.getId(),
+                        new GiveDiscountRequest(request.getBillDiscount(), request.getBillDiscountReason()));
+            }
             orderPaymentService.syncCustomerOutstanding(ctx.customer);
             customerRepository.save(ctx.customer);
             eventPublisher.publishEvent(new CustomerDuesChangedEvent(

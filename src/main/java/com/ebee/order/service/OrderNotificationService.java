@@ -45,10 +45,21 @@ public class OrderNotificationService {
                 ? "You saved LKR " + NumberUtils.formatAmount(totalSavings) + " on this order."
                 : "";
 
+        // A bill discount lowers what is paid, not the order total, so it is said on its own.
+        BigDecimal billDiscount = order.getBillDiscount();
+        String billDiscountTxt = billDiscount != null && billDiscount.signum() > 0
+                ? " Bill discount LKR " + NumberUtils.formatAmount(billDiscount) + ", so LKR "
+                + NumberUtils.formatAmount(totalAmount.subtract(billDiscount)) + " to pay."
+                : "";
+        if (!billDiscountTxt.isEmpty()) {
+            savingsBlockHtml += "<div class=\"discount-breakdown\"><p><strong>" + billDiscountTxt.trim() + "</strong></p></div>";
+        }
+
         if (order.getCustomer() != null) {
             Map<String, String> p = new HashMap<>();
             p.put("firstName", OrderItemSummaryBuilder.customerDisplayName(order.getCustomer()));
             p.put("orderNumber", order.getOrderNumber());
+            p.put("billDiscountTxt", billDiscountTxt);
             p.put("itemSummaryHtml", itemSummaryHtml);
             p.put("itemSummary", itemSummaryBullet);
             p.put("subtotal", NumberUtils.formatAmount(originalAmount));

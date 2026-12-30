@@ -1,1 +1,1 @@
-Order {{orderNumber}} placed. Total LKR {{totalAmount}}.
+Order {{orderNumber}} placed. Total LKR {{totalAmount}}.{{billDiscountTxt}}

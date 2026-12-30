@@ -70,7 +70,8 @@ class PrivateFilesTest extends RealDatabaseTest {
 
         assertThat(link).contains("/" + minio.getBucketName() + "/" + key + "?")
                 .contains("X-Amz-Signature=")
-                .contains("X-Amz-Expires=3600");
+                // An hour. The signer counts whole seconds, so one can pass before it does.
+                .containsPattern("X-Amz-Expires=(3600|359\\d)(&|$)");
         // A link that was copied back into the record is signed afresh, not stacked.
         assertThat(sent(type, field, link)).containsOnlyOnce("X-Amz-Signature=");
     }

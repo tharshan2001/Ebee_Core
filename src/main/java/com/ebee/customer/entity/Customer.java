@@ -32,6 +32,7 @@ public class Customer {
     @Column(name = "first_name", nullable = false, length = 100)
     private String firstName;
 
+    /** Optional: "" when the customer has none, never null. */
     @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
 

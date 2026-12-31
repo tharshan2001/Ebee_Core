@@ -147,7 +147,7 @@ public class CustomerService {
 
         Customer customer = Customer.builder()
                 .firstName(request.getFirstName())
-                .lastName(request.getLastName())
+                .lastName(request.getLastName() == null ? "" : request.getLastName().strip())
                 .phoneNumber(request.getPhoneNumber())
                 .phoneNumber2(secondPhone(request.getPhoneNumber2(), request.getPhoneNumber()))
                 .email(request.getEmail())
@@ -198,7 +198,7 @@ public class CustomerService {
             customer.setFirstName(request.getFirstName());
         }
         if (request.getLastName() != null) {
-            customer.setLastName(request.getLastName());
+            customer.setLastName(request.getLastName().strip());
         }
         if (request.getPhoneNumber() != null &&
             !customer.getPhoneNumber().equals(request.getPhoneNumber()) &&

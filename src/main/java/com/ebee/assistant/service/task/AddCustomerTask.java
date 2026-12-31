@@ -42,7 +42,7 @@ public class AddCustomerTask implements ChatTask {
     @Override
     public List<Slot> slots() {
         return List.of(
-                new Slot("name", "name", "What is the customer's first and last name?", List.of("name"), false, false),
+                new Slot("name", "name", "What is the customer's name?", List.of("name"), false, false),
                 new Slot("phone", "phone number", "What is their phone number?", List.of("phone", "phone number", "mobile"), false, false),
                 new Slot("district", "district", "Which district are they in?", List.of("district"), false, false),
                 new Slot("city", "city", "Which city or town? Say \"skip\" if you don't know.", List.of("city", "town"), false, true),
@@ -62,8 +62,8 @@ public class AddCustomerTask implements ChatTask {
 
     private static String name(String answer) {
         String name = answer.strip().replaceAll("\\s+", " ");
-        if (!name.contains(" ")) {
-            throw new IllegalArgumentException("I need both a first and a last name.");
+        if (name.isEmpty()) {
+            throw new IllegalArgumentException("I need the customer's name.");
         }
         return text(name, 120, "name");
     }
@@ -117,11 +117,11 @@ public class AddCustomerTask implements ChatTask {
         address.setStreet(blankToNull(values.get("street")));
         CustomerRequest request = new CustomerRequest();
         request.setFirstName(name[0]);
-        request.setLastName(name[1]);
+        request.setLastName(name.length > 1 ? name[1] : "");
         request.setPhoneNumber(newPhone(values.get("phone")));
         request.setAddress(address);
         CustomerResponse created = customerService.createCustomer(request);
-        return new AssistantReply.Link("Created " + created.getFirstName() + " " + created.getLastName(),
+        return new AssistantReply.Link(("Created " + created.getFirstName() + " " + created.getLastName()).strip(),
                 "/customers/" + created.getId());
     }
 

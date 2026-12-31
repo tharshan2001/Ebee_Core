@@ -190,6 +190,13 @@ class ImportFlowIntegrationTest extends RealDatabaseTest {
     }
 
     @Test
+    void aCustomerCanBeImportedWithoutALastName() throws IOException {
+        String phone = nextPhone();
+        checkThenApply(ImportType.CUSTOMERS, "phone,first_name,district\n" + phone + ",Solo,JF\n");
+        assertThat(customerRepository.findByPhoneNumber(phone).orElseThrow().getLastName()).isEmpty();
+    }
+
+    @Test
     void onlyNamesPhoneAndDistrictAreNeeded_andPhoneTwoCanBeSetAndRemoved() throws IOException {
         String phone = nextPhone();
         String second = nextPhone();

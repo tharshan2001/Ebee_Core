@@ -100,9 +100,7 @@ class ChatTaskIntegrationTest extends AbstractIntegrationTest {
     void addsACustomerByAskingThenWaitingForApproval() {
         String phone = "07" + String.format("%08d", Math.abs(admin.hashCode() % 100_000_000));
         AssistantReply reply = conversation.start("action-add-customer", "i wanna add a customer");
-        assertThat(reply.text()).contains("first and last name");
-        reply = say(reply, "Kumar");
-        assertThat(reply.text()).contains("both a first and a last name");
+        assertThat(reply.text()).contains("customer's name");
         reply = say(reply, "Kumar Perera");
         reply = say(reply, "12345");
         assertThat(reply.text()).contains("10 digits");
@@ -124,6 +122,20 @@ class ChatTaskIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject(count, Integer.class, phone)).isEqualTo(1);
         AssistantReply again = conversation.start("action-add-customer", "add a customer");
         assertThat(say(say(again, "Other Person"), phone).text()).contains("already a customer");
+    }
+
+    @Test
+    void addsACustomerWithOneName() {
+        String phone = "07" + String.format("%08d", Math.abs((admin.hashCode() + 1) % 100_000_000));
+        AssistantReply reply = conversation.start("action-add-customer", "add a customer");
+        for (String answer : List.of("Kumar", phone, "Jaffna", "skip", "skip")) {
+            reply = say(reply, answer);
+        }
+        assertThat(reply.action().lines()).extracting(l -> l.value()).containsExactly("Kumar", phone, "Jaffna");
+
+        actions.approve(reply.action().id());
+
+        assertThat(jdbc.queryForObject("SELECT last_name FROM customers WHERE phone_number = ?", String.class, phone)).isEmpty();
     }
 
     @Test

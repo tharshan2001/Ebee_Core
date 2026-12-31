@@ -13,7 +13,7 @@ public class CustomerRequest {
     @jakarta.validation.constraints.Size(max = 100, message = "First name can have at most 100 characters")
     private String firstName;
 
-    @NotBlank(message = "Last name is required")
+    /** Optional; null leaves it unchanged on update, "" removes it. */
     @jakarta.validation.constraints.Size(max = 100, message = "Last name can have at most 100 characters")
     private String lastName;
 

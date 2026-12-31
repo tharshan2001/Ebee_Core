@@ -17,6 +17,12 @@ if [ -f /etc/letsencrypt/live/ebee.lk/fullchain.pem ]; then
         echo "No certificate for buy.ebee.lk — the shop is not being served"
         rm -f /etc/nginx/conf.d/shop.conf
     fi
+    if [ -f /etc/letsencrypt/live/agent.ebee.lk/fullchain.pem ]; then
+        cp /etc/nginx/nginx.agent.conf /etc/nginx/conf.d/agent.conf
+    else
+        echo "No certificate for agent.ebee.lk — the agents' app is not being served"
+        rm -f /etc/nginx/conf.d/agent.conf
+    fi
 
     if [ -f /etc/letsencrypt/live/rajananthlaw.com/fullchain.pem ]; then
         cp /etc/nginx/nginx.rajananthlaw.conf /etc/nginx/conf.d/rajananthlaw.conf
